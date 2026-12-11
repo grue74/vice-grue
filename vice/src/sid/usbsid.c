@@ -190,15 +190,42 @@ void usbsid_set_diffsize(int val)
     }
 }
 
-/* Attached boards, 0 if none */
+/* 1 if USBSID-Pico is the SID engine
+ *
+ * Listing boards runs libusb_init() and libusb_get_device_list(), which on
+ * macOS open every USB device for its descriptors, other SID hardware in use
+ * included. The settings UIs list boards whenever they are drawn, so the
+ * listing only runs while USBSID-Pico is the engine.
+ */
+static int usbsid_is_engine(void)
+{
+    int engine = -1;
+
+    return resources_get_int("SidEngine", &engine) == 0 && engine == SID_ENGINE_USBSID;
+}
+
+/* Attached boards, 0 if none or if USBSID-Pico is not the SID engine */
 int usbsid_board_count(void)
 {
+    if (!usbsid_is_engine()) {
+        return 0;
+    }
     return usbsid_drv_board_count();
 }
 
-/* 0 ok, -1 bad idx; numsids = SID count if board is open, else -1 */
+/* 0 ok, -1 bad idx or USBSID-Pico not the SID engine;
+ * numsids = SID count if board is open, else -1 */
 int usbsid_board_info(int idx, char *serial, size_t len, int *numsids)
 {
+    if (!usbsid_is_engine()) {
+        if (serial != NULL && len > 0) {
+            serial[0] = '\0';
+        }
+        if (numsids != NULL) {
+            *numsids = -1;
+        }
+        return -1;
+    }
     return usbsid_drv_board_info(idx, serial, len, numsids);
 }
 
@@ -206,13 +233,11 @@ int usbsid_board_info(int idx, char *serial, size_t len, int *numsids)
  * and list differs from last open attempt */
 void usbsid_reopen(void)
 {
-    int engine = -1;
-
     /* Before any open (e.g. resource registration) first open reads list */
     if (!usbsid_open_tried) {
         return;
     }
-    if (resources_get_int("SidEngine", &engine) < 0 || engine != SID_ENGINE_USBSID) {
+    if (!usbsid_is_engine()) {
         return;
     }
     if (!usbsid_drv_reopen_needed()) {

@@ -608,8 +608,13 @@ static UI_MENU_CALLBACK(USBSIDBoards_dynmenu_callback)
     }
 
     if (count <= 1) {
+        int engine = -1;
+
+        resources_get_int("SidEngine", &engine);
         usbsid_boards_dyn_menu[0].action   = ACTION_NONE;
-        usbsid_boards_dyn_menu[0].string   = lib_strdup("Only one board detected");
+        usbsid_boards_dyn_menu[0].string   = lib_strdup(engine == SID_ENGINE_USBSID
+                                                        ? "Only one board detected"
+                                                        : "Listed with USBSID as engine");
         usbsid_boards_dyn_menu[0].type     = MENU_ENTRY_TEXT;
         usbsid_boards_dyn_menu[0].callback = seperator_callback;
         usbsid_boards_dyn_menu[0].data     = NULL;
