@@ -725,18 +725,23 @@ static const chip_profile_t chip_profiles[] = {
      * -> 2.53, Wizball 2.73 -> 2.64). Fitting on to 0.101 (more drive)
      * made the tunes worse (3.198), so it stops here. Knot K7 at its limit
      * (+1000). */
+    /* 12 Dec 2026: refitted with the least-squares fitter to the test v12
+     * recording (all settings at once): test error 0.120 -> 0.106, tunes
+     * on this chip even (3.147 -> 3.149; without Alien 2.269 -> 2.260),
+     * Wizball and its octave check unchanged. (First judged worse on 11 Dec: the Wizball tune score
+     * was broken that night, fixed 12 Dec.) */
     { "6581 2185 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=297;"
-      "SidResid6581DacRatio=2238;SidResid6581Snake=1716;"
-      "SidResid6581OpampGain=879;SidResid6581ResonanceQ=1010;"
-      "SidResid6581WaveOffset=1676;SidResid6581VoiceRange=1764;"
-      "SidResid6581SummerSpread=1333;SidResid6581SummerShift=1;"
-      "SidResid6581MixerSpread=73;SidResid6581CurveK0=365;"
-      "SidResid6581CurveK1=-31;SidResid6581CurveK2=-184;"
-      "SidResid6581CurveK3=-406;SidResid6581CurveK4=-457;"
-      "SidResid6581CurveK5=-333;SidResid6581CurveK6=546;"
+      "SidResid6581DacRatio=2238;SidResid6581Snake=1712;"
+      "SidResid6581OpampGain=871;SidResid6581ResonanceQ=1004;"
+      "SidResid6581WaveOffset=1671;SidResid6581VoiceRange=1750;"
+      "SidResid6581SummerSpread=1561;SidResid6581SummerShift=-11;"
+      "SidResid6581MixerSpread=228;SidResid6581CurveK0=345;"
+      "SidResid6581CurveK1=-47;SidResid6581CurveK2=-254;"
+      "SidResid6581CurveK3=-525;SidResid6581CurveK4=-612;"
+      "SidResid6581CurveK5=-536;SidResid6581CurveK6=354;"
       "SidResid6581CurveK7=1000;SidResid6581CurveK8=-141;"
-      "SidResid6581DacSlope=1881;SidResid6581VthOffset=-80;"
+      "SidResid6581DacSlope=1997;SidResid6581VthOffset=-80;"
       "SidResid6581DacSaturation=0" },
     /* A real MOS 6581 0586 (chip 19 of the fork's test recordings, recorded by
      * Rixa), 2026-12-03: fitted to the frame-exact filter test. Filter test 5.05
