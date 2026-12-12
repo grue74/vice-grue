@@ -576,7 +576,7 @@ static const chip_profile_t chip_profiles[] = {
      * 3.26, Wizball 3.24 -> 2.89). The DAC slope is at its limit (2000). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
      * recording (all settings at once): test error 0.114 -> 0.085 (with the music part), tunes on this chip
-     * 3.72 -> 3.11 (Alien 16.3 -> 5.5). */
+     * 3.15 -> 2.52 (Alien 16.3 -> 5.5). */
     { "6581 1283 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=671;"
       "SidResid6581DacRatio=2288;SidResid6581Snake=971;"
@@ -596,8 +596,8 @@ static const chip_profile_t chip_profiles[] = {
      * recorded on the chip, not used in the fit, 4.85 -> 3.17 dB (reSIDfp
      * default -> this). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
-     * recording (all settings at once): test error 0.259 -> 0.156, tunes on this chip 3.30 -> 3.02 (Wizball
-     * 13.8 -> 9.8): it now drops an octave on the same lead notes as the
+     * recording (all settings at once): test error 0.259 -> 0.156, tunes on this chip 2.73 -> 2.63 (Wizball
+     * 3.41 -> 2.84): it now drops an octave on the same lead notes as the
      * real chip does. */
     { "6581 2383 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=612;"
@@ -617,7 +617,7 @@ static const chip_profile_t chip_profiles[] = {
      * recorded on the chip, not used in the fit, 4.01 -> 2.62 dB (reSIDfp
      * default -> this). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
-     * recording (all settings at once): test error 0.226 -> 0.082, tunes on this chip 4.35 -> 4.19. */
+     * recording (all settings at once): test error 0.226 -> 0.082, tunes on this chip 2.61 -> 2.47. */
     { "6581 3284 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=592;"
       "SidResid6581Snake=918;SidResid6581OpampGain=916;"
@@ -636,7 +636,7 @@ static const chip_profile_t chip_profiles[] = {
      * recorded on the chip, not used in the fit, 4.39 -> 2.90 dB (reSIDfp
      * default -> this). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
-     * recording (all settings at once): test error 0.180 -> 0.106, tunes on this chip 4.54 -> 4.37. */
+     * recording (all settings at once): test error 0.180 -> 0.106, tunes on this chip 2.77 -> 2.54. */
     { "6581 3384 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=651;"
       "SidResid6581DacRatio=2188;SidResid6581Snake=872;"
@@ -655,7 +655,7 @@ static const chip_profile_t chip_profiles[] = {
      * recorded on the chip, not used in the fit, 7.03 -> 3.11 dB (reSIDfp
      * default -> this). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
-     * recording (all settings at once): test error 0.162 -> 0.099, tunes on this chip 4.79 -> 4.67. */
+     * recording (all settings at once): test error 0.162 -> 0.099, tunes on this chip 3.12 -> 2.98. */
     { "6581 3484 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=693;"
       "SidResid6581DacRatio=2038;SidResid6581Snake=734;"
@@ -792,7 +792,7 @@ static const chip_profile_t chip_profiles[] = {
      * recorded on the chip, not used in the fit, 4.64 -> 2.86 dB (reSIDfp
      * default -> this). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
-     * recording (all settings at once): test error 0.198 -> 0.110, tunes on this chip 3.15 -> 3.13 (mixed: Dune,
+     * recording (all settings at once): test error 0.198 -> 0.110, tunes on this chip 2.58 -> 2.54 (mixed: Dune,
      * Game Over better, Gloria worse), octave drops close to the chip. */
     { "6581R3 4885 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=693;"
@@ -813,7 +813,7 @@ static const chip_profile_t chip_profiles[] = {
      * 6.75 -> 3.44 dB; six tunes recorded on the chip, not used in the fit, 4.71
      * -> 2.87 dB (reSIDfp default -> this). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
-     * recording (all settings at once): test error 0.168 -> 0.069, tunes on this chip 4.55 -> 4.22, one
+     * recording (all settings at once): test error 0.168 -> 0.069, tunes on this chip 2.86 -> 2.52, one
      * false octave row gone. */
     { "6581R3 0686 grue",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=643;"
