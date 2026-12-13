@@ -174,10 +174,43 @@ static int key_state = 0;               /* 0 = data, 1 = ESC, 2 = CSI, 3 = SS3 *
 static int key_param = 0;               /* first CSI parameter */
 static int key_param_index = 0;
 
+/* Set when sending to the client failed (it hung up or reset the
+   connection). From then on nothing more is sent, and the connection is
+   closed once the monitor has been left: closing it while the monitor is
+   still open would make monitor_is_remote() false there, and the monitor
+   would then wait for input from a local console that does not exist.
+   (upstream r46525, patch by Random Bit) */
+static int connection_broken = 0;
+
+/* Send all of buf: a send may take only part of it, then the rest follows;
+   an error means the client has gone for good (TCP has already done its own
+   retrying by the time send() fails). Returns 0, or -1 when the connection
+   is broken. */
+static int network_send_all(const void *buf, size_t len)
+{
+    const char *p = buf;
+    size_t done = 0;
+
+    if (connection_broken) {
+        return -1;
+    }
+    while (done < len) {
+        ssize_t n = vice_network_send(connected_socket, p + done, len - done, 0);
+
+        if (n <= 0) {
+            log_message(LOG_DEFAULT, "monitor_network_transmit(): the remote monitor client has gone, closing the connection");
+            connection_broken = 1;
+            return -1;
+        }
+        done += (size_t)n;
+    }
+    return 0;
+}
+
 static void scr_flush(void)
 {
     if (scr_out_len > 0 && connected_socket != NULL) {
-        if ((size_t)vice_network_send(connected_socket, scr_out, scr_out_len, 0) != scr_out_len) {
+        if (network_send_all(scr_out, scr_out_len) < 0) {
             scr_send_failed = 1;
         }
     }
@@ -904,6 +937,7 @@ static void monitor_network_reset_connection_state(void)
     char_mode = 0;
     scr_out_len = 0;
     scr_send_failed = 0;
+    connection_broken = 0;
     prompt_waiting = 0;
     ed_active = 0;
     ed_screen = 0;
@@ -924,13 +958,7 @@ int monitor_network_transmit(const char * buffer, size_t buffer_length)
         scr_flush();
         error = scr_send_failed ? -1 : (int)buffer_length;
     } else if (connected_socket && !telnet_client) {
-        size_t len = (size_t)vice_network_send(connected_socket, buffer, buffer_length, 0);
-
-        if (len != buffer_length) {
-            error = -1;
-        } else {
-            error = (int)len;
-        }
+        error = network_send_all(buffer, buffer_length) < 0 ? -1 : (int)buffer_length;
     } else if (connected_socket) {
         /* telnet: LF -> CR LF, and a 0xff data byte is sent twice */
         unsigned char out[512];
@@ -950,7 +978,7 @@ int monitor_network_transmit(const char * buffer, size_t buffer_length)
             output_last_cr = (c == '\r');
 
             if (outpos >= sizeof out - 3 || i == buffer_length - 1) {
-                if ((size_t)vice_network_send(connected_socket, out, outpos, 0) != outpos) {
+                if (network_send_all(out, outpos) < 0) {
                     return -1;
                 }
                 outpos = 0;
@@ -991,7 +1019,7 @@ static void monitor_network_telnet_send(unsigned char cmd, unsigned char option)
     msg[0] = TELNET_IAC;
     msg[1] = cmd;
     msg[2] = option;
-    vice_network_send(connected_socket, msg, sizeof msg, 0);
+    network_send_all(msg, sizeof msg);
 }
 
 /* first telnet command from the client: offer character mode, ask for the
@@ -1253,6 +1281,13 @@ static int monitor_network_fill_buffer(void)
 
 void monitor_check_remote(void)
 {
+    /* outside the monitor: now a broken connection can be closed, which
+       also lets a new client connect */
+    if (connection_broken) {
+        monitor_network_quit();
+        return;
+    }
+
     if (monitor_network_data_available()) {
         /* Read it now, so a telnet client is known before the monitor prints
            anything, and telnet negotiation alone does not stop the machine.
@@ -1345,6 +1380,12 @@ static char *monitor_network_next_line(void)
    part received so far is kept for the next call). */
 int monitor_network_get_command_line(char **prompt)
 {
+    if (connection_broken) {
+        /* leave the monitor, as when the client closes the connection */
+        *prompt = NULL;
+        return 0;
+    }
+
     /* commands already received (several lines in one packet) come first */
     *prompt = monitor_network_next_line();
 
