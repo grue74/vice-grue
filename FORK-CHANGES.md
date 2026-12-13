@@ -1940,7 +1940,9 @@ macOS source-build checks now run only on published releases or by hand.
 
 ## 26. reSIDfp-grue: faster 6581 filter with fitted profiles (same output)
 
-Files: `src/lib/libresidfp/src/` (Filter.h, Integrator6581.h/.cpp)
+Files: `src/lib/libresidfp/src/` (Filter.h/.cpp, Filter6581.h, Filter8580.h,
+FilterModelConfig.h, FilterModelConfig6581.h/.cpp, FilterModelConfig8580.h/.cpp,
+Integrator6581.h/.cpp, Integrator8580.h/.cpp)
 
 **Why:** the fitted chip profiles switch on the fork's extra 6581 model
 features (mixer/summer spread, Vth offset ...), which made reSIDfp about 2.5x
@@ -1953,6 +1955,19 @@ small memo table (it depends on one value that stays in a narrow range while a
 sound plays; cleared when the cutoff changes). The arithmetic is unchanged:
 output is bit-identical to before (checked on the four fit test programs with
 seven profiles and the defaults), about 14 % faster with a profile.
+
+Second round (2026-12-13), still bit-identical: the per-cycle filter code no
+longer makes virtual calls (the integrators' `solve()` and the voice DC lookups
+are inlined; `Filter::clock` is compiled once per integrator type), the summer
+spread is inlined and uses stored reciprocals of the input count, the two
+op-amp load tables are one interleaved table, and the Vth-offset gate memo keys
+on the cutoff voltage (it used to be emptied on every cutoff write) with 16384
+entries: its hit rate on cutoff-sweeping music rises from ~60 to ~85 %. SID
+part 9-13 % faster for the 6581 and the profiles (60 s of Wizball), checked
+sample by sample against the previous build on six tunes with all profiles,
+stock 6581 and stock 8580. A cheaper op-amp load formula was tried and
+dropped: on the R4AR profiles a last-bit float difference grows through the
+filter feedback. Profile-guided optimisation gave nothing measurable.
 
 
 ## 27. Settings in the fork's own file (vice-grue.ini)
