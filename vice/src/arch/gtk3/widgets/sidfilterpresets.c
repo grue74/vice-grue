@@ -864,20 +864,30 @@ static const chip_profile_t chip_profiles[] = {
      * lead notes real / before / now -13 / -28 / -14, -26 / -26 / -23,
      * -17 / -16 / -17 dB; Wizball unchanged, no octave drops the chip does
      * not have. Warm tunes 2.726 -> 2.691, better on 12 of 18 (Wizball
-     * 3.44 -> 3.12, BMX 2.47 -> 2.26). */
+     * 3.44 -> 3.12, BMX 2.47 -> 2.26).
+     * 13 Dec 2026: more voice DC. Replaying Harsfalvi's DC measurements
+     * (C= Hacking #20) showed this chip puts ~1.8x the DC per voice into
+     * the filter that the profile did; the model was ~1-2 dB too bright at
+     * 3-6 kHz in loud passages (Jump Jet, Frankie). VoiceDC 300 (user's pick
+     * by ear on Jump Jet), everything else refitted with the least-squares
+     * fitter: test error 0.134 -> 0.129, lead notes and Wizball still clean
+     * (octave rows 0). Tunes 2.771 -> 2.581, better on 18 of 20 (Game Over
+     * 2.49 -> 1.48, Digi Skate 2.89 -> 2.35, Frankie 3.99 -> 3.32; BMX
+     * 2.26 -> 2.31, F1 2.73 -> 2.78); approved by ear. */
     { "6581R4AR 3488 grue",
-      "SidResid6581FilterCurve=0;SidResid6581FilterRange=732;"
-      "SidResid6581DacRatio=2120;SidResid6581DacSlope=1742;"
-      "SidResid6581VthOffset=1;SidResid6581Snake=924;SidResid6581OpampLoad=300;"
-      "SidResid6581OpampGain=988;"
-      "SidResid6581ResonanceQ=887;SidResid6581WaveOffset=1446;"
-      "SidResid6581VoiceRange=1635;SidResid6581SummerSpread=1633;"
-      "SidResid6581SummerShift=19;SidResid6581MixerSpread=597;"
-      "SidResid6581CurveK0=177;SidResid6581CurveK1=-149;"
-      "SidResid6581CurveK2=-241;SidResid6581CurveK3=-464;"
-      "SidResid6581CurveK4=-634;SidResid6581CurveK5=-786;"
-      "SidResid6581CurveK6=-877;SidResid6581CurveK7=-156;"
-      "SidResid6581CurveK8=-670;SidResid6581DacSaturation=0" },
+      "SidResid6581FilterCurve=0;SidResid6581FilterRange=719;"
+      "SidResid6581DacRatio=2120;SidResid6581DacSlope=1733;"
+      "SidResid6581VthOffset=1;SidResid6581Snake=946;SidResid6581OpampLoad=300;"
+      "SidResid6581OpampGain=962;"
+      "SidResid6581ResonanceQ=865;SidResid6581WaveOffset=1513;"
+      "SidResid6581VoiceRange=1747;SidResid6581SummerSpread=1711;"
+      "SidResid6581SummerShift=2;SidResid6581MixerSpread=1041;"
+      "SidResid6581VoiceDC=300;"
+      "SidResid6581CurveK0=121;SidResid6581CurveK1=-68;"
+      "SidResid6581CurveK2=-220;SidResid6581CurveK3=-440;"
+      "SidResid6581CurveK4=-608;SidResid6581CurveK5=-771;"
+      "SidResid6581CurveK6=-831;SidResid6581CurveK7=-169;"
+      "SidResid6581CurveK8=-270;SidResid6581DacSaturation=0" },
     /* The user's own MOS 6581R4AR 3488, long dead: the user recorded it in
      * 2008 and Antti Lankila analysed the recording into a cutoff curve
      * (reSID-fp fc-curves grue/6581r4ar.txt). Fitted to that curve, VICE
