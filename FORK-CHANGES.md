@@ -994,6 +994,11 @@ hardware.
 
 ## 12. Remote monitor: works with telnet clients (PuTTY)
 
+Upstream's broken-connection handling (r46525, merged 2026-12-13) is kept for
+telnet clients too: every send goes through one function that sends the whole
+buffer and, when the client has gone, stops sending, leaves the monitor and
+closes the connection outside it.
+
 Files: `src/monitor/monitor_network.c`, `src/monitor/monitor_network.h`,
 `src/monitor/mon_util.c`
 
@@ -1905,6 +1910,9 @@ the SID page, and SID #1's model only "above" in the engine list.
   Upstream's multiboard board order list (d2f1413b61, `SidUSBSIDBoards`,
   shown with more than one board) is on this page too, not on the SID page
   (merge 2026-12-07).
+- **USBSID-Pico boards listed only while USBSID-Pico is the engine**
+  (Max Vilkki's 549662b668, taken 2026-12-13): listing runs libusb over every
+  USB device, which on macOS opens other SID hardware in use as well.
 
 Tested headless: classic two-SID output bit-identical to before, the profile
 checks, live profile changes, the HardSID USB socket mapping (log of every
