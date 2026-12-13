@@ -1945,3 +1945,21 @@ small memo table (it depends on one value that stays in a narrow range while a
 sound plays; cleared when the cutoff changes). The arithmetic is unchanged:
 output is bit-identical to before (checked on the four fit test programs with
 seven profiles and the defaults), about 14 % faster with a profile.
+
+
+## 27. Settings in the fork's own file (vice-grue.ini)
+
+Files: `src/arch/shared/archdep_defs.h`, `src/resources.c`
+
+**Why:** the fork used upstream's settings file (`vice.ini` on Windows,
+`vicerc` elsewhere). Saving settings in the fork wrote its own settings
+(reSIDfp-grue chip profiles, CRT shader, pacing ...) into the file a stock VICE
+on the same computer also reads, and the two overwrote each other's choices.
+
+**What:** the fork's settings file is `vice-grue.ini` on Windows (`vice-gruerc`
+on Linux and macOS, `sdl-vice-grue.ini` / `sdl-vice-gruerc` for the SDL UI), in
+the same places as before (the user's VICE config directory, or next to the
+emulator for a portable install). When it doesn't exist yet, the fork reads
+upstream's file once, read-only, so existing settings carry over; saving then
+writes only `vice-grue.ini`. The stock VICE file is never written by the fork.
+A settings file given on the command line (`-config`) works as before.

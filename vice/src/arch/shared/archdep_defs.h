@@ -142,21 +142,30 @@
 # define ARCHDEP_USE_SDL
 #endif
 
+/* vice-gsync: the fork keeps its settings in its own file (vice-grue.ini,
+ * vice-gruerc ...), so it never writes its settings into upstream VICE's.
+ * ARCHDEP_VICERC_UPSTREAM_NAME is upstream's name: when the fork's own file
+ * doesn't exist yet, resources_load() reads upstream's once (see resources.c).
+ */
 #if defined(WINDOWS_COMPILE) || defined(BEOS_COMPILE)
 # ifdef ARCHDEP_USE_SDL
-#  define ARCHDEP_VICERC_NAME   "sdl-vice.ini"
+#  define ARCHDEP_VICERC_NAME   "sdl-vice-grue.ini"
+#  define ARCHDEP_VICERC_UPSTREAM_NAME "sdl-vice.ini"
 /* Just copying stuff, I'm backwards */
 #  define ARCHDEP_VICE_RTC_NAME "sdl-vice.rtc"
 # else
-#  define ARCHDEP_VICERC_NAME   "vice.ini"
+#  define ARCHDEP_VICERC_NAME   "vice-grue.ini"
+#  define ARCHDEP_VICERC_UPSTREAM_NAME "vice.ini"
 #  define ARCHDEP_VICE_RTC_NAME "vice.rtc"
 # endif
 #else
 # ifdef ARCHDEP_USE_SDL
-#  define ARCHDEP_VICERC_NAME   "sdl-vicerc"
+#  define ARCHDEP_VICERC_NAME   "sdl-vice-gruerc"
+#  define ARCHDEP_VICERC_UPSTREAM_NAME "sdl-vicerc"
 #  define ARCHDEP_VICE_RTC_NAME "sdl-vice.rtc"
 # else
-#  define ARCHDEP_VICERC_NAME   "vicerc"
+#  define ARCHDEP_VICERC_NAME   "vice-gruerc"
+#  define ARCHDEP_VICERC_UPSTREAM_NAME "vicerc"
 #  define ARCHDEP_VICE_RTC_NAME "vice.rtc"
 # endif
 #endif

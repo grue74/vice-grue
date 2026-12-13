@@ -61,7 +61,7 @@ char *archdep_default_portable_resource_file_name(void)
                            NULL);
 #else
     return util_join_paths(archdep_home_path(),
-                           "." ARCHDEP_VICERC_NAME, /* ".vicerc" */
+                           "." ARCHDEP_VICERC_NAME, /* ".vice-gruerc" */
                            NULL);
 #endif
 }

@@ -1362,6 +1362,49 @@ static int load_resource_file(const char *fname)
     return err ? RESERR_FILE_INVALID : 0;
 }
 
+/* vice-gsync: upstream VICE's settings file name in the same directory as
+   `fname' (the fork's own name, ARCHDEP_VICERC_NAME, at its end), or NULL.
+   Heap-allocated, free with lib_free().  */
+static char *upstream_resource_file_name(const char *fname)
+{
+    size_t len = strlen(fname);
+    size_t nlen = strlen(ARCHDEP_VICERC_NAME);
+    char *name;
+
+    if (len < nlen || strcmp(fname + len - nlen, ARCHDEP_VICERC_NAME) != 0) {
+        return NULL;
+    }
+    name = lib_malloc(len - nlen + strlen(ARCHDEP_VICERC_UPSTREAM_NAME) + 1);
+    memcpy(name, fname, len - nlen);
+    strcpy(name + len - nlen, ARCHDEP_VICERC_UPSTREAM_NAME);
+    return name;
+}
+
+/* The default settings file: the portable one (next to the emulator on
+   Windows, ~/.vice-gruerc elsewhere) if it, or upstream's portable file, is
+   there; otherwise the one in the user's config directory. Heap-allocated.  */
+static char *default_resource_file_name(void)
+{
+    char *name = archdep_default_portable_resource_file_name();
+
+    if (name != NULL) {
+        char *upstream;
+
+        if (archdep_access(name, ARCHDEP_ACCESS_R_OK) == 0) {
+            return name;
+        }
+        /* a portable install with upstream's file: keep the fork's next to it */
+        upstream = upstream_resource_file_name(name);
+        if (upstream != NULL && archdep_access(upstream, ARCHDEP_ACCESS_R_OK) == 0) {
+            lib_free(upstream);
+            return name;
+        }
+        lib_free(upstream);
+        lib_free(name);
+    }
+    return archdep_default_resource_file_name();
+}
+
 /* Load the resources from file `fname'.  If `fname' is NULL, load them from
    the default resource file.  */
 int resources_load(const char *fname)
@@ -1370,13 +1413,19 @@ int resources_load(const char *fname)
     int res;
     if (fname == NULL) {
         if (vice_config_file == NULL) {
-            /* try the alternative name/location first */
-            default_name = archdep_default_portable_resource_file_name();
-            if (default_name != NULL) {
-                if (archdep_access(default_name, ARCHDEP_ACCESS_R_OK) != 0)  {
-                    /* if not found at alternative location, try the normal one */
+            default_name = default_resource_file_name();
+            /* vice-gsync: no settings of the fork's own yet: start from
+               upstream VICE's (read only; saving writes the fork's file) */
+            if (archdep_access(default_name, ARCHDEP_ACCESS_R_OK) != 0) {
+                char *upstream = upstream_resource_file_name(default_name);
+
+                if (upstream != NULL && archdep_access(upstream, ARCHDEP_ACCESS_R_OK) == 0) {
+                    log_message(LOG_DEFAULT, "No %s yet: reading upstream VICE's settings from %s.",
+                                default_name, upstream);
                     lib_free(default_name);
-                    default_name = archdep_default_resource_file_name();
+                    default_name = upstream;
+                } else {
+                    lib_free(upstream);
                 }
             }
         } else {
@@ -1492,16 +1541,9 @@ int resources_save(const char *fname)
     /* get name for config file */
     if (fname == NULL) {
         if (vice_config_file == NULL) {
-            /* try the alternative name/location first */
-            default_name = archdep_default_portable_resource_file_name();
-            if (default_name != NULL) {
-                if (archdep_access(default_name, ARCHDEP_ACCESS_R_OK) != 0) {
-                    /* if not found at alternative location, try the normal one
-                     this also creates the .vice directory if not present */
-                    lib_free(default_name);
-                    default_name = archdep_default_resource_file_name();
-                }
-            }
+            /* portable location first, else the normal one (getting that
+               also creates the config directory if not present) */
+            default_name = default_resource_file_name();
         } else {
             default_name = lib_strdup(vice_config_file);
         }
