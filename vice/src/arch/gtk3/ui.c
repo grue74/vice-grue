@@ -166,6 +166,7 @@ static int set_monitor_bg(const gchar *color, void *unused);
 static int set_monitor_fg(const gchar *color, void *unused);
 static int set_fullscreen_decorations(gboolean fullscreen_decorations, void *unused);
 static int set_pause_on_settings(gboolean pause_on_settings, void *unused);
+static int set_pause_on_focus_loss(int val, void *unused);
 static int set_autostart_on_doubleclick(gboolean autostart_on_doubleclick, void *unused);
 static int set_monitor_xpos(const gchar *xpos, void *window_index);
 static int set_monitor_ypos(const gchar *ypos, void *window_index);
@@ -200,6 +201,7 @@ typedef struct ui_resources_s {
     int save_resources_on_exit; /**< SaveResourcesOnExit (bool) */
     int confirm_on_exit;        /**< ConfirmOnExit (bool) */
     int pause_on_settings;      /**< PauseOnSettings (bool) */
+    int pause_on_focus_loss;    /**< PauseOnFocusLoss (bool, fork) */
 
     int start_minimized;        /**< StartMinimized (bool) */
     int start_maximized;        /**< StartMaximized (bool) */
@@ -301,6 +303,9 @@ static const resource_int_t resources_int_shared[] = {
 
     { "PauseOnSettings", 0, RES_EVENT_NO, NULL,
         &ui_resources.pause_on_settings, set_pause_on_settings, NULL },
+
+    { "PauseOnFocusLoss", 0, RES_EVENT_NO, NULL,
+        &ui_resources.pause_on_focus_loss, set_pause_on_focus_loss, NULL },
     /* Use autostart on doubleclick in dialogs */
     { "AutostartOnDoubleClick", 0, RES_EVENT_NO, NULL,
         &ui_resources.autostart_on_doubleclick, set_autostart_on_doubleclick,
@@ -404,6 +409,12 @@ static const cmdline_option_t cmdline_options_common[] =
     { "+pauseonsettings", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
         NULL, NULL, "PauseOnSettings", (void *)0,
         NULL, "Do not pause emulation when activating settings dialog" },
+    { "-pauseonfocusloss", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+        NULL, NULL, "PauseOnFocusLoss", (void *)1,
+        NULL, "Pause emulation while another program has the focus" },
+    { "+pauseonfocusloss", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+        NULL, NULL, "PauseOnFocusLoss", (void *)0,
+        NULL, "Do not pause emulation while another program has the focus" },
     { "-saveres", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
         NULL, NULL, "SaveResourcesOnExit", (void *)1,
         NULL, "Save settings on exit" },
@@ -577,6 +588,100 @@ static int set_confirm_on_exit(gboolean confirm_on_exit, void *unused)
 static int set_pause_on_settings(gboolean pause_on_settings, void *param)
 {
     ui_resources.pause_on_settings = pause_on_settings;
+    return 0;
+}
+
+/* PauseOnFocusLoss (fork, 13 Dec 2026, a tester's wish): pause while another
+   program has the focus, go on when VICE gets it back. A timer looks every
+   200 ms whether any VICE window (main window, settings, monitor, file
+   dialog...) is the active one, so moving between VICE's own windows never
+   pauses, and the pause waits until the switch is really done. Only a pause it
+   made itself is undone: a pause set by the user stays. */
+
+/** \brief  Timer of the focus check (0 = not running) */
+static guint focus_check_id = 0;
+
+/** \brief  The emulation is paused because VICE lost the focus */
+static gboolean paused_by_focus = FALSE;
+
+/** \brief  Is any VICE window the active (focused) one?
+ *
+ * \return  TRUE if a VICE toplevel is active, or if there is no main window
+ *          to judge by yet (startup, shutdown)
+ */
+static gboolean vice_has_focus(void)
+{
+    GtkWidget *primary = ui_resources.window_widget[PRIMARY_WINDOW];
+    GList *tlist;
+    GList *list;
+    gboolean active = FALSE;
+
+    if (primary == NULL || !gtk_widget_get_mapped(primary)) {
+        return TRUE;
+    }
+    tlist = gtk_window_list_toplevels();
+    for (list = tlist; list != NULL; list = list->next) {
+        if (gtk_window_is_active(GTK_WINDOW(list->data))) {
+            active = TRUE;
+            break;
+        }
+    }
+    g_list_free(tlist);
+    return active;
+}
+
+/** \brief  Pause or go on as the focus changed (PauseOnFocusLoss timer)
+ *
+ * \param[in]   data    unused
+ *
+ * \return  G_SOURCE_CONTINUE
+ */
+static gboolean focus_check(gpointer data)
+{
+    gboolean focus = vice_has_focus();
+
+    if (!focus && !paused_by_focus && !ui_pause_active()) {
+        ui_pause_enable();
+        paused_by_focus = TRUE;
+        vhk_gtk_set_check_item_blocked_by_action(ACTION_PAUSE_TOGGLE, TRUE);
+    } else if (focus && paused_by_focus) {
+        paused_by_focus = FALSE;
+        if (ui_pause_active()) {
+            ui_pause_disable();
+            vhk_gtk_set_check_item_blocked_by_action(ACTION_PAUSE_TOGGLE, FALSE);
+        }
+    }
+    return G_SOURCE_CONTINUE;
+}
+
+/** \brief  Set PauseOnFocusLoss resource
+ *
+ * \param[in]   val     pause while another program has the focus
+ * \param[in]   unused  extra param (ignored)
+ *
+ * \return 0
+ */
+static int set_pause_on_focus_loss(int val, void *unused)
+{
+    ui_resources.pause_on_focus_loss = val ? 1 : 0;
+    if (ui_resources.pause_on_focus_loss) {
+        if (focus_check_id == 0) {
+            focus_check_id = g_timeout_add(200, focus_check, NULL);
+        }
+    } else {
+        if (focus_check_id != 0) {
+            g_source_remove(focus_check_id);
+            focus_check_id = 0;
+        }
+        if (paused_by_focus) {
+            /* turned off while it had paused: go on */
+            paused_by_focus = FALSE;
+            if (ui_pause_active()) {
+                ui_pause_disable();
+                vhk_gtk_set_check_item_blocked_by_action(ACTION_PAUSE_TOGGLE, FALSE);
+            }
+        }
+    }
     return 0;
 }
 
@@ -2615,6 +2720,10 @@ void ui_resources_shutdown(void)
  */
 void ui_shutdown(void)
 {
+    if (focus_check_id != 0) {      /* PauseOnFocusLoss timer */
+        g_source_remove(focus_check_id);
+        focus_check_id = 0;
+    }
     uidata_shutdown();
     ui_statusbar_shutdown();
     cart_image_widgets_shutdown();

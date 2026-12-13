@@ -8,6 +8,7 @@
  * $VICERES SaveResourcesOnExit     all
  * $VICERES ConfirmOnExit           all
  * $VICERES PauseOnSettings         all
+ * $VICERES PauseOnFocusLoss        all
  */
 
 /*
@@ -2433,6 +2434,21 @@ static GtkWidget *create_pause_on_settings_checkbox(void)
             "Pause when showing settings");
 }
 
+/** \brief  Create the 'Pause when VICE is in the background' checkbox (fork)
+ *
+ * \return  GtkCheckButton
+ */
+static GtkWidget *create_pause_on_focus_loss_checkbox(void)
+{
+    GtkWidget *check = vice_gtk3_resource_check_button_new(
+            "PauseOnFocusLoss",
+            "Pause when another program has the focus");
+    gtk_widget_set_tooltip_text(check,
+            "Pause while VICE is in the background, go on when you come back."
+            " VICE's own windows (settings, monitor, file dialogs) don't pause it.");
+    return check;
+}
+
 /** \brief  Create empty tree model for the settings tree
  */
 static void create_tree_model(void)
@@ -2753,6 +2769,9 @@ static GtkWidget *create_content_widget(GtkWidget *dialog)
     gtk_grid_attach(GTK_GRID(extra),
                     create_pause_on_settings_checkbox(),
                     0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(extra),
+                    create_pause_on_focus_loss_checkbox(),
+                    0, 3, 1, 1);
 
     /* We add our own custom "Close" button here so we can pack the check
      * buttons and the Close button on the same vertical space. We're not
@@ -2775,7 +2794,7 @@ static GtkWidget *create_content_widget(GtkWidget *dialog)
     close_button = gtk_button_new_with_mnemonic("_Close");
     gtk_box_pack_end(GTK_BOX(button_box), close_button, FALSE, FALSE, 0);
 
-    gtk_grid_attach(GTK_GRID(extra), button_box, 1, 0, 1, 3);
+    gtk_grid_attach(GTK_GRID(extra), button_box, 1, 0, 1, 4);
 
     /* add to main layout */
     gtk_grid_attach(GTK_GRID(settings_grid), extra, 0, 2, 2, 1);

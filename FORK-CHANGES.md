@@ -1971,3 +1971,19 @@ emulator for a portable install). When it doesn't exist yet, the fork reads
 upstream's file once, read-only, so existing settings carry over; saving then
 writes only `vice-grue.ini`. The stock VICE file is never written by the fork.
 A settings file given on the command line (`-config`) works as before.
+
+## 28. Pause while another program has the focus (PauseOnFocusLoss)
+
+Files: `src/arch/gtk3/ui.c`, `src/arch/gtk3/uisettings.c`
+
+**Why:** a tester asked for it: switching to another program left the emulation
+(and its sound) running in the background.
+
+**What:** a new setting `PauseOnFocusLoss` (off by default; command line
+`-pauseonfocusloss` / `+pauseonfocusloss`; checkbox "Pause when another program
+has the focus" at the bottom of the settings dialog). While it is on, VICE
+pauses when no VICE window is the active one, and goes on when one is again. A
+200 ms timer looks at the windows, so moving between VICE's own windows
+(settings, monitor, file dialogs) never pauses, and a quick switch away and back
+doesn't flicker the pause. Only a pause it made itself is undone: a pause the
+user set stays. Turning the setting off while it has paused goes on at once.
