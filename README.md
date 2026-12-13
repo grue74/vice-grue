@@ -17,8 +17,35 @@ This fork is upstream VICE with three kinds of changes:
   lacked.
 
 Details, reasons and settings for each change are in
-[FORK-CHANGES.md](FORK-CHANGES.md). Windows builds are on the
-[releases page](https://github.com/grue74/vice-gsync/releases).
+[FORK-CHANGES.md](FORK-CHANGES.md). Windows, macOS and Linux builds are on the
+[releases page](https://github.com/grue74/vice-gsync/releases). The fork keeps
+its settings in its own `vice-grue.ini` (`vice-gruerc` on Linux and macOS), so a
+stock VICE on the same computer keeps its `vice.ini`; on the first start the
+fork reads your existing `vice.ini` once.
+
+### Help wanted: record your SID chip
+
+The 6581 chip profiles in this fork are fitted to recordings of real chips,
+made with a test program that plays the same sounds on every chip. Every 6581
+sounds a little different, and the more chips are recorded, the better the
+model and the profiles get.
+
+If you have a C64 or C128 with a 6581 and a way to record its audio output,
+please help:
+
+1. Get the test disk and the instructions at the
+   **[SID chip test page](https://voidhole.com/~grue/sidtest/)**
+   ([how to record](https://voidhole.com/~grue/sidtest/record.html)).
+2. Record one run, about 13 minutes.
+3. **[Upload the recording](https://voidhole.com/~grue/sidtest/upload.html)**
+   with the chip's markings, or email a download link.
+
+Every recorded chip gets its own profile in a coming release, credited to you
+(or anonymously, if you prefer). The
+[chips page](https://voidhole.com/~grue/sidtest/chips.html) shows every chip
+measured so far, and the
+[player page](https://voidhole.com/~grue/sidtest/vsid.html) lets you listen
+to them all in VSID.
 
 ### Build on Windows (GTK3)
 
@@ -123,7 +150,7 @@ Audio (reSIDfp):
 - 6581 cutoff curve shape with nine knots and a live curve graph.
 - Every filter setting can be changed live while a tune plays.
 - Named filter settings: save every filter value under a name, load it later.
-- 6581 chip profiles: got rid of the cluttered list of 58 artist-name profiles (each only set the filter range) and replaced it with full profiles of real chips, each fitted to its recording of the SID test program (17 chips, e.g. 6581 1283 grue, 6581R4AR 3488 grue).
+- 6581 chip profiles: got rid of the cluttered list of 58 artist-name profiles (each only set the filter range) and replaced it with full profiles of real chips, each fitted to its recording of the SID test program (17 chips plus an average 6581, e.g. 6581 1283 grue, 6581R4AR 3488 grue; [help by recording yours](https://voidhole.com/~grue/sidtest/)).
 - VSID window fits laptop screens (the SID panel scrolls).
 - Slider guide: [reSIDfp-6581-filter-guide.html](reSIDfp-6581-filter-guide.html).
 - Fix: no `std::call_once`, which crashed MinGW PGO builds.
