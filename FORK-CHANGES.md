@@ -2002,3 +2002,29 @@ pauses when no VICE window is the active one, and goes on when one is again. A
 (settings, monitor, file dialogs) never pauses, and a quick switch away and back
 doesn't flicker the pause. Only a pause it made itself is undone: a pause the
 user set stays. Turning the setting off while it has paused goes on at once.
+
+
+## 29. reSIDfp-grue: 8580 deep bass (measured cutoff DAC bit weights)
+
+Files: `src/lib/libresidfp/src/Filter8580.cpp`
+
+**Why:** VICE's 8580 played the kick-drum bass of tunes like Fortress of
+Narzod 1.5-3 dB too weak, and the whole sound about 1 dB too bright, next to
+real chips (heard by ear and measured on the dry SID output).
+
+**What:** the 11 bits of the filter cutoff register switch in transistors
+that reSIDfp treated as exact doubles of each other. Measured on three 8580R5s
+(a lab test program held at each cutoff, with the dry SID output recorded),
+the real bits are weaker than that: about 11 % for the low bits (cutoffs
+1-24), easing to about 4 % for the top bits. So at the lowest cutoffs the
+filter sat about 11 % too high. Each bit now has its measured weight
+(`DAC_BIT_WEIGHT`). The cutoff then matches the chips within about 1 % over the
+measured range (FC 4-2047), the held bass at cutoff 8 within 0.2 dB, and on the
+dry recordings of two tunes the 30 Hz band moves from -1.7 / -2.6 dB to
+0.0 / -0.9 dB. Tune scores (lower is closer to the chip): 1.906 -> 1.732 and
+2.024 -> 1.744 on the two chips. Computed when the cutoff register is written:
+no cost per cycle. The 8580 filter curve setting still works on top of it.
+
+Not changed: the 8580's resonance. On test tones it is 10-25 % too strong at
+resonance 8-15, but damping it by a constant made the tunes worse, so it waits
+for more measurements.
