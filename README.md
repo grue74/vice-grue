@@ -47,6 +47,61 @@ measured so far, and the
 [player page](https://voidhole.com/~grue/sidtest/vsid.html) lets you listen
 to them all in VSID.
 
+### CPU use of the chip profiles
+
+The 6581 chip profiles are heavy on the CPU, and there is no easy way around
+that. A profile models parts of the real chip that stock reSIDfp leaves out,
+such as the uneven voice levels, the filter's threshold voltage and the op-amp
+loading. These calculations run for every voice on every C64 clock cycle,
+about a million times a second, and they feed back into each other. Even a tiny
+shortcut grows into an audible difference on some chips, so the code computes
+them exactly. It has been tuned for speed without changing a single output
+sample.
+
+CPU time of x64sc playing music (Wizball), as a share of one core of a Ryzen
+Threadripper 7960X (2023); VICE emulates on one core:
+
+| SID setting | Share of one core |
+|---|---|
+| no SID emulation | ~4 % |
+| reSIDfp 8580 | ~8 % |
+| reSIDfp 6581, no profile | ~9 % |
+| profile 6581 1283 grue | ~13 % |
+| profile 6581R4AR 3488 grue (the heaviest) | ~15 % |
+
+Estimated for older processors, by single-core speed:
+
+| Processor | No profile | Heaviest profile |
+|---|---|---|
+| Intel Core 4th gen (Haswell, 2013) and newer, AMD Ryzen | ~25 % | ~40 %, fine |
+| Intel Core 2nd/3rd gen (2011-12) | ~30 % | ~50 %, fine |
+| Intel Core 2 Duo (2008) | ~60 % | ~100 %: may stutter |
+| Atom, Celeron N netbooks and mini PCs (2013-16) | ~80-90 % | over 100 %: not real time |
+
+On a slow machine, choose a 6581 model without a profile, or the older reSID
+engine.
+
+**AVX2 builds.** The releases run on any 64-bit x86 processor. If you build
+VICE yourself for a processor with AVX2 (Intel Haswell 2013 or newer, AMD
+Excavator 2015 or newer, every Ryzen), the SID emulation gets about 7 % faster
+with the same sound:
+
+```bat
+rem Windows (Command Prompt)
+set CXXFLAGS=-O2 -march=x86-64-v3 -ffp-contract=off
+vice\build\windows\build.cmd --clean
+```
+
+```sh
+# Linux
+CXXFLAGS="-O2 -march=x86-64-v3 -ffp-contract=off" vice/build/linux/build.sh --clean
+```
+
+`-ffp-contract=off` keeps the floating-point maths exactly as in the release
+builds. Such a build will not start on a processor without AVX2 ("illegal
+instruction"), so don't share it. Other options (`-O3`, LTO, the SSE4.2 level
+`x86-64-v2`) were measured too and make no difference worth having.
+
 ### Build on Windows (GTK3)
 
 Install [MSYS2](https://www.msys2.org) (into `C:\msys64`, or set `MSYS2_ROOT`
