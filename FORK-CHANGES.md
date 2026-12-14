@@ -2025,6 +2025,11 @@ dry recordings of two tunes the 30 Hz band moves from -1.7 / -2.6 dB to
 2.024 -> 1.744 on the two chips. Computed when the cutoff register is written:
 no cost per cycle. The 8580 filter curve setting still works on top of it.
 
-Not changed: the 8580's resonance. On test tones it is 10-25 % too strong at
-resonance 8-15, but damping it by a constant made the tunes worse, so it waits
-for more measurements.
+The 8580's resonance is now 5 % weaker (`RES_STRENGTH_8580 = 0.95`, applied
+under the Resonance strength setting, whose 1.0 now means the measured chips).
+Chosen by ear on tunes (Doped Pigs) and by the tune scores (1.725 / 1.739).
+Not modelled: the real chips' resonance also fades as the cutoff rises (Q 2.49
+at cutoff 8, 2.29 at 512, about 1.8 at 1792; a 470 pF run shows it follows the
+cutoff register, not the audio frequency). A series resistance in the
+integrator reproduces that on test tones but scored worse on tunes and was not
+preferred by ear.
