@@ -2033,3 +2033,41 @@ at cutoff 8, 2.29 at 512, about 1.8 at 1792; a 470 pF run shows it follows the
 cutoff register, not the audio frequency). A series resistance in the
 integrator reproduces that on test tones but scored worse on tunes and was not
 preferred by ear.
+
+## 30. reSIDfp-grue: 8580 envelope DAC, pulse+triangle, output noise, filter paths (Golem)
+
+Files: `src/lib/libresidfp/src/SID.cpp`, `Filter.h`, `Filter8580.h`,
+`WaveformCalculator.cpp`, `Noise.h`
+
+**Why:** Golem (Wacek) didn't sound right on the 8580 next to real chips
+15 and 23 ("more audible frequencies than bass"). Measured with lab test
+programs on the same chips (register replays of the tune, voice by voice,
+and single-step envelope and waveform tests). The user chose this set by ear
+from a clip page (real chip / VICE main / noise only / fixes / all).
+
+**What, all 8580 only (the 6581 and all 6581 profiles render sample-identical):**
+- **Output noise at the chips' level.** reSIDfp adds a little white noise to
+  every output sample; on the 8580 it was 12 dB above the real chips' noise
+  floor, so quiet passages and release tails had hiss the chips don't have.
+  Level 5 -> 3 (`setNoiseLevel`). Alone, this moves Golem's score 4.57 -> 3.80.
+- **Measured envelope DAC** (256-step table `envDAC8580`, lab program 39): not
+  an even staircase; near the top every other step goes the wrong way, the
+  lowest levels are up to 2.6x an ideal DAC (a low rumble in releases that
+  VICE lacked). Level 0 = silent.
+- **Pulse+triangle combined waveform** refitted to the chips' level against
+  pulse width (Golem's voice 3 sweeps it; VICE was 5-9 dB off at $B00-$D00).
+- **Filter routing DC** (`routeDC`): switching a voice into or out of the
+  filter thumps as softly as on the chips (VICE's step was 3.8x too big).
+- **Unrouted voices into the filter input** (`unroutedExcess`): while a voice
+  is routed, the others reach the filter input a little; Golem's low-voice
+  onsets were 13 dB too loud at 400-800 Hz without it.
+- **Routed voices past the filter** (`routedThru`, and the oscillator leak for
+  routed voices only): the chips keep the treble of a filtered note while it
+  fades. Caution: a lab test with a filtered voice at full cutoff does not show
+  this leak, so it may be standing in for something else (VICE's resonance peak
+  at low cutoff sits ~7 % lower than the chips'); kept because it sounds closer.
+
+Tune scores (lower = closer; the scorer now also corrects a slow timing drift):
+Golem chip 15 4.57 -> 2.53, chip 23 4.59 -> 2.86 (chip 23 against chip 15 is
+2.07); Narzod + Doped Pigs chip 15 1.73 -> 1.54, chip 16 1.74 -> 1.74;
+Tchernobyl's Tears 1.81 / 1.80. Cost: a few more operations per cycle on the 8580.
