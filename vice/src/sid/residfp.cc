@@ -717,7 +717,7 @@ static int residfp_param_clamp(const residfp_param_name_t *n, int value)
 }
 
 /* A chip profile "Resource=value;..." into settings: every value it doesn't
-   name is the resource's factory default (as a profile does on SID #1), so
+   name is stock reSIDfp's (sid_residfp_profile_base, as a profile does on SID #1), so
    the sound never depends on SID #1's sliders. Unknown names are skipped. */
 static void residfp_parse_profile(const char *data, residfp_params_t *p)
 {
@@ -727,7 +727,7 @@ static void residfp_parse_profile(const char *data, residfp_params_t *p)
     for (n = residfp_param_names; n->name != NULL; n++) {
         int value = 0;
 
-        resources_get_default_value(n->name, &value);
+        sid_residfp_profile_base(n->name, &value);
         *(int *)((char *)p + n->offset) = value;
     }
     while (s != NULL && *s != '\0') {
@@ -788,6 +788,8 @@ static int residfp_init(sound_t *psid, int speed, int cycles_per_sec, int factor
     int output_noise = 1;
 
     DBG(("residfp_init"));
+
+    sid_residfp_migrate_defaults();
 
     CombinedWaveforms combined_table[3] = { WEAK, AVERAGE, STRONG };
 

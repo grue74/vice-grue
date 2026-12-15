@@ -1134,7 +1134,7 @@ of the same name in lower case (`-VICIIcrtshaderscanlines 60`):
 | Resource                   | Range        | Default | Meaning                                  |
 |----------------------------|--------------|---------|------------------------------------------|
 | `CRTShaderCurved`          | 0/1          | 1       | curved screen (`+...curved` = flat)      |
-| `CRTShaderCurvature`       | 0-100 %      | 30      | curvature strength                       |
+| `CRTShaderCurvature`       | 0-100 %      | 20      | curvature strength                       |
 | `CRTShaderCorner`          | 0-100 %      | 30      | rounded corner size                      |
 | `CRTShaderScanlines`       | 0-100 %      | 60      | scanline strength                        |
 | `CRTShaderBeamWidth`       | 0-100 %      | 40      | line thickness                           |
@@ -2120,3 +2120,39 @@ level 40), "8580R5 3488 grue" (chip 16: cutoff 516, switch DC 0, sample level
 from its SID test only: cutoff 552, resonance 0.77, sample level 33) and
 "8580R5 1489 Trurl" (chip 27, SID test only: resonance 1.10, sample level 25).
 With the defaults every render is sample-identical to before (6581 and 8580).
+
+## 33. Default sound: the average 6581 and 8580; CRT curvature 20 %
+
+Files: `src/sid/sid-resources.c`, `sid.h`, `sid-cmdline-options.c`, `residfp.cc`,
+`src/arch/gtk3/widgets/sidfilterpresets.c`, `src/video/video-resources.c`
+
+**Why:** the user asked for VICE to sound like the average chip out of the box
+(the "6581 average (16 chips)" and a new "8580 average (5 chips)" profile as
+the defaults), and for a milder default screen curvature.
+
+**What:**
+
+- reSIDfp's factory defaults are the average chips: the 6581's filter settings
+  from "6581 average (16 chips)", and the 8580's from "8580 average (5
+  chips)", the mean of the five recorded 8580s' profiles (cutoff 514,
+  resonance 974, filter-switch DC -137, sample level 34). The list
+  `residfp_average[]` in `sid-resources.c` sets them after the resources are
+  registered; `SidProfile` defaults to "6581 average (16 chips)".
+- Stock reSIDfp's values stay the **profile base**
+  (`sid_residfp_profile_base()`): a chip profile, profile file, saved filter
+  setting or per-SID profile that leaves a setting out still gets stock
+  reSIDfp's value, so every profile sounds as before. The 6581 list's empty
+  profile is now called "reSIDfp stock"; the 8580 list adds "8580 model,
+  reSIDfp sample level" (the 8580 default of 3.10-gsync-26), and every 8580
+  profile names all four 8580 settings.
+- `VICE_RESIDFP_STOCK_DEFAULTS=1` in the environment keeps stock reSIDfp's
+  defaults (the fit tools set it, so their scores stay comparable).
+- Older settings files: VICE saves only settings that differ from their
+  default, so a file that chose a profile lacks the settings that were at
+  stock reSIDfp's value. On the first reSIDfp start with such a file
+  (`SidResidDefaults` 0), each chip model whose settings show a choice (a
+  value other than the average's, or a 6581 profile other than the average)
+  gets stock reSIDfp's value back for every setting still at the average's, so
+  it sounds as before; untouched files get the average chips. Then
+  `SidResidDefaults` = 1 is saved with the file.
+- `CRTShaderCurvature` default 30 -> 20 %.

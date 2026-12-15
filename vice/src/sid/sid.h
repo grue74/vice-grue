@@ -194,12 +194,17 @@ enum {
 #define RESIDFP_8580_FILTER_CURVE_MIN             0
 #define RESIDFP_8580_FILTER_CURVE_MAX             1000
 #define RESIDFP_8580_FILTER_CURVE_ONE             1000
+/* The *_DEFAULT values here are stock reSIDfp's: the base that chip profiles,
+   profile files and saved settings fill unnamed settings from. VICE's factory
+   defaults are the "6581 average (16 chips)" and "8580 average (5 chips)"
+   profiles (sid-resources.c, residfp_average[]). */
 #define RESIDFP_8580_FILTER_CURVE_DEFAULT         500
 
-/* 8580 chip settings (chip profiles): resonance and filter-switch click x1000
-   (1000 = the measured chips' average); filter-switch DC = the DC step per voice
-   routed into the filter (-205 = chips 15 and 23, 0 = reSIDfp's own, louder);
-   sample level = output DC per volume step (0 = default; +40 = chips 15 and 23) */
+/* 8580 chip settings (chip profiles): resonance x1000 (1000 = the model as
+   fitted to chips 15 and 23); filter-switch DC = the DC step per voice routed
+   into the filter (-205 = chips 15 and 23, 0 = reSIDfp's own, louder); sample
+   level = output DC per volume step (0 = reSIDfp's level, about -13 dB re a
+   voice; +40 = chips 15 and 23, -26 dB). */
 #define RESIDFP_8580_RESONANCE_MIN                500
 #define RESIDFP_8580_RESONANCE_MAX                2000
 #define RESIDFP_8580_RESONANCE_ONE                1000
@@ -210,6 +215,14 @@ enum {
 #define RESIDFP_8580_SAMPLE_LEVEL_MIN             -200
 #define RESIDFP_8580_SAMPLE_LEVEL_MAX             200
 #define RESIDFP_8580_SAMPLE_LEVEL_DEFAULT         0
+
+/* A reSIDfp setting's profile base: stock reSIDfp's value (not the factory
+   default, which is the average chip). 0 = found, -1 = no such resource. */
+int sid_residfp_profile_base(const char *name, int *value);
+
+/* first reSIDfp start: move a settings file saved with stock reSIDfp's
+   defaults to the average-chip defaults without changing its sound */
+void sid_residfp_migrate_defaults(void);
 
 #define RESIDFP_COMBINED_WAVEFORM_STRENGTH_MIN      0
 #define RESIDFP_COMBINED_WAVEFORM_STRENGTH_MAX      2

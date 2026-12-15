@@ -203,7 +203,7 @@ static void presets_apply(const char *values)
             }
         }
         if (!named && resources_query_type(preset_resources[i]) == RES_INTEGER
-                && resources_get_default_value(preset_resources[i], &def) == 0) {
+                && sid_residfp_profile_base(preset_resources[i], &def) == 0) {
             resources_set_int(preset_resources[i], def);
         }
     }
@@ -526,7 +526,7 @@ static const char * const profile_resources[] = {
  * (vice/out/fitwork) to its recording of the frame-exact SID test program.
  */
 static const chip_profile_t chip_profiles[] = {
-    { "reSIDfp default", "" },
+    { "reSIDfp stock", "" },
     /* An average 6581 (11 Dec 2026): not one chip but the 16 working 6581s
      * recorded with the frame-exact test (grue's, Trurl's and Rixa's; chips 7
      * and 8, oscillating and latching, left out). The cutoff map is fitted to
@@ -1028,7 +1028,8 @@ static int chip_profile_value(const char *values, const char *resource, int *val
     if (resources_query_type(resource) != RES_INTEGER) {
         return -1;
     }
-    return resources_get_default_value(resource, value);
+    /* stock reSIDfp's value, not the factory default (the average chip) */
+    return sid_residfp_profile_base(resource, value);
 }
 
 /** \brief  Set the resources of a chip profile */
@@ -1936,7 +1937,7 @@ char *sid_profile_full_values(const char *data)
         if (data == NULL) {
             resources_get_int(profile_resources[i], &value);
         } else if (!values_lookup(data, profile_resources[i], &value)) {
-            resources_get_default_value(profile_resources[i], &value);
+            sid_residfp_profile_base(profile_resources[i], &value);
         }
         g_string_append_printf(v, "%s%s=%d", v->len ? ";" : "", profile_resources[i], value);
     }
@@ -2230,16 +2231,31 @@ static const struct {
     const char *values;
     const char *tip;
 } chip_profiles_8580[] = {
-    { "reSIDfp default", "",
-      "VICE's 8580 as it is: the measured chips' average cutoff bit weights, "
-      "resonance and filter-switch click, but samples played through the "
-      "volume register about 13 dB louder than on the measured chips." },
+    /* The default (user, 15 Dec 2026): the mean of the five chips' profile
+     * values below (cutoff 500/500/516/552/500, resonance 1000/1000/1000/770/
+     * 1100, sample level 40/41/31/33/25); switch DC the mean of the three
+     * chips where it was measured (-205/-205/0). */
+    { "8580 average (5 chips)",
+      "SidResid8580FilterCurve=514;SidResid8580Resonance=974;"
+      "SidResid8580SwitchDC=-137;SidResid8580SampleLevel=34",
+      "The average of the five recorded 8580R5s (grue's chips 15, 16 and 23, "
+      "Rixa's and Trurl's): the default. Samples played through the volume "
+      "register about 23 dB below a voice." },
+    /* VICE-gsync 3.10-gsync-26's default: the model fitted to chips 15/23
+     * with reSIDfp's sample level. */
+    { "8580 model, reSIDfp sample level",
+      "SidResid8580FilterCurve=500;SidResid8580Resonance=1000;"
+      "SidResid8580SwitchDC=-205;SidResid8580SampleLevel=0",
+      "The 8580 model as fitted to chips 15 and 23 (the default up to "
+      "3.10-gsync-26), with reSIDfp's own volume-register sample level: "
+      "samples about 13 dB below a voice, louder than on any measured 8580." },
     /* Chips 15 and 23 (grue's, the same batch: cutoff within 0.5 %, the same
      * resonance): the default cutoff, resonance and filter-switch DC were
      * fitted to them (by ear and on the tunes); measured: volume-register
      * samples -26/-27 dB re a voice (VICE's default -13). */
     { "8580R5 5092 grue",
-      "SidResid8580SampleLevel=40",
+      "SidResid8580FilterCurve=500;SidResid8580Resonance=1000;"
+      "SidResid8580SwitchDC=-205;SidResid8580SampleLevel=40",
       "CSG 8580R5 5092 25 (two of grue's chips, the same batch): the chips the "
       "8580 model was fitted to; samples played through the volume register "
       "as quiet as on them (about 26 dB below a voice)." },
@@ -2247,21 +2263,24 @@ static const struct {
      * the filter-switch click of reSIDfp itself (5-8 dB louder than 15/23),
      * samples -22 dB. Tunes (Narzod, Doped Pigs, 4 takes) 2.043 -> 1.986. */
     { "8580R5 3488 grue",
-      "SidResid8580FilterCurve=516;SidResid8580SwitchDC=0;SidResid8580SampleLevel=31",
+      "SidResid8580FilterCurve=516;SidResid8580Resonance=1000;"
+      "SidResid8580SwitchDC=0;SidResid8580SampleLevel=31",
       "MOS 8580R5 3488 25 (grue's): a slightly darker filter than the 5092s, "
       "a louder click when a voice is switched into the filter, samples about "
       "22 dB below a voice." },
     /* Chip 20 (Rixa's), from the SID test (V11): cutoff ~9.5 % below chips
      * 15/23, resonance (Q at res 15) 0.77 of theirs, samples -23 dB. Its
-     * filter-switch click is not measured (default). */
+     * filter-switch click is not measured (chips 15/23's). */
     { "8580R5 0689 Rixa",
-      "SidResid8580FilterCurve=552;SidResid8580Resonance=770;SidResid8580SampleLevel=33",
+      "SidResid8580FilterCurve=552;SidResid8580Resonance=770;"
+      "SidResid8580SwitchDC=-205;SidResid8580SampleLevel=33",
       "MOS 8580R5 0689 25 (Rixa's): the darkest measured 8580 filter and the "
       "softest resonance; samples about 23 dB below a voice." },
     /* Chip 27 (Trurl's), from the SID test (V12): cutoff as chips 15/23,
      * resonance 1.10 of theirs, samples -19 dB (the loudest measured). */
     { "8580R5 1489 Trurl",
-      "SidResid8580Resonance=1100;SidResid8580SampleLevel=25",
+      "SidResid8580FilterCurve=500;SidResid8580Resonance=1100;"
+      "SidResid8580SwitchDC=-205;SidResid8580SampleLevel=25",
       "8580R5 1489 25 47 (Trurl's): a little more resonance than the 5092s; "
       "samples about 19 dB below a voice, the loudest of the measured 8580s." },
 };

@@ -30,6 +30,8 @@
 #include "vice.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "catweaselmkiii.h"
 #include "hardsid.h"
@@ -1162,7 +1164,7 @@ static int set_sid_first_profile_name(const char *val, void *param)
 }
 
 static resource_string_t sid_first_profile_resources_string[] = {
-    { "SidProfile", "", RES_EVENT_NO, NULL,
+    { "SidProfile", "6581 average (16 chips)", RES_EVENT_NO, NULL,
       &sid_chip_profile_name[0], set_sid_first_profile_name, NULL },
     RESOURCE_STRING_LIST_END
 };
@@ -1293,6 +1295,165 @@ static int sid_chip_model_resources_init(void)
     return 0;
 }
 
+#if defined(HAVE_RESIDFP)
+/* VICE's factory defaults for reSIDfp (user, 15 Dec 2026): the average chips.
+ * 6581 = the "6581 average (16 chips)" profile, 8580 = "8580 average (5
+ * chips)" (sidfilterpresets.c). Every resource keeps stock reSIDfp's value as
+ * its profile base (residfp_stock[], sid_residfp_profile_base()), so chip
+ * profiles, profile files and saved settings sound as before. The fit tools
+ * set VICE_RESIDFP_STOCK_DEFAULTS=1 to keep stock reSIDfp's defaults. */
+static const struct {
+    const char *name;
+    int value;
+} residfp_average[] = {
+    { "SidResid6581FilterCurve", 0 }, { "SidResid6581FilterRange", 670 },
+    { "SidResid6581DacRatio", 2213 }, { "SidResid6581Snake", 915 },
+    { "SidResid6581OpampGain", 874 }, { "SidResid6581ResonanceQ", 1087 },
+    { "SidResid6581WaveOffset", 1568 }, { "SidResid6581VoiceRange", 1604 },
+    { "SidResid6581SummerSpread", 1312 }, { "SidResid6581SummerShift", -100 },
+    { "SidResid6581CurveK0", 582 }, { "SidResid6581CurveK1", 137 },
+    { "SidResid6581CurveK2", -62 }, { "SidResid6581CurveK3", -348 },
+    { "SidResid6581CurveK4", -515 }, { "SidResid6581CurveK5", -628 },
+    { "SidResid6581CurveK6", -554 }, { "SidResid6581CurveK7", 69 },
+    { "SidResid6581CurveK8", -207 }, { "SidResid6581DacSlope", 1839 },
+    { "SidResid6581VthOffset", 1 }, { "SidResid6581DacSaturation", 0 },
+    { "SidResid8580FilterCurve", 514 }, { "SidResid8580Resonance", 974 },
+    { "SidResid8580SwitchDC", -137 }, { "SidResid8580SampleLevel", 34 },
+};
+
+/* stock reSIDfp's values of the resources above (their registered factory values) */
+static int residfp_stock[sizeof residfp_average / sizeof residfp_average[0]];
+static int residfp_stock_valid = 0;
+
+/* make the average chips the factory defaults (after the resources are registered) */
+static void residfp_set_average_defaults(void)
+{
+    const char *env = getenv("VICE_RESIDFP_STOCK_DEFAULTS");
+    size_t i;
+
+    for (i = 0; i < sizeof residfp_average / sizeof residfp_average[0]; i++) {
+        if (resources_get_default_value(residfp_average[i].name, &residfp_stock[i]) < 0) {
+            log_error(LOG_DEFAULT, "reSIDfp default: no resource %s", residfp_average[i].name);
+            residfp_stock[i] = residfp_average[i].value;
+        }
+    }
+    residfp_stock_valid = 1;
+    if (env != NULL && *env != '\0' && strcmp(env, "0") != 0) {
+        return;
+    }
+    for (i = 0; i < sizeof residfp_average / sizeof residfp_average[0]; i++) {
+        resources_set_default_int(residfp_average[i].name, residfp_average[i].value);
+        resources_set_int(residfp_average[i].name, residfp_average[i].value);
+    }
+}
+
+int sid_residfp_profile_base(const char *name, int *value)
+{
+    size_t i;
+
+    if (residfp_stock_valid) {
+        for (i = 0; i < sizeof residfp_average / sizeof residfp_average[0]; i++) {
+            if (strcmp(residfp_average[i].name, name) == 0) {
+                *value = residfp_stock[i];
+                return 0;
+            }
+        }
+    }
+    return resources_get_default_value(name, value);
+}
+
+/* SidResidDefaults: which reSIDfp defaults the settings file was saved with
+   (0 = before 3.10-gsync-27, stock reSIDfp's; 1 = the average chips) */
+static int residfp_defaults_version = 0;
+
+static int set_residfp_defaults_version(int val, void *param)
+{
+    residfp_defaults_version = val;
+    return 0;
+}
+
+static const resource_int_t residfp_defaults_resources_int[] = {
+    { "SidResidDefaults", 0, RES_EVENT_NO, NULL,
+      &residfp_defaults_version, set_residfp_defaults_version, NULL },
+    RESOURCE_INT_LIST_END
+};
+
+/* One-time move of a settings file saved before the average-chip defaults
+ * (called on the first reSIDfp start, after the file is loaded). VICE saves
+ * only settings that differ from their default, so a file that chose a 6581
+ * (or 8580) profile or moved its sliders lacks the settings that were at stock
+ * reSIDfp's value: those now load as the average chip. For each chip model
+ * whose settings show such a choice (a value that isn't the average's, or a
+ * 6581 profile name other than the average), every setting still at the
+ * average's value goes back to stock reSIDfp's. Untouched files get the
+ * average chips. Then SidResidDefaults = 1 (saved with the file). */
+void sid_residfp_migrate_defaults(void)
+{
+    static int done = 0;
+    const char *env = getenv("VICE_RESIDFP_STOCK_DEFAULTS");
+    const char *profile = NULL;
+    const char *groups[2] = { "SidResid6581", "SidResid8580" };
+    size_t i;
+    int g;
+
+    if (done) {
+        return;
+    }
+    done = 1;
+    if (residfp_defaults_version >= 1 || !residfp_stock_valid
+            || (env != NULL && *env != '\0' && strcmp(env, "0") != 0)) {
+        return;
+    }
+    resources_get_string("SidProfile", &profile);
+    for (g = 0; g < 2; g++) {
+        int chosen = 0;
+        int moved = 0;
+
+        if (g == 0 && profile != NULL && *profile != '\0'
+                && strcmp(profile, "6581 average (16 chips)") != 0) {
+            chosen = 1;
+        }
+        for (i = 0; i < sizeof residfp_average / sizeof residfp_average[0]; i++) {
+            int v;
+
+            if (strncmp(residfp_average[i].name, groups[g], strlen(groups[g])) == 0
+                    && resources_get_int(residfp_average[i].name, &v) == 0
+                    && v != residfp_average[i].value) {
+                chosen = 1;
+            }
+        }
+        if (!chosen) {
+            continue;
+        }
+        for (i = 0; i < sizeof residfp_average / sizeof residfp_average[0]; i++) {
+            int v;
+
+            if (strncmp(residfp_average[i].name, groups[g], strlen(groups[g])) == 0
+                    && resources_get_int(residfp_average[i].name, &v) == 0
+                    && v == residfp_average[i].value && v != residfp_stock[i]) {
+                resources_set_int(residfp_average[i].name, residfp_stock[i]);
+                moved++;
+            }
+        }
+        log_message(LOG_DEFAULT, "reSIDfp: settings file from before the average-chip defaults: "
+                    "%d %s setting(s) kept at stock reSIDfp's value", moved, groups[g] + 8);
+    }
+    if (profile != NULL && strcmp(profile, "reSIDfp default") == 0) {
+        resources_set_string("SidProfile", "reSIDfp stock");
+    }
+    resources_set_int("SidResidDefaults", 1);
+}
+#else
+void sid_residfp_migrate_defaults(void)
+{
+}
+
+int sid_residfp_profile_base(const char *name, int *value)
+{
+    return resources_get_default_value(name, value);
+}
+#endif
+
 int sid_common_resources_init(void)
 {
     /* Setup default factory value for sid engine and model. We do this
@@ -1357,6 +1518,10 @@ int sid_resources_init(void)
 #endif
 #if defined(HAVE_RESIDFP)
     if (resources_register_int(residfp_resources_int) < 0) {
+        return -1;
+    }
+    residfp_set_average_defaults();
+    if (resources_register_int(residfp_defaults_resources_int) < 0) {
         return -1;
     }
 #endif

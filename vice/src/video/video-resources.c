@@ -748,7 +748,7 @@ static resource_int_t resources_chip_gloptions_int[] =
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_beam_sim, NULL },
     { NULL, 50                    , RES_EVENT_NO, NULL, NULL, set_crt_beam_persistence, NULL },
     { NULL, 25                    , RES_EVENT_NO, NULL, NULL, set_crt_beam_decay, NULL },
-    { NULL, 30                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_curvature, NULL },
+    { NULL, 20                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_curvature, NULL },
     { NULL, 30                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_corner, NULL },
     { NULL, 60                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_scanlines, NULL },
     { NULL, 15                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_afterglow, NULL },
