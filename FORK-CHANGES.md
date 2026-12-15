@@ -1553,8 +1553,17 @@ code listed with `d`.
 - Screen editor in the GTK3 monitor window, C64 style: Up leaves the prompt and
   the arrow keys move the cursor over the visible screen; typing overwrites,
   Backspace rubs out, Delete moves the rest of the row left; Return sends the
-  line under the cursor (a monitor prompt at its start is dropped) and the
-  cursor goes back to the prompt; Down onto the prompt row returns to it.
+  line under the cursor (a monitor prompt at its start is dropped); Down onto
+  the prompt row returns to the prompt.
+- C64 style Return (2026-12-15): after Return on a screen line, once the
+  monitor has answered, the cursor goes to the start of the next row, as on a
+  C64, so a run of `m` (or `d`) lines is changed one after the other without
+  moving the cursor; Down goes back to the prompt. It stays on the prompt when
+  the next row is the prompt's, when it has scrolled off the screen, at the
+  assembler's prompt (`.c072`: the next instruction is typed there), and when
+  the line left the monitor (`x`). In the window the jump runs from a short
+  timer after the output, since the terminal widget takes fed text in later;
+  over telnet it uses VICE's own copy of the screen.
   Command history is on Page Up / Page Down (and Ctrl+P / Ctrl+N), since the
   arrow keys move the cursor now. The cursor position linenoise expects is kept
   with the terminal's saved cursor and restored before any monitor output.
@@ -1613,6 +1622,12 @@ disedittest.py` (20 checks: instruction and bytes edits, unchanged line,
 shorter instruction, a line while `a` waits, register dump, label line, no
 memory space / lower case, drive memory `8:`).
 Not yet tried in PuTTY itself.
+C64 style Return: telnet 66 checks (`telnettest.py`: the row below after an
+`m` and a `d` line, a run of four `m` lines, a scrolled line, `x` from a screen
+row, Down back to the prompt); window: `monwin_c64ret_test.sh` on the Xvfb (two
+`m` lines changed with one Return between them, a `d` line then the next
+instruction typed at the assembler prompt; checked by saving memory and with
+screenshots).
 
 ## 19. Screenshots and video: CSDb screenshot, GPU CRT shader screenshot and video
 

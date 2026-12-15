@@ -160,6 +160,9 @@ static int prompt_waiting = 0;          /* a prompt is shown, no line returned y
 static char *ed_prompt = NULL;          /* text of the last prompt */
 static int ed_active = 0;               /* the line editor waits for a line */
 static int ed_screen = 0;               /* cursor is away from the prompt */
+static int ed_return_row = -1;          /* after Enter on a screen row: the row
+                                           below it, for the next prompt (C64
+                                           style); -1 = none */
 static int ed_row = 0;                  /* where the command line starts */
 static int ed_col = 0;
 static char ed_line[ED_MAX_LINE + 1];
@@ -270,6 +273,9 @@ static void scr_scroll(void)
     memmove(scr[0], scr[1], (size_t)(scr_rows - 1) * SCR_MAX_COLS);
     memset(scr[scr_rows - 1], ' ', SCR_MAX_COLS);
     ed_row--;
+    if (ed_return_row >= 0) {
+        ed_return_row--;    /* -1 when it scrolls off: stay on the prompt */
+    }
 }
 
 static void scr_newline(void)
@@ -433,6 +439,16 @@ static void ed_start(void)
     ed_pos = 0;
     ed_line[0] = 0;
     ed_history_pos = ed_history_count;
+    /* after Enter on a screen row, like on a C64: the cursor goes to the
+       start of the row below it (not when that is the prompt's row, nor at
+       the assembler's prompt ".c072 ": the next instruction is typed there) */
+    if (ed_return_row >= 0 && ed_return_row < ed_row
+            && ed_prompt != NULL && ed_prompt[0] == '(') {
+        scr_goto(ed_return_row, 0);
+        scr_flush();
+        ed_screen = 1;
+    }
+    ed_return_row = -1;
 }
 
 static void ed_leave_screen(void)
@@ -512,6 +528,7 @@ static char *ed_send_screen_row(void)
         }
     }
 
+    ed_return_row = scr_row + 1;
     ed_screen = 0;
     ed_set_line(start);
     return ed_submit();
@@ -941,6 +958,7 @@ static void monitor_network_reset_connection_state(void)
     prompt_waiting = 0;
     ed_active = 0;
     ed_screen = 0;
+    ed_return_row = -1;
     key_state = 0;
 }
 
@@ -1002,6 +1020,13 @@ int monitor_network_transmit_prompt(const char *prompt)
         ed_start();
     }
     return rc;
+}
+
+/* the monitor was left (e.g. `x` sent from a screen row): the next prompt
+   is not the answer to that row, the cursor stays on it */
+void monitor_network_left(void)
+{
+    ed_return_row = -1;
 }
 
 static void monitor_network_quit(void)
@@ -1626,6 +1651,10 @@ ui_jam_action_t monitor_network_ui_jam_dialog(const char *format, ...)
 int monitor_network_resources_init(void)
 {
     return 0;
+}
+
+void monitor_network_left(void)
+{
 }
 
 void monitor_network_resources_shutdown(void)
