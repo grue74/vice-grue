@@ -40,6 +40,12 @@ GtkWidget *sid_filter_presets_widget_create(void (*on_loaded)(void));
  * real chips). on_applied is called after a profile was set; it may be NULL. */
 GtkWidget *sid_chip_profile_combo_create(void (*on_applied)(void));
 
+/* The reSIDfp 8580 chip profile list (every 8580 SID: they share the 8580
+ * settings); on_applied may be NULL. _sync selects the profile the current
+ * settings match. */
+GtkWidget *sid_chip_profile_8580_combo_create(void (*on_applied)(void));
+void sid_chip_profile_8580_combo_sync(GtkWidget *combo);
+
 /* "Import profile..." and "Export profile..." in a box (profile files, see
  * sidprofilefile.c). An import goes into every list and is set on SID #1,
  * then on_applied (may be NULL) is called; Export asks which SID's settings

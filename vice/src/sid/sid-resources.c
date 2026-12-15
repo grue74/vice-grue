@@ -455,6 +455,46 @@ static int set_sid_resid_8580_filter_bias(int i, void *param)
 
 #if defined(HAVE_RESIDFP)
 
+static int sid_residfp_8580_resonance;
+static int sid_residfp_8580_switch_dc;
+static int sid_residfp_8580_sample_level;
+
+static int set_sid_residfp_8580_resonance(int i, void *param)
+{
+    if (i < RESIDFP_8580_RESONANCE_MIN) {
+        i = RESIDFP_8580_RESONANCE_MIN;
+    } else if (i > RESIDFP_8580_RESONANCE_MAX) {
+        i = RESIDFP_8580_RESONANCE_MAX;
+    }
+    sid_residfp_8580_resonance = i;
+    sid_state_changed = 1;
+    return 0;
+}
+
+static int set_sid_residfp_8580_switch_dc(int i, void *param)
+{
+    if (i < RESIDFP_8580_SWITCH_DC_MIN) {
+        i = RESIDFP_8580_SWITCH_DC_MIN;
+    } else if (i > RESIDFP_8580_SWITCH_DC_MAX) {
+        i = RESIDFP_8580_SWITCH_DC_MAX;
+    }
+    sid_residfp_8580_switch_dc = i;
+    sid_state_changed = 1;
+    return 0;
+}
+
+static int set_sid_residfp_8580_sample_level(int i, void *param)
+{
+    if (i < RESIDFP_8580_SAMPLE_LEVEL_MIN) {
+        i = RESIDFP_8580_SAMPLE_LEVEL_MIN;
+    } else if (i > RESIDFP_8580_SAMPLE_LEVEL_MAX) {
+        i = RESIDFP_8580_SAMPLE_LEVEL_MAX;
+    }
+    sid_residfp_8580_sample_level = i;
+    sid_state_changed = 1;
+    return 0;
+}
+
 static int set_sid_residfp_8580_filter_curve(int i, void *param)
 {
     if (i < RESIDFP_8580_FILTER_CURVE_MIN) {
@@ -932,6 +972,12 @@ static const resource_int_t residfp_resources_int[] = {
       &sid_residfp_6581_filter_range, set_sid_residfp_6581_filter_range, NULL },
     { "SidResid8580FilterCurve", RESIDFP_8580_FILTER_CURVE_DEFAULT, RES_EVENT_NO, NULL,
       &sid_residfp_8580_filter_curve, set_sid_residfp_8580_filter_curve, NULL },
+    { "SidResid8580Resonance", RESIDFP_8580_RESONANCE_DEFAULT, RES_EVENT_NO, NULL,
+      &sid_residfp_8580_resonance, set_sid_residfp_8580_resonance, NULL },
+    { "SidResid8580SwitchDC", RESIDFP_8580_SWITCH_DC_DEFAULT, RES_EVENT_NO, NULL,
+      &sid_residfp_8580_switch_dc, set_sid_residfp_8580_switch_dc, NULL },
+    { "SidResid8580SampleLevel", RESIDFP_8580_SAMPLE_LEVEL_DEFAULT, RES_EVENT_NO, NULL,
+      &sid_residfp_8580_sample_level, set_sid_residfp_8580_sample_level, NULL },
     { "SidResidCombinedWaveformStrength", RESIDFP_COMBINED_WAVEFORM_STRENGTH_DEFAULT, RES_EVENT_NO, NULL,
       &sid_residfp_combined_waveform_strength, set_sid_residfp_combined_waveform_strength, NULL },
     { "SidResidFilterC1", RESIDFP_FILTER_CAP_DEFAULT, RES_EVENT_NO, NULL,

@@ -44,6 +44,9 @@
  * $VICERES SidResid6581FilterBias      all
  * $VICERES SidResid6581OldCaps         all
  * $VICERES SidResid8580FilterCurve     all
+ * $VICERES SidResid8580Resonance       all
+ * $VICERES SidResid8580SwitchDC        all
+ * $VICERES SidResid8580SampleLevel     all
  * $VICERES SidResidCombinedWaveformStrength     all
  * $VICERES SidResidFilterC1            all
  * $VICERES SidResidFilterC2            all
@@ -247,6 +250,16 @@ static const slider_t fp_sliders_8580[] = {
       RESIDFP_8580_FILTER_CURVE_MIN / RESIDFP_8580_FILTER_CURVE_ONE,
       RESIDFP_8580_FILTER_CURVE_MAX / RESIDFP_8580_FILTER_CURVE_ONE,
       RESIDFP_8580_FILTER_CURVE_MIN, RESIDFP_8580_FILTER_CURVE_MAX, 0.01f },
+    { "8580 resonance", "SidResid8580Resonance",       "\xc3\x97%1.2f",
+      (double)RESIDFP_8580_RESONANCE_MIN / RESIDFP_8580_RESONANCE_ONE,
+      (double)RESIDFP_8580_RESONANCE_MAX / RESIDFP_8580_RESONANCE_ONE,
+      RESIDFP_8580_RESONANCE_MIN, RESIDFP_8580_RESONANCE_MAX, 0.01f },
+    { "8580 filter switch DC", "SidResid8580SwitchDC",  "%1.0f",
+      (double)RESIDFP_8580_SWITCH_DC_MIN, (double)RESIDFP_8580_SWITCH_DC_MAX,
+      RESIDFP_8580_SWITCH_DC_MIN, RESIDFP_8580_SWITCH_DC_MAX, 1.0f },
+    { "8580 sample level", "SidResid8580SampleLevel",  "%1.0f",
+      (double)RESIDFP_8580_SAMPLE_LEVEL_MIN, (double)RESIDFP_8580_SAMPLE_LEVEL_MAX,
+      RESIDFP_8580_SAMPLE_LEVEL_MIN, RESIDFP_8580_SAMPLE_LEVEL_MAX, 1.0f },
     { NULL,            NULL,                     NULL,          0,    0,0,    0,  0 }
 };
 
@@ -344,6 +357,8 @@ static GtkWidget *residfp_6581_grid;
 
 /** \brief  ReSIDfp 8580 widgets grid */
 static GtkWidget *residfp_8580_grid;
+/** \brief  the 8580 chip profile list (in residfp_8580_grid) */
+static GtkWidget *profile_8580_combo;
 
 /** \brief  ReSIDfp sliders for both models */
 static GtkWidget *residfp_common_grid;
@@ -1326,6 +1341,9 @@ static void on_preset_loaded(void)
     if (residfp_noise != NULL) {
         vice_gtk3_resource_check_button_sync(residfp_noise);
     }
+    if (profile_8580_combo != NULL) {
+        sid_chip_profile_8580_combo_sync(profile_8580_combo);
+    }
 #endif
     if (sid_filters != NULL) {
         vice_gtk3_resource_check_button_sync(sid_filters);
@@ -1520,6 +1538,8 @@ GtkWidget *sid_sound_widget_create(void)
 #ifdef HAVE_RESIDFP
     chip_profile = NULL;
     chip_profile_label = NULL;
+    profile_8580_combo = NULL;
+    residfp_noise = NULL;
 #endif
     filter_grid = gtk_grid_new();
     gtk_grid_set_column_spacing(GTK_GRID(filter_grid), 16);
@@ -1683,6 +1703,17 @@ GtkWidget *sid_sound_widget_create(void)
         gtk_widget_show_all(curve);
     }
     residfp_8580_grid = create_sliders(fp_sliders_8580, "reSIDfp-grue 8580 filter settings");
+    {
+        /* the 8580 chip profiles go with the 8580 sliders (every 8580 SID) */
+        GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+
+        gtk_box_pack_start(GTK_BOX(box), gtk_label_new("8580 chip profile"), FALSE, FALSE, 0);
+        profile_8580_combo = sid_chip_profile_8580_combo_create(on_preset_loaded);
+        gtk_box_pack_start(GTK_BOX(box), profile_8580_combo, TRUE, TRUE, 0);
+        gtk_widget_set_margin_bottom(box, 8);
+        gtk_grid_attach(GTK_GRID(residfp_8580_grid), box, 0, 99, 3, 1);
+        gtk_widget_show_all(box);
+    }
     residfp_common_grid = create_sliders(fp_sliders_common, "reSIDfp-grue settings for both models");
     gtk_grid_attach(GTK_GRID(filter_grid), residfp_6581_grid, 0, 2, 3 ,1);
     gtk_grid_attach(GTK_GRID(filter_grid), residfp_8580_grid, 0, 3, 3, 1);

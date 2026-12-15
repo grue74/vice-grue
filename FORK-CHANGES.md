@@ -2086,3 +2086,37 @@ options `-residoutputnoise` / `+residoutputnoise`, and a check box "Add the
 chip's background noise (reSIDfp)" on the SID settings page (reSIDfp engine
 only). Off sets reSIDfp's noise level to 0, so silence is digital silence. On
 renders sample-identical to before (checked on the 6581 and the 8580).
+
+## 32. reSIDfp-grue: 8580 settings and 8580 chip profiles
+
+Files: `src/lib/libresidfp/src/` (`Filter.h`, `Filter8580.h`,
+`FilterModelConfig8580.*`, `SID.*`), `src/sid/sid.h`, `sid-resources.c`,
+`sid-cmdline-options.c`, `residfp.cc`,
+`src/arch/gtk3/widgets/sidsoundwidget.c`, `sidfilterpresets.*`
+
+**Why:** the user asked for user-changeable 8580 parameters, fitted to the
+recorded 8580s (chips 15, 16, 23 = grue's, 20 = Rixa's, 27 = Trurl's), and for
+8580 volume-register samples ("some 8580s can play samples") to be emulated.
+
+**What:** three new resources, used by every 8580 SID (reSIDfp's 8580 filter
+config is shared, so they are global, like `SidResid8580FilterCurve`):
+
+- `SidResid8580Resonance` (`-resid8580resonance`, 500..2000, 1000 = the model
+  as it is): the resonance strength x1000.
+- `SidResid8580SwitchDC` (`-resid8580switchdc`, -500..500, default -205): the
+  DC step when a voice is routed into the filter (the click; section 30's
+  measured value is the default, 0 = reSIDfp's original click).
+- `SidResid8580SampleLevel` (`-resid8580samplelevel`, -200..200, default 0): a
+  DC term proportional to the volume register, so samples played through
+  $D418 are quieter (positive) or louder (negative). 0 = as before (about
+  -13 dB re a full voice); +40 = chips 15 and 23 (-26 dB, lab program 48 and the
+  SID test's digi section).
+
+Sliders for them in the 8580 filter box, and an "8580 chip profile" list there
+with its own resources (a 6581 profile never changes the 8580 settings, nor the
+other way round): "reSIDfp default", "8580R5 5092 grue" (chips 15 + 23: sample
+level 40), "8580R5 3488 grue" (chip 16: cutoff 516, switch DC 0, sample level
+31; Narzod + Doped Pigs score 2.043 -> 1.986), "8580R5 0689 Rixa" (chip 20,
+from its SID test only: cutoff 552, resonance 0.77, sample level 33) and
+"8580R5 1489 Trurl" (chip 27, SID test only: resonance 1.10, sample level 25).
+With the defaults every render is sample-identical to before (6581 and 8580).

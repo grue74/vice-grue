@@ -909,6 +909,20 @@ static int residfp_init(sound_t *psid, int speed, int cycles_per_sec, int factor
         psid->sid->setNoiseLevel(0);
     }
     psid->sid->setCombinedWaveforms(combined_table[combined_strength_int]);
+    if (model != 0) {
+        /* 8580 chip settings (chip profiles); resonance and cutoff are shared
+           by every 8580 (one filter model config) */
+        int res8580 = RESIDFP_8580_RESONANCE_DEFAULT;
+        int click8580 = RESIDFP_8580_SWITCH_DC_DEFAULT;
+        int sample8580 = RESIDFP_8580_SAMPLE_LEVEL_DEFAULT;
+
+        resources_get_int("SidResid8580Resonance", &res8580);
+        resources_get_int("SidResid8580SwitchDC", &click8580);
+        resources_get_int("SidResid8580SampleLevel", &sample8580);
+        psid->sid->setFilter8580Resonance((double)res8580 / RESIDFP_8580_RESONANCE_ONE);
+        psid->sid->setFilter8580SwitchDC(click8580);
+        psid->sid->setFilter8580SampleLevel(sample8580);
+    }
     psid->clock_hz = (double)cycles_per_sec;
     psid->is6581 = (model == 0);
     if (residfp_curve_owner == NULL || psid->chipno == 0) {

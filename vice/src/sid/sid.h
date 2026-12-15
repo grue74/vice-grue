@@ -196,6 +196,21 @@ enum {
 #define RESIDFP_8580_FILTER_CURVE_ONE             1000
 #define RESIDFP_8580_FILTER_CURVE_DEFAULT         500
 
+/* 8580 chip settings (chip profiles): resonance and filter-switch click x1000
+   (1000 = the measured chips' average); filter-switch DC = the DC step per voice
+   routed into the filter (-205 = chips 15 and 23, 0 = reSIDfp's own, louder);
+   sample level = output DC per volume step (0 = default; +40 = chips 15 and 23) */
+#define RESIDFP_8580_RESONANCE_MIN                500
+#define RESIDFP_8580_RESONANCE_MAX                2000
+#define RESIDFP_8580_RESONANCE_ONE                1000
+#define RESIDFP_8580_RESONANCE_DEFAULT            1000
+#define RESIDFP_8580_SWITCH_DC_MIN                -500
+#define RESIDFP_8580_SWITCH_DC_MAX                500
+#define RESIDFP_8580_SWITCH_DC_DEFAULT            -205
+#define RESIDFP_8580_SAMPLE_LEVEL_MIN             -200
+#define RESIDFP_8580_SAMPLE_LEVEL_MAX             200
+#define RESIDFP_8580_SAMPLE_LEVEL_DEFAULT         0
+
 #define RESIDFP_COMBINED_WAVEFORM_STRENGTH_MIN      0
 #define RESIDFP_COMBINED_WAVEFORM_STRENGTH_MAX      2
 #define RESIDFP_COMBINED_WAVEFORM_STRENGTH_ONE      1

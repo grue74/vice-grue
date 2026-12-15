@@ -70,6 +70,7 @@ static const char *preset_resources[] = {
     "SidResid6581VolumeDiv", "SidResid6581OutputStage", "SidResid6581OutputBody",
     "SidResid6581VoiceDC", "SidResid6581SummerShift", "SidResid6581DacSaturation",
     "SidResid6581LeakLevel", "SidResid6581LeakEnv0",
+    "SidResid8580Resonance", "SidResid8580SwitchDC", "SidResid8580SampleLevel",
     NULL
 };
 
@@ -2203,6 +2204,152 @@ GtkWidget *sid_chip_profile_combo_create(void (*on_applied)(void))
 
     chip_combos = g_slist_prepend(chip_combos, combo);
     g_signal_connect_unlocked(G_OBJECT(combo), "destroy", G_CALLBACK(on_chip_combo_destroy), NULL);
+    gtk_widget_show(combo);
+    return combo;
+}
+
+/* ---- 8580 chip profiles (15 Dec 2026) ----
+ *
+ * The 8580 settings are shared by every 8580 (one filter model config), so a
+ * profile sets them for all 8580 SIDs. Its own resource list: choosing a 6581
+ * profile never changes them, and an 8580 profile never changes the 6581's.
+ * Fitted with vice/out/fitwork/filtertest/sid8580 (lpbp8580, res8580, lab
+ * program 48, score8580 on the tunes); see FORK-CHANGES "8580 chip profiles".
+ */
+
+/** \brief  Resources an 8580 chip profile sets */
+static const char * const profile_resources_8580[] = {
+    "SidResid8580FilterCurve", "SidResid8580Resonance",
+    "SidResid8580SwitchDC", "SidResid8580SampleLevel",
+    NULL
+};
+
+/** \brief  8580 chip profiles (name, values, tooltip) */
+static const struct {
+    const char *name;
+    const char *values;
+    const char *tip;
+} chip_profiles_8580[] = {
+    { "reSIDfp default", "",
+      "VICE's 8580 as it is: the measured chips' average cutoff bit weights, "
+      "resonance and filter-switch click, but samples played through the "
+      "volume register about 13 dB louder than on the measured chips." },
+    /* Chips 15 and 23 (grue's, the same batch: cutoff within 0.5 %, the same
+     * resonance): the default cutoff, resonance and filter-switch DC were
+     * fitted to them (by ear and on the tunes); measured: volume-register
+     * samples -26/-27 dB re a voice (VICE's default -13). */
+    { "8580R5 5092 grue",
+      "SidResid8580SampleLevel=40",
+      "CSG 8580R5 5092 25 (two of grue's chips, the same batch): the chips the "
+      "8580 model was fitted to; samples played through the volume register "
+      "as quiet as on them (about 26 dB below a voice)." },
+    /* Chip 16 (grue's): cutoff ~3 % below chips 15/23 (LP/BP noise crossing),
+     * the filter-switch click of reSIDfp itself (5-8 dB louder than 15/23),
+     * samples -22 dB. Tunes (Narzod, Doped Pigs, 4 takes) 2.043 -> 1.986. */
+    { "8580R5 3488 grue",
+      "SidResid8580FilterCurve=516;SidResid8580SwitchDC=0;SidResid8580SampleLevel=31",
+      "MOS 8580R5 3488 25 (grue's): a slightly darker filter than the 5092s, "
+      "a louder click when a voice is switched into the filter, samples about "
+      "22 dB below a voice." },
+    /* Chip 20 (Rixa's), from the SID test (V11): cutoff ~9.5 % below chips
+     * 15/23, resonance (Q at res 15) 0.77 of theirs, samples -23 dB. Its
+     * filter-switch click is not measured (default). */
+    { "8580R5 0689 Rixa",
+      "SidResid8580FilterCurve=552;SidResid8580Resonance=770;SidResid8580SampleLevel=33",
+      "MOS 8580R5 0689 25 (Rixa's): the darkest measured 8580 filter and the "
+      "softest resonance; samples about 23 dB below a voice." },
+    /* Chip 27 (Trurl's), from the SID test (V12): cutoff as chips 15/23,
+     * resonance 1.10 of theirs, samples -19 dB (the loudest measured). */
+    { "8580R5 1489 Trurl",
+      "SidResid8580Resonance=1100;SidResid8580SampleLevel=25",
+      "8580R5 1489 25 47 (Trurl's): a little more resonance than the 5092s; "
+      "samples about 19 dB below a voice, the loudest of the measured 8580s." },
+};
+
+/** \brief  Whether the 8580 resources are those of profile values */
+static gboolean profile8580_matches(const char *values)
+{
+    int i;
+    int value;
+    int current;
+
+    for (i = 0; profile_resources_8580[i] != NULL; i++) {
+        if (chip_profile_value(values, profile_resources_8580[i], &value) == 0
+                && resources_get_int(profile_resources_8580[i], &current) == 0
+                && current != value) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+
+/** \brief  Select the profile the 8580 resources match (none: no selection) */
+void sid_chip_profile_8580_combo_sync(GtkWidget *combo)
+{
+    gulong handler = GPOINTER_TO_SIZE(g_object_get_data(G_OBJECT(combo), "handler"));
+    int sel = -1;
+    int i;
+
+    for (i = 0; i < (int)G_N_ELEMENTS(chip_profiles_8580); i++) {
+        if (profile8580_matches(chip_profiles_8580[i].values)) {
+            sel = i;
+            break;
+        }
+    }
+    g_signal_handler_block(combo, handler);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(combo), sel);
+    g_signal_handler_unblock(combo, handler);
+    gtk_widget_set_tooltip_text(combo, sel >= 0 ? chip_profiles_8580[sel].tip
+            : "Your own 8580 settings (no profile has these values)");
+}
+
+static void on_profile8580_changed(GtkComboBox *combo, gpointer data)
+{
+    void (*on_applied)(void) = g_object_get_data(G_OBJECT(combo), "on-applied");
+    int sel = gtk_combo_box_get_active(combo);
+    int i;
+    int value;
+
+    if (sel < 0) {
+        return;
+    }
+    for (i = 0; profile_resources_8580[i] != NULL; i++) {
+        if (chip_profile_value(chip_profiles_8580[sel].values, profile_resources_8580[i], &value) == 0) {
+            resources_set_int(profile_resources_8580[i], value);
+        }
+    }
+    gtk_widget_set_tooltip_text(GTK_WIDGET(combo), chip_profiles_8580[sel].tip);
+    if (on_applied != NULL) {
+        on_applied();
+    }
+}
+
+/** \brief  Re-select when the list opens (the sliders may have moved) */
+static void on_profile8580_popup(GObject *combo, GParamSpec *pspec, gpointer data)
+{
+    gboolean shown = FALSE;
+
+    g_object_get(combo, "popup-shown", &shown, NULL);
+    if (shown) {
+        sid_chip_profile_8580_combo_sync(GTK_WIDGET(combo));
+    }
+}
+
+GtkWidget *sid_chip_profile_8580_combo_create(void (*on_applied)(void))
+{
+    GtkWidget *combo = gtk_combo_box_text_new();
+    gulong handler;
+    int i;
+
+    for (i = 0; i < (int)G_N_ELEMENTS(chip_profiles_8580); i++) {
+        gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo), chip_profiles_8580[i].name);
+    }
+    gtk_widget_set_hexpand(combo, TRUE);
+    g_object_set_data(G_OBJECT(combo), "on-applied", (gpointer)on_applied);
+    handler = g_signal_connect(G_OBJECT(combo), "changed", G_CALLBACK(on_profile8580_changed), NULL);
+    g_object_set_data(G_OBJECT(combo), "handler", GSIZE_TO_POINTER(handler));
+    g_signal_connect(G_OBJECT(combo), "notify::popup-shown", G_CALLBACK(on_profile8580_popup), NULL);
+    sid_chip_profile_8580_combo_sync(combo);
     gtk_widget_show(combo);
     return combo;
 }
