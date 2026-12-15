@@ -56,6 +56,7 @@
  * $VICERES SidResid6581SummerSpread    all
  * $VICERES SidResid6581MixerSpread     all
  * $VICERES SidResidResonanceStrength   all
+ * $VICERES SidResidOutputNoise         all
  *
  * $VICERES Sid2AddressStart            all
  * $VICERES Sid3AddressStart            all
@@ -335,6 +336,8 @@ static GtkWidget *residfp_sampling;
 
 /** \brief  ReSIDfp 6581 old caps checkbox */
 static GtkWidget *residfp_oldcaps;
+/** \brief  reSIDfp's added background noise on/off */
+static GtkWidget *residfp_noise;
 
 /** \brief  ReSIDfp 6581 widgets grid */
 static GtkWidget *residfp_6581_grid;
@@ -745,6 +748,9 @@ static void engine_model_changed_callback(int engine, int model)
 
 #ifdef HAVE_RESIDFP
     gtk_widget_set_sensitive(residfp_oldcaps,   is_residfp);
+    if (residfp_noise != NULL) {
+        gtk_widget_set_visible(residfp_noise, is_residfp);
+    }
     gtk_widget_set_sensitive(residfp_6581_grid, is_residfp);
     gtk_widget_set_sensitive(residfp_8580_grid, is_residfp);
     gtk_widget_set_sensitive(residfp_common_grid, is_residfp);
@@ -1317,6 +1323,9 @@ static void on_preset_loaded(void)
     if (residfp_oldcaps != NULL) {
         vice_gtk3_resource_check_button_sync(residfp_oldcaps);
     }
+    if (residfp_noise != NULL) {
+        vice_gtk3_resource_check_button_sync(residfp_noise);
+    }
 #endif
     if (sid_filters != NULL) {
         vice_gtk3_resource_check_button_sync(sid_filters);
@@ -1602,6 +1611,19 @@ GtkWidget *sid_sound_widget_create(void)
     }
 
     gtk_widget_hide(sid_filters);
+#endif
+#ifdef HAVE_RESIDFP
+    row++;
+    residfp_noise = vice_gtk3_resource_check_button_new("SidResidOutputNoise",
+            "Add the chip's background noise (reSIDfp)");
+    gtk_widget_set_tooltip_text(residfp_noise,
+            "A real SID hisses a little on its own; reSIDfp adds noise like it"
+            " (the 8580 at the level measured on real chips). Untick for a"
+            " completely clean output.");
+    gtk_widget_set_margin_bottom(residfp_noise, 16);
+    gtk_grid_attach(GTK_GRID(grid), residfp_noise, 0, row, 2, 1);
+    gtk_widget_set_no_show_all(residfp_noise, TRUE);
+    gtk_widget_set_visible(residfp_noise, current_engine == SID_ENGINE_RESIDFP);
 #endif
 
 #if defined(HAVE_FASTSID)

@@ -2071,3 +2071,18 @@ Tune scores (lower = closer; the scorer now also corrects a slow timing drift):
 Golem chip 15 4.57 -> 2.53, chip 23 4.59 -> 2.86 (chip 23 against chip 15 is
 2.07); Narzod + Doped Pigs chip 15 1.73 -> 1.54, chip 16 1.74 -> 1.74;
 Tchernobyl's Tears 1.81 / 1.80. Cost: a few more operations per cycle on the 8580.
+
+## 31. reSIDfp: added output noise can be turned off (SidResidOutputNoise)
+
+Files: `src/sid/sid-resources.c`, `sid-cmdline-options.c`, `residfp.cc`,
+`src/arch/gtk3/widgets/sidsoundwidget.c`
+
+**Why:** the user asked for it: reSIDfp adds a little background noise to its
+output, like a real chip's own hiss (the 8580 at the measured chips' level,
+section 30), and some listeners want a completely clean output.
+
+**What:** resource `SidResidOutputNoise` (1 = on, the default; 0 = off),
+options `-residoutputnoise` / `+residoutputnoise`, and a check box "Add the
+chip's background noise (reSIDfp)" on the SID settings page (reSIDfp engine
+only). Off sets reSIDfp's noise level to 0, so silence is digital silence. On
+renders sample-identical to before (checked on the 6581 and the 8580).

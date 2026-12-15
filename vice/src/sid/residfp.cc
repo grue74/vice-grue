@@ -785,6 +785,7 @@ static int residfp_init(sound_t *psid, int speed, int cycles_per_sec, int factor
     int curve_8580_int = RESIDFP_8580_FILTER_CURVE_DEFAULT;
     int combined_strength_int = RESIDFP_COMBINED_WAVEFORM_STRENGTH_DEFAULT;
     int old_caps = 0;
+    int output_noise = 1;
 
     DBG(("residfp_init"));
 
@@ -845,6 +846,9 @@ static int residfp_init(sound_t *psid, int speed, int cycles_per_sec, int factor
     if (resources_get_int("SidResid6581OldCaps", &old_caps) < 0) {
         return 0;
     }
+    if (resources_get_int("SidResidOutputNoise", &output_noise) < 0) {
+        return 0;
+    }
 
     if ((model == 1) || (model == 2)) {
         /* 8580 */
@@ -900,6 +904,10 @@ static int residfp_init(sound_t *psid, int speed, int cycles_per_sec, int factor
     psid->sid->enableFilter(filters_enabled ? true : false);
     /* FIXME: also handle CAPS330 ("Galway C128") */
     psid->sid->set6581caps(old_caps ? CAPS2200 : CAPS470);
+    /* setChipModel() set the model's own noise level; 0 = no added noise */
+    if (!output_noise) {
+        psid->sid->setNoiseLevel(0);
+    }
     psid->sid->setCombinedWaveforms(combined_table[combined_strength_int]);
     psid->clock_hz = (double)cycles_per_sec;
     psid->is6581 = (model == 0);

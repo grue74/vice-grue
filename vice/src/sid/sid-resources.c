@@ -87,6 +87,7 @@ static int sid_resid_enable_raw_output;
 #endif
 #if defined(HAVE_RESIDFP)
 static int sid_residfp_6581_old_caps;
+static int sid_residfp_output_noise;
 static int sid_residfp_6581_filter_curve;
 static int sid_residfp_6581_filter_range;
 static int sid_residfp_8580_filter_curve;
@@ -783,6 +784,17 @@ static int set_sid_residfp_6581_old_caps(int val, void *param)
     return 0;
 }
 
+/* reSIDfp adds a little noise to its output, like a real chip's own
+   background noise (the 8580 at the measured chips' level); 0 = off */
+static int set_sid_residfp_output_noise(int val, void *param)
+{
+    sid_residfp_output_noise = val ? 1 : 0;
+
+    sid_state_changed = 1;
+
+    return 0;
+}
+
 #endif
 
 #ifdef HAVE_HARDSID
@@ -912,6 +924,8 @@ static const resource_int_t resid_resources_int[] = {
 static const resource_int_t residfp_resources_int[] = {
     { "SidResid6581OldCaps", 0, RES_EVENT_NO, NULL,
       &sid_residfp_6581_old_caps, set_sid_residfp_6581_old_caps, NULL },
+    { "SidResidOutputNoise", 1, RES_EVENT_NO, NULL,
+      &sid_residfp_output_noise, set_sid_residfp_output_noise, NULL },
     { "SidResid6581FilterCurve", RESIDFP_6581_FILTER_CURVE_DEFAULT, RES_EVENT_NO, NULL,
       &sid_residfp_6581_filter_curve, set_sid_residfp_6581_filter_curve, NULL },
     { "SidResid6581FilterRange", RESIDFP_6581_FILTER_RANGE_DEFAULT, RES_EVENT_NO, NULL,
