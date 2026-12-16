@@ -2197,3 +2197,17 @@ the defaults), and for a milder default screen curvature.
   least-squares fitter: test error 1.04 -> 0.30; lead notes of the music
   part and Wizball without octave drops. No tunes recorded on the chip.
   19 6581 profiles now.
+
+## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
+
+- The fork's additions to the filter's sums (the 8580's switch DC and
+  oscillator leak, the unrouted excess, the routed-through path) could take
+  an index out of its summer or mixer table. With every input routed into
+  the filter (`$D417` low nibble `$F`) and no filter mode (`$D418` = `$0F`)
+  the 8580 read before the mixer's one-entry table: x64sc stopped with an
+  access violation after about 3 s (found first in flipSID, 2026-12-16).
+- Both indexes are now clamped to their table (`Filter::tableIndex`). Indexes
+  inside the tables, and so the sound, are unchanged: renders of SID TEST
+  (120 s) with the SX-64 profile, chip 13's profile and the 8580 are
+  identical sample for sample before and after.
+- residfp-grue has the same change (98361db).
