@@ -2171,3 +2171,29 @@ the defaults), and for a milder default screen curvature.
   it sounds as before; untouched files get the average chips. Then
   `SidResidDefaults` = 1 is saved with the file.
 - `CRTShaderCurvature` default 30 -> 20 %.
+
+## 34. SX-64 chip profile: the 2200 pF filter caps in profiles (profile level 3)
+
+- Commodore fitted the **SX-64** with 2200 pF SID filter capacitors (the C64
+  has 470 pF), a known fault for the 6581: the cutoff sits much lower. VICE
+  already had the setting (`SidResid6581OldCaps`, reSIDfp's CAPS2200); it is
+  now a **chip profile setting**, so a profile can be a chip in an SX-64.
+  Every profile that doesn't name it sets it to 0 (470 pF), so the other
+  profiles sound as before.
+- **Profile level 3** (`SID_PROFILE_LEVEL`, first release 3.10-gsync-28):
+  only files that use the setting need it; the existing profile files stay
+  level 2.
+- **Per-SID profiles** (`SidNProfile` / `SidNProfileData`) carry it too: a
+  SID with its own profile gets its own caps at init, and a change from the
+  per-SID editor rebuilds that chip's filter tables. Tested headless: SID 2
+  with the profile as its own matches SID 1 with the same values set
+  globally sample for sample (both on $D400).
+- **New profile "6581 4383 Trurl SX-64"** (2026-12-16; chip 28, a MOS 6581
+  CBM 4383, KOREA AH414554, recorded by Trurl with SID TEST V13 in an SX-64
+  with its original caps). The recording's lowpass floor at FC 0-256 is about
+  -27 dB re the unfiltered voice (470 pF chips about -18), as 470 pF
+  profiles rendered with the 2200 pF caps. Started from "6581 1283 grue"
+  with the caps held at 2200 pF, everything else fitted with the
+  least-squares fitter: test error 1.04 -> 0.30; lead notes of the music
+  part and Wizball without octave drops. No tunes recorded on the chip.
+  19 6581 profiles now.

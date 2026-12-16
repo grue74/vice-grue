@@ -102,6 +102,7 @@ typedef struct residfp_params_s {
     int filter_curve;
     int filter_range;
     int combined_strength;
+    int old_caps;           /* 6581 2200 pF caps (SX-64), SidResid6581OldCaps */
 } residfp_params_t;
 
 struct sound_s
@@ -547,6 +548,7 @@ static void residfp_update_own_profile(sound_t *psid, unsigned int gen)
     const char *data = sid_get_chip_profile_data(psid->chipno);
     residfp_params_t old = psid->own;
     residfp_params_t p;
+    int caps_changed;
 
     psid->own_gen = gen;
     if (data == NULL) {
@@ -561,22 +563,28 @@ static void residfp_update_own_profile(sound_t *psid, unsigned int gen)
     if (!psid->own_applied) {
         return;     /* not applied yet: residfp_apply_own_profile() does all */
     }
-    if (p.res_strength != old.res_strength) {
+    /* other caps: new filter model parameters, so every table is rebuilt */
+    caps_changed = psid->is6581 && p.old_caps != old.old_caps;
+    if (caps_changed) {
+        psid->sid->set6581caps(p.old_caps ? CAPS2200 : CAPS470);
+    }
+    if (caps_changed || p.res_strength != old.res_strength) {
         psid->sid->setFilterResonanceStrength(p.res_strength / 1000.0);
     }
-    if (p.opamp_gain != old.opamp_gain) {
+    if (caps_changed || p.opamp_gain != old.opamp_gain) {
         psid->sid->setFilter6581OpampGain(p.opamp_gain / 1000.0);
     }
-    if (p.out_div != old.out_div || p.out_kr != old.out_kr || p.out_body != old.out_body) {
+    if (caps_changed || p.out_div != old.out_div || p.out_kr != old.out_kr
+        || p.out_body != old.out_body) {
         psid->sid->setFilter6581OutputStage(p.out_div / 100.0, p.out_kr / 1000.0,
                                             p.out_body / 1000.0);
     }
     residfp_apply_params(psid, &p);
     if (psid->is6581) {
-        if (p.filter_curve != old.filter_curve) {
+        if (caps_changed || p.filter_curve != old.filter_curve) {
             psid->sid->setFilter6581Curve((double)p.filter_curve / RESIDFP_6581_FILTER_CURVE_ONE);
         }
-        if (p.filter_range != old.filter_range) {
+        if (caps_changed || p.filter_range != old.filter_range) {
             psid->sid->setFilter6581Range((double)p.filter_range / RESIDFP_6581_FILTER_RANGE_ONE);
         }
     }
@@ -700,6 +708,7 @@ static const residfp_param_name_t residfp_param_names[] = {
     PARAM("SidResid6581FilterCurve", filter_curve, RESIDFP_6581_FILTER_CURVE_MIN, RESIDFP_6581_FILTER_CURVE_MAX),
     PARAM("SidResid6581FilterRange", filter_range, RESIDFP_6581_FILTER_RANGE_MIN, RESIDFP_6581_FILTER_RANGE_MAX),
     PARAM("SidResidCombinedWaveformStrength", combined_strength, RESIDFP_COMBINED_WAVEFORM_STRENGTH_MIN, RESIDFP_COMBINED_WAVEFORM_STRENGTH_MAX),
+    PARAM("SidResid6581OldCaps", old_caps, 0, 1),
     { NULL, 0, 0, 0 }
 };
 #undef PARAM
@@ -847,6 +856,9 @@ static int residfp_init(sound_t *psid, int speed, int cycles_per_sec, int factor
 
     if (resources_get_int("SidResid6581OldCaps", &old_caps) < 0) {
         return 0;
+    }
+    if (psid->own_profile) {
+        old_caps = psid->own.old_caps;
     }
     if (resources_get_int("SidResidOutputNoise", &output_noise) < 0) {
         return 0;

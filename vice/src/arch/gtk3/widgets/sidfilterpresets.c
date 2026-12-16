@@ -517,6 +517,7 @@ static const char * const profile_resources[] = {
     "SidResid6581VolumeDiv", "SidResid6581OutputStage", "SidResid6581OutputBody",
     "SidResid6581VoiceDC", "SidResid6581SummerShift", "SidResid6581DacSaturation",
     "SidResid6581LeakLevel", "SidResid6581LeakEnv0",
+    "SidResid6581OldCaps",  /* level 3: the SX-64's 2200 pF caps */
     NULL
 };
 
@@ -999,6 +1000,31 @@ static const chip_profile_t chip_profiles[] = {
       "SidResid6581CurveK4=-729;SidResid6581CurveK5=-946;"
       "SidResid6581CurveK6=-1000;SidResid6581CurveK7=92;"
       "SidResid6581CurveK8=-47;SidResid6581DacSaturation=0" },
+    /* A real MOS 6581 CBM 4383, KOREA AH414554 (chip 28 of the fork's test
+     * recordings) IN AN SX-64 WITH ITS ORIGINAL 2200 pF FILTER CAPS (the C64
+     * has 470 pF; a known SX-64 fault for the 6581), recorded by Trurl with
+     * SID TEST V13, 16 Dec 2026: the chip and the SX-64 board together, so
+     * the profile sets SidResid6581OldCaps. Measured: the lowpass floor at
+     * FC 0-256 is ~-27 dB re the unfiltered voice (470 pF chips ~-18), as
+     * 470 pF profiles rendered with the 2200 pF caps. Started from "6581 1283
+     * grue" with OldCaps=1 held; everything else fitted with the
+     * least-squares fitter: test error 1.04 -> 0.30 (23 min); lead notes of
+     * the music-like part -37 dB or lower (the chip -46 or lower), Wizball
+     * -35 (no octave drop; its references are 470 pF chips). Knot K7 at its
+     * limit (-1000). No tune recordings of this chip. */
+    { "6581 4383 Trurl SX-64",
+      "SidResid6581OldCaps=1;SidResid6581FilterCurve=0;"
+      "SidResid6581FilterRange=582;SidResid6581DacRatio=2288;"
+      "SidResid6581DacSlope=1977;SidResid6581VthOffset=-95;"
+      "SidResid6581Snake=1546;SidResid6581OpampGain=884;"
+      "SidResid6581ResonanceQ=1047;SidResid6581WaveOffset=1196;"
+      "SidResid6581VoiceRange=1630;SidResid6581SummerSpread=1634;"
+      "SidResid6581SummerShift=14;SidResid6581MixerSpread=774;"
+      "SidResid6581CurveK0=316;SidResid6581CurveK1=332;"
+      "SidResid6581CurveK2=120;SidResid6581CurveK3=-245;"
+      "SidResid6581CurveK4=-407;SidResid6581CurveK5=-648;"
+      "SidResid6581CurveK6=-925;SidResid6581CurveK7=-1000;"
+      "SidResid6581CurveK8=200;SidResid6581DacSaturation=0" },
     { NULL, NULL }
 };
 
