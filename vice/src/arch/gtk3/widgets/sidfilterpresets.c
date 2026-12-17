@@ -681,14 +681,21 @@ static const chip_profile_t chip_profiles[] = {
      * compensating, no waveform DAC saturation. Filter test 8.96 -> 1.91 dB;
      * the chip's real Alien (Paul Clansey), not used in the fit,
      * 9.68 -> 5.52 dB (reSIDfp default -> this) */
+    /* Refitted on 17 Dec 2026 to Trurl's SID TEST V13 recording of the same
+     * chip (same C64) with the least-squares fitter, octave-drop terms in its
+     * model: test error 0.265 -> 0.162; the real Alien, not used in the fit,
+     * 5.37 -> 5.01 (released -> this); V13 lead undertone and Wizball as the
+     * chip (worst -47 / -39 dB). */
     { "6581 0784 Trurl",
-      "SidResid6581FilterCurve=0;SidResid6581FilterRange=700;SidResid6581DacRatio=2288;"
-      "SidResid6581DacSlope=1839;SidResid6581VthOffset=200;SidResid6581Snake=660;"
-      "SidResid6581OpampGain=909;SidResid6581ResonanceQ=1252;SidResid6581WaveOffset=1568;"
-      "SidResid6581VoiceRange=1949;SidResid6581SummerSpread=1275;"
-      "SidResid6581CurveK0=200;SidResid6581CurveK1=-76;SidResid6581CurveK2=-327;"
-      "SidResid6581CurveK3=-378;SidResid6581CurveK4=-303;SidResid6581CurveK5=-479;"
-      "SidResid6581CurveK6=-555;SidResid6581CurveK7=1000;SidResid6581CurveK8=1000;"
+      "SidResid6581FilterCurve=0;SidResid6581FilterRange=696;"
+      "SidResid6581DacRatio=2288;SidResid6581DacSlope=1895;"
+      "SidResid6581VthOffset=200;SidResid6581Snake=725;SidResid6581OpampGain=876;"
+      "SidResid6581ResonanceQ=1249;SidResid6581WaveOffset=1622;"
+      "SidResid6581VoiceRange=1725;SidResid6581SummerSpread=1696;"
+      "SidResid6581SummerShift=-1;SidResid6581MixerSpread=805;"
+      "SidResid6581CurveK0=795;SidResid6581CurveK1=15;SidResid6581CurveK2=-211;"
+      "SidResid6581CurveK3=-216;SidResid6581CurveK4=-289;SidResid6581CurveK5=-550;"
+      "SidResid6581CurveK6=-580;SidResid6581CurveK7=-283;SidResid6581CurveK8=788;"
       "SidResid6581DacSaturation=0" },
     /* A real MOS 6581 CBM 1185; KOREA AH425575 3 (chip 6 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
