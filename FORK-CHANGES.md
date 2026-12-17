@@ -2205,6 +2205,12 @@ the defaults), and for a milder default screen curvature.
   scores 0.30 on its own SX-64 recording); fitted from there: 0.220 -> 0.087,
   lead notes and Wizball as the chip. No caps setting named, so it needs no
   newer release than level 2. 20 6581 profiles now.
+- **New profile "6581R3 4885 Trurl"** (2026-12-17; chip 29, a MOS 6581R3 4885
+  PHILIPPINES BH467850 HC-30, recorded by Trurl with SID TEST V13 in a C128D).
+  The brightest chip measured: the lowpass is already open at low FC. Started
+  from "6581R3 0686 grue" (chip 12), fitted with the least-squares fitter:
+  test error 0.245 -> 0.064; lead notes and Wizball as the chip. No tunes
+  recorded on the chip. 21 6581 profiles now.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 

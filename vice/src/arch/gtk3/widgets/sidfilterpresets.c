@@ -1058,6 +1058,26 @@ static const chip_profile_t chip_profiles[] = {
       "SidResid6581CurveK3=462;SidResid6581CurveK4=416;SidResid6581CurveK5=356;"
       "SidResid6581CurveK6=372;SidResid6581CurveK7=372;SidResid6581CurveK8=1000;"
       "SidResid6581DacSaturation=0" },
+    /* A real MOS 6581R3 4885, PHILIPPINES BH467850 HC-30 (chip 29 of the fork's
+     * test recordings), recorded by Trurl in a C128D (the usual 470 pF caps)
+     * with SID TEST V13, 17 Dec 2026. The brightest chip measured: the
+     * lowpass is already open at low FC (LP/HP crossing ~1.2 kHz at FC 0,
+     * 4.4 kHz at FC 256). Started from "6581R3 0686 grue" (chip 12, the
+     * nearest bright R3), fitted with the least-squares fitter, octave-drop
+     * terms in its model: test error 0.245 -> 0.064; lead notes of the
+     * music-like part as the chip (worst -50.6 dB, chip -49.4), Wizball
+     * clean. No tune recordings of this chip. */
+    { "6581R3 4885 Trurl",
+      "SidResid6581FilterCurve=0;SidResid6581FilterRange=754;"
+      "SidResid6581DacRatio=2238;SidResid6581DacSlope=1423;"
+      "SidResid6581VthOffset=-390;SidResid6581Snake=1190;SidResid6581OpampGain=932;"
+      "SidResid6581ResonanceQ=1041;SidResid6581WaveOffset=886;"
+      "SidResid6581VoiceRange=1402;SidResid6581SummerSpread=1280;"
+      "SidResid6581SummerShift=-1;SidResid6581MixerSpread=606;"
+      "SidResid6581CurveK0=244;SidResid6581CurveK1=68;SidResid6581CurveK2=-101;"
+      "SidResid6581CurveK3=-273;SidResid6581CurveK4=-354;SidResid6581CurveK5=-422;"
+      "SidResid6581CurveK6=-578;SidResid6581CurveK7=-748;SidResid6581CurveK8=-215;"
+      "SidResid6581DacSaturation=0" },
     { NULL, NULL }
 };
 
