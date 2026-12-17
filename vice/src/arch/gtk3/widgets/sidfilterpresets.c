@@ -785,18 +785,21 @@ static const chip_profile_t chip_profiles[] = {
      * -> 1.99 dB (reSIDfp default -> this). */
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
      * recording (all settings at once): test error 0.199 -> 0.110, Wizball clean. No tune recordings. */
+    /* 17 Dec 2026: refitted to Rixa's SID TEST V13 recording of the chip (same
+     * C128) with the least-squares fitter, octave-drop terms in its model:
+     * test error 0.155 -> 0.149; Rixa's Gloria, not used in the fit,
+     * 2.96 -> 2.66; the V13 lead keeps the chip's one octave-drop note
+     * (-37 dB, chip -36.5), Wizball clean. */
     { "6581R3 4885 Rixa",
       "SidResid6581FilterCurve=0;SidResid6581FilterRange=620;"
-      "SidResid6581DacRatio=2213;SidResid6581Snake=901;"
-      "SidResid6581OpampGain=845;SidResid6581ResonanceQ=1030;"
-      "SidResid6581WaveOffset=1767;SidResid6581VoiceRange=1543;"
-      "SidResid6581SummerSpread=2000;SidResid6581SummerShift=86;"
-      "SidResid6581MixerSpread=630;SidResid6581CurveK0=592;"
-      "SidResid6581CurveK1=404;SidResid6581CurveK2=184;"
-      "SidResid6581CurveK3=-102;SidResid6581CurveK4=-288;"
-      "SidResid6581CurveK5=-437;SidResid6581CurveK6=-302;"
-      "SidResid6581CurveK7=683;SidResid6581CurveK8=-690;"
-      "SidResid6581DacSlope=1971;SidResid6581VthOffset=120;"
+      "SidResid6581DacRatio=2213;SidResid6581DacSlope=1971;"
+      "SidResid6581VthOffset=120;SidResid6581Snake=901;SidResid6581OpampGain=845;"
+      "SidResid6581ResonanceQ=1093;SidResid6581WaveOffset=1728;"
+      "SidResid6581VoiceRange=1543;SidResid6581SummerSpread=2000;"
+      "SidResid6581SummerShift=86;SidResid6581MixerSpread=630;"
+      "SidResid6581CurveK0=692;SidResid6581CurveK1=404;SidResid6581CurveK2=184;"
+      "SidResid6581CurveK3=-102;SidResid6581CurveK4=-288;SidResid6581CurveK5=-437;"
+      "SidResid6581CurveK6=-302;SidResid6581CurveK7=683;SidResid6581CurveK8=-690;"
       "SidResid6581DacSaturation=0" },
     /* A real MOS 6581R3 4885; KOREA AH457861 HC-30 (chip 2 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
