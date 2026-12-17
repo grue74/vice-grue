@@ -2219,6 +2219,13 @@ the defaults), and for a milder default screen curvature.
   error 0.457 -> 0.079; lead notes and Wizball as the chip. No tunes
   recorded on the chip. 22 6581 profiles now (the row is in libresidfp's
   `chip_profiles_6581.inc`, section 36).
+- **New profile "6581 3084 Trurl"** (2026-12-17; chip 31, a MOS 6581 3084
+  TAIWAN GH293109, recorded by Trurl with SID TEST V13 in a C64). A dark chip
+  with no revision letter (R3 die by measurement), almost the cutoff curve of
+  "6581R4AR 3789 Trurl". Started from that profile, fitted with the
+  least-squares fitter: test error 0.170 -> 0.134; Wizball clean. The chip
+  drops an octave on two lead notes of the test's music part; the profile
+  does not. No tunes recorded on the chip. 23 6581 profiles now.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
