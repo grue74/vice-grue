@@ -764,18 +764,21 @@ static const chip_profile_t chip_profiles[] = {
      * (bandpass and drive), Wizball still clean, no octave drops the chip
      * does not have. Rixa's two tune recordings of the chip: Gloria 2.62 ->
      * 2.38, 4mat 4.08 -> 3.66. Knot K7 at its limit (-1000) as before. */
+    /* 17 Dec 2026: refitted to Rixa's SID TEST V13 recording of the chip (same
+     * board, 30 minutes warm): test error 0.155 -> 0.100, the V13 lead
+     * undertone and Wizball clean. Rixa's three tune recordings even (mean
+     * 3.451 -> 3.456: Gloria 2.55 -> 2.64, 4mat 4.04 -> 3.96, Wizball 3.76). */
     { "6581 0586 Rixa",
-      "SidResid6581FilterCurve=0;SidResid6581FilterRange=659;"
-      "SidResid6581DacRatio=2213;SidResid6581Snake=844;"
-      "SidResid6581OpampGain=852;SidResid6581ResonanceQ=987;"
-      "SidResid6581WaveOffset=1608;SidResid6581VoiceRange=1395;"
-      "SidResid6581SummerSpread=1934;SidResid6581SummerShift=66;"
-      "SidResid6581MixerSpread=469;SidResid6581CurveK0=497;"
-      "SidResid6581CurveK1=212;SidResid6581CurveK2=76;SidResid6581CurveK3=-236;"
-      "SidResid6581CurveK4=-428;SidResid6581CurveK5=-656;"
-      "SidResid6581CurveK6=-813;SidResid6581CurveK7=-1000;"
-      "SidResid6581CurveK8=-947;SidResid6581DacSlope=1868;"
-      "SidResid6581VthOffset=20;SidResid6581DacSaturation=0" },
+      "SidResid6581FilterCurve=0;SidResid6581FilterRange=649;"
+      "SidResid6581DacRatio=2213;SidResid6581DacSlope=1869;"
+      "SidResid6581VthOffset=20;SidResid6581Snake=852;SidResid6581OpampGain=843;"
+      "SidResid6581ResonanceQ=944;SidResid6581WaveOffset=1633;"
+      "SidResid6581VoiceRange=1531;SidResid6581SummerSpread=2000;"
+      "SidResid6581SummerShift=79;SidResid6581MixerSpread=702;"
+      "SidResid6581CurveK0=546;SidResid6581CurveK1=259;SidResid6581CurveK2=101;"
+      "SidResid6581CurveK3=-179;SidResid6581CurveK4=-371;SidResid6581CurveK5=-602;"
+      "SidResid6581CurveK6=-780;SidResid6581CurveK7=-798;SidResid6581CurveK8=-949;"
+      "SidResid6581DacSaturation=0" },
     /* A real 6581R3 4885, the rest of the markings painted over (chip 21 of
      * the fork's test recordings, recorded by Rixa in a PAL C128),
      * 2026-12-04: fitted to the frame-exact filter test. Filter test 6.49
