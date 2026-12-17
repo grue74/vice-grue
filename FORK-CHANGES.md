@@ -2235,6 +2235,22 @@ the defaults), and for a milder default screen curvature.
   0.3 octave of that curve): almost chip 2's curve; started from "6581R3 4885
   grue": test error 0.280 -> 0.237, Wizball clean; the chip's strong octave
   drops on two lead notes are not reproduced. 25 6581 profiles now.
+- **New 8580 profiles "8580R5 4587 Trurl", "8580R5 3987 Trurl" and "8580R5
+  4388 Trurl"** (2026-12-17; chips 37, 38, 39, recorded by Trurl with SID TEST
+  V13; 37 on the DualSID board of chips 26/27, 38 and 39 in C64Cs). From the
+  SID test only, as chips 20 and 27: cutoff from the LP/BP crossing, resonance
+  from Q at res 15 (both relative to chip 15 measured with the same tools),
+  sample level from the digi section (`sid8580/lpbp8580.py`, `res8580.py`,
+  `digi8580.py`), filter-switch DC not measured (-205). 4587: the brightest
+  measured 8580 (cutoff 445, ~10 % above chips 15/23), resonance 1060, samples
+  -16 dB (level 15). 3987: cutoff 510, the strongest resonance (1140), samples
+  -19.5 dB (27). 4388: an 8580 that plays samples - volume-register samples
+  at -10 dB re a voice, louder than reSIDfp's own 8580 (-13 dB) and 6-17 dB
+  louder than the other measured 8580s, so the first negative sample level
+  (-22); cutoff 545, resonance 1110. Renders with these values checked against
+  each chip (cutoff within 1 % of chip 15's match, Q scaled as asked). The
+  "8580 average (5 chips)" default is unchanged. 9 8580 profiles now.
+  `tests/TestChipProfiles.cpp` checks for at least 6 8580 profiles.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
