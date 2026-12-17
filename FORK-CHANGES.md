@@ -2257,6 +2257,13 @@ the defaults), and for a milder default screen curvature.
   At res 15 its cutoff drops ~7 % (the other chips' stays), which no setting
   models. Render check: cutoff 97.8 % (chip 15's match 98.1 %), samples -20.2
   dB. 10 8580 profiles now.
+- **New 8580 profile "8580R5 3691 Trurl"** (2026-12-18; chip 41, CSG 8580R5
+  3691 25, recorded by Trurl with SID TEST V13 in a C64C; the same method):
+  cutoff 465 (~6 % above chips 15/23), resonance 1200 (Q at res 15 1.20 of
+  chip 15's, now the strongest measured; the 3987's description no longer says
+  so), samples -20.9 dB (level 31). At res 15 its cutoff drops ~4 %, not
+  modelled. Render check: cutoff 98.3 % (chip 15's match 98.1 %), samples
+  -21.0 dB. 11 8580 profiles now.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
