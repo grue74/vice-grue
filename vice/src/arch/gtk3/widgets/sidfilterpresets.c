@@ -1038,6 +1038,26 @@ static const chip_profile_t chip_profiles[] = {
       "SidResid6581CurveK4=-407;SidResid6581CurveK5=-648;"
       "SidResid6581CurveK6=-925;SidResid6581CurveK7=-1000;"
       "SidResid6581CurveK8=200;SidResid6581DacSaturation=0" },
+    /* The same chip 28 (MOS 6581 CBM 4383, KOREA AH414554) moved by Trurl
+     * into a C64 (board 250407 rev C) with the normal 470 pF filter caps
+     * and recorded with SID TEST V13 again, 17 Dec 2026: the chip sounds
+     * very different there (cutoff 5-7 times higher than in the SX-64).
+     * Started from "6581 4383 Trurl SX-64" with the 470 pF caps (test
+     * error 0.220 already), then fitted with the least-squares fitter,
+     * octave-drop terms in its model: 0.220 -> 0.087; lead notes of the
+     * music-like part as the chip (worst -50.5 dB, chip -50.2), Wizball
+     * clean. No tune recordings of this chip. */
+    { "6581 4383 Trurl",
+      "SidResid6581FilterCurve=0;SidResid6581FilterRange=721;"
+      "SidResid6581DacRatio=2288;SidResid6581DacSlope=1288;"
+      "SidResid6581VthOffset=-95;SidResid6581Snake=1136;SidResid6581OpampGain=876;"
+      "SidResid6581ResonanceQ=1136;SidResid6581WaveOffset=1276;"
+      "SidResid6581VoiceRange=1399;SidResid6581SummerSpread=1340;"
+      "SidResid6581SummerShift=20;SidResid6581MixerSpread=453;"
+      "SidResid6581CurveK0=752;SidResid6581CurveK1=685;SidResid6581CurveK2=580;"
+      "SidResid6581CurveK3=462;SidResid6581CurveK4=416;SidResid6581CurveK5=356;"
+      "SidResid6581CurveK6=372;SidResid6581CurveK7=372;SidResid6581CurveK8=1000;"
+      "SidResid6581DacSaturation=0" },
     { NULL, NULL }
 };
 

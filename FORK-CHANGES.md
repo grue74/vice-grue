@@ -2197,6 +2197,14 @@ the defaults), and for a milder default screen curvature.
   least-squares fitter: test error 1.04 -> 0.30; lead notes of the music
   part and Wizball without octave drops. No tunes recorded on the chip.
   19 6581 profiles now.
+- **New profile "6581 4383 Trurl"** (2026-12-17): the same chip 28, moved by
+  Trurl into a C64 (board 250407 rev C, the normal 470 pF caps) and recorded
+  with SID TEST V13 again. Its cutoff there is 5-7 times higher than in the
+  SX-64, so the chip gets a profile for each board. The SX-64 profile with
+  only the caps set to 470 pF already scores 0.220 on the C64 recording (it
+  scores 0.30 on its own SX-64 recording); fitted from there: 0.220 -> 0.087,
+  lead notes and Wizball as the chip. No caps setting named, so it needs no
+  newer release than level 2. 20 6581 profiles now.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
