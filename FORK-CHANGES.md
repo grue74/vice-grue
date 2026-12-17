@@ -2226,6 +2226,15 @@ the defaults), and for a milder default screen curvature.
   least-squares fitter: test error 0.170 -> 0.134; Wizball clean. The chip
   drops an octave on two lead notes of the test's music part; the profile
   does not. No tunes recorded on the chip. 23 6581 profiles now.
+- **New profiles "6581R3 4785 Trurl" and "6581R3 0486S Trurl"** (2026-12-17;
+  chips 32 and 33, recorded by Trurl with SID TEST V13 in the C64 of chips 30
+  and 31). 4785 (PHILIPPINES IH463851): dark at the bottom, nearest chip 21;
+  started from "6581R3 4885 Rixa": test error 0.206 -> 0.158, lead notes
+  0.68 -> 0.50 dB, Wizball clean. 0486 S (PHILIPPINES BH025114, Trurl's first
+  SID; Antti Lankila measured a Trurl 0486S in 2008 and this chip is within
+  0.3 octave of that curve): almost chip 2's curve; started from "6581R3 4885
+  grue": test error 0.280 -> 0.237, Wizball clean; the chip's strong octave
+  drops on two lead notes are not reproduced. 25 6581 profiles now.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
