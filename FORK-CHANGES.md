@@ -2251,6 +2251,12 @@ the defaults), and for a milder default screen curvature.
   each chip (cutoff within 1 % of chip 15's match, Q scaled as asked). The
   "8580 average (5 chips)" default is unchanged. 9 8580 profiles now.
   `tests/TestChipProfiles.cpp` checks for at least 6 8580 profiles.
+- **New 8580 profile "8580R5 2187 Trurl"** (2026-12-17; chip 40, recorded by
+  Trurl with SID TEST V13 in a C64G; the same method): cutoff 440 (~11 % above
+  chips 15/23, like the 4587), resonance 990, samples -20.4 dB (level 29).
+  At res 15 its cutoff drops ~7 % (the other chips' stays), which no setting
+  models. Render check: cutoff 97.8 % (chip 15's match 98.1 %), samples -20.2
+  dB. 10 8580 profiles now.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
