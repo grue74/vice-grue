@@ -2211,6 +2211,14 @@ the defaults), and for a milder default screen curvature.
   from "6581R3 0686 grue" (chip 12), fitted with the least-squares fitter:
   test error 0.245 -> 0.064; lead notes and Wizball as the chip. No tunes
   recorded on the chip. 21 6581 profiles now.
+- **New profile "6581 3384 Trurl"** (2026-12-17; chip 30, a MOS 6581 CBM 3384
+  TAIWAN GH315557, recorded by Trurl with SID TEST V13 in a C64). A sister
+  serial of chips 7 and 8 (the oscillating and the latching 3384) that works
+  normally; dark at low FC, then a steep rise. Started from "6581 3384 grue"
+  (chip 9, the same date code), fitted with the least-squares fitter: test
+  error 0.457 -> 0.079; lead notes and Wizball as the chip. No tunes
+  recorded on the chip. 22 6581 profiles now (the row is in libresidfp's
+  `chip_profiles_6581.inc`, section 36).
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
