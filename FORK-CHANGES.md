@@ -2225,3 +2225,22 @@ the defaults), and for a milder default screen curvature.
   (120 s) with the SX-64 profile, chip 13's profile and the 8580 are
   identical sample for sample before and after.
 - residfp-grue has the same change (98361db).
+
+## 36. Chip profiles in the library (libresidfp), with a call to apply one
+
+- The chip profile rows moved from the GTK3 `sidfilterpresets.c` into
+  `src/lib/libresidfp/src/chip_profiles_6581.inc` and `chip_profiles_8580.inc`,
+  unchanged (plain C rows `{ "name", "values" }`, the 8580's with their
+  tooltip). `sidfilterpresets.c` includes them into its tables: preprocessed,
+  it is the same file as before, so the profile lists and values are as
+  they were.
+- The library has them too (`ChipProfiles.h`): list the profiles of a model,
+  find one by name, read a "Resource=value;..." string as VICE does (unnamed
+  values stock reSIDfp's, VICE's ranges clamped, unknown names skipped) and
+  `applyChipProfile(sid, name)`, which makes the calls of `residfp_init()`
+  for a chip with its own profile, in their order. A program that uses the
+  library alone (residfp-grue, flipSID) gets the profiles and the same sound
+  without VICE's code. New test `tests/TestChipProfiles.cpp`: every row's
+  names are known settings, parsing and clamping, and a profile renders the
+  same whatever profile was applied before it.
+- A new profile is now one row in the library's file.
