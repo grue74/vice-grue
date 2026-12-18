@@ -196,7 +196,7 @@ enum {
 #define RESIDFP_8580_FILTER_CURVE_ONE             1000
 /* The *_DEFAULT values here are stock reSIDfp's: the base that chip profiles,
    profile files and saved settings fill unnamed settings from. VICE's factory
-   defaults are the "6581 average (16 chips)" and "8580 average (5 chips)"
+   defaults are the "6581 average (22 chips)" and "8580 average (10 chips)"
    profiles (sid-resources.c, residfp_average[]). */
 #define RESIDFP_8580_FILTER_CURVE_DEFAULT         500
 
