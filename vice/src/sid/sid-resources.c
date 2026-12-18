@@ -1297,15 +1297,17 @@ static int sid_chip_model_resources_init(void)
 
 #if defined(HAVE_RESIDFP)
 /* VICE's factory defaults for reSIDfp (user, 15 Dec 2026): the average chips,
- * from every recorded chip since 18 Dec 2026. 6581 = the "6581 average (22
- * chips)" profile, 8580 = "8580 average (10 chips)" (libresidfp
- * chip_profiles_*.inc). Every resource keeps stock reSIDfp's value as its
- * profile base (residfp_stock[],
+ * from every recorded chip since 18 Dec 2026: the
+ * "6581 average (22 chips)" and "8580 average (10 chips)" profiles
+ * (libresidfp chip_profiles_*.inc). Every
+ * resource keeps stock reSIDfp's value as its profile base (residfp_stock[],
  * sid_residfp_profile_base()), so chip profiles, profile files and saved
  * settings sound as before. The fit tools set VICE_RESIDFP_STOCK_DEFAULTS=1 to
  * keep stock reSIDfp's defaults. v1 = the defaults of SidResidDefaults 1
  * (3.10-gsync-27 on: "6581 average (16 chips)" and "8580 average (5 chips)");
- * RESIDFP_V1_STOCK = stock reSIDfp's value. */
+ * RESIDFP_V1_STOCK = stock reSIDfp's value. No chip profile holds a value
+ * that is here and differs from v1 (the migration below tells a default
+ * from a saved value by the value). */
 #define RESIDFP_V1_STOCK (-0x7fffffff)
 static const struct {
     const char *name;
@@ -1314,18 +1316,18 @@ static const struct {
 } residfp_average[] = {
     { "SidResid6581FilterCurve", 0, 0 }, { "SidResid6581FilterRange", 602, 670 },
     { "SidResid6581DacRatio", 2213, 2213 }, { "SidResid6581Snake", 993, 915 },
-    { "SidResid6581OpampGain", 892, 874 }, { "SidResid6581ResonanceQ", 978, 1087 },
-    { "SidResid6581WaveOffset", 1524, 1568 }, { "SidResid6581VoiceRange", 1543, 1604 },
+    { "SidResid6581OpampGain", 891, 874 }, { "SidResid6581ResonanceQ", 979, 1087 },
+    { "SidResid6581WaveOffset", 1524, 1568 }, { "SidResid6581VoiceRange", 1544, 1604 },
     { "SidResid6581SummerSpread", 1704, 1312 }, { "SidResid6581SummerShift", -94, -100 },
     { "SidResid6581MixerSpread", 634, RESIDFP_V1_STOCK }, { "SidResid6581CurveK0", 684, 582 },
     { "SidResid6581CurveK1", 492, 137 }, { "SidResid6581CurveK2", 74, -62 },
-    { "SidResid6581CurveK3", -244, -348 }, { "SidResid6581CurveK4", -396, -515 },
+    { "SidResid6581CurveK3", -243, -348 }, { "SidResid6581CurveK4", -396, -515 },
     { "SidResid6581CurveK5", -436, -628 }, { "SidResid6581CurveK6", -538, -554 },
-    { "SidResid6581CurveK7", -38, 69 }, { "SidResid6581CurveK8", -216, -207 },
+    { "SidResid6581CurveK7", -38, 69 }, { "SidResid6581CurveK8", -217, -207 },
     { "SidResid6581DacSlope", 1828, 1839 }, { "SidResid6581VthOffset", 1, 1 },
     { "SidResid6581DacSaturation", 0, 0 }, { "SidResid8580FilterCurve", 497, 514 },
     { "SidResid8580Resonance", 1037, 974 }, { "SidResid8580SwitchDC", -137, -137 },
-    { "SidResid8580SampleLevel", 25, 34 },
+    { "SidResid8580SampleLevel", 24, 34 },
 };
 
 /* stock reSIDfp's values of the resources above (their registered factory values) */
@@ -1426,7 +1428,7 @@ void sid_residfp_migrate_defaults(void)
     const char *profile = NULL;
     const char *groups[2] = { "SidResid6581", "SidResid8580" };
     char *name = NULL;
-    int any_chosen = 0;
+    int group_chosen[2] = { 0, 0 };
     size_t i;
     int g;
 
@@ -1459,7 +1461,7 @@ void sid_residfp_migrate_defaults(void)
         if (!chosen) {
             continue;
         }
-        any_chosen = 1;
+        group_chosen[g] = 1;
         for (i = 0; i < sizeof residfp_average / sizeof residfp_average[0]; i++) {
             int v;
             int back = residfp_stock[i];
@@ -1480,9 +1482,9 @@ void sid_residfp_migrate_defaults(void)
     }
     if (strcmp(name, "reSIDfp default") == 0) {
         resources_set_string("SidProfile", "reSIDfp stock");
-    } else if (!any_chosen) {
+    } else {
         for (g = 0; g < 2; g++) {
-            if (strcmp(name, residfp_average_names[1][g]) == 0) {
+            if (!group_chosen[g] && strcmp(name, residfp_average_names[1][g]) == 0) {
                 resources_set_string("SidProfile", residfp_average_names[0][g]);
             }
         }
