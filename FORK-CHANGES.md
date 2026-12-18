@@ -2264,6 +2264,16 @@ the defaults), and for a milder default screen curvature.
   so), samples -20.9 dB (level 31). At res 15 its cutoff drops ~4 %, not
   modelled. Render check: cutoff 98.3 % (chip 15's match 98.1 %), samples
   -21.0 dB. 11 8580 profiles now.
+- **"6581R4AR 5286 Trurl" refitted to SID TEST V13** (2026-12-18; chip 24):
+  Trurl recorded the whole V13 test on it again, in the same C128 and setup.
+  The chip now reads brighter around the cutoff knee than on 8 Dec (LP/HP
+  crossing at FC 1024 6.8 kHz, was 5.8; chip 25, re-recorded the same day,
+  matches its old take within 2 %). On the V13 lead test the old profile
+  dropped three notes an octave where the chip doesn't. Refitted with the
+  least-squares fitter: test error 0.369 -> 0.136, the lead notes as on the
+  chip (its own undertone on the top note included), Wizball burst
+  -37.8 dB. "6581R4AR 4486 Trurl" (chip 25) stays: its refit to the V13
+  retake barely moved (0.243 -> 0.240).
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
