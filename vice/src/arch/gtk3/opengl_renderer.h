@@ -267,6 +267,12 @@ typedef struct vice_opengl_renderer_context_s {
 
     /** \brief subframe count last logged, -1 = nothing logged */
     int beam_logged_subframes;
+
+    /** \brief whether <CHIP>CRTBeamSimWhen lets it run, last logged, -1 = nothing */
+    int beam_logged_allowed;
+
+    /** \brief the canvas is fullscreen (written by the UI thread) */
+    volatile bool beam_fullscreen;
 #endif
 
     /** \brief present timing log (see opengl_present_stats.c) */

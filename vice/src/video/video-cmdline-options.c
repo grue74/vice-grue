@@ -257,6 +257,7 @@ static const char * const cname_chip_gloptions[] =
     "-", "framepacing", "FramePacing",
     "+", "framepacing", "FramePacing",
     "-", "framedoubling", "FrameDoubling",
+    "-", "crtbeamsimwhen", "CRTBeamSimWhen",
     NULL
 };
 #endif
@@ -375,6 +376,9 @@ static cmdline_option_t cmdline_options_chip_gloptions[] =
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
       "<0-3>", "Frame doubling (OpenGL/Metal): 0 = off, 1 = automatic, 2 = forced, 3 = renderer default (OpenGL automatic, Metal off); requires pacing and VSync" },
+    { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, NULL, NULL,
+      "<0-1>", "When the CRT beam simulation runs (Linux OpenGL): 0 = always, 1 = only in fullscreen" },
     CMDLINE_LIST_END
 };
 #endif

@@ -105,9 +105,21 @@ each subframe is drawn from it and swapped on the pacing clock. Needs VSync
 and steady frame pacing (`<CHIP>FramePacing`); the subframes replace frame
 doubling. Not on macOS (Metal) or with a legacy (< 3.2) OpenGL context. The
 log says how many subframes are used. The settings are shown on Linux too.
-Checked headless only (Mesa llvmpipe): the light over a frame matches the
-picture within 1 % of white, and each band of rows is brightest in its own
-subframe.
+
+When it runs: `<CHIP>CRTBeamSimWhen` (`-VICIIcrtbeamsimwhen 0|1`, Linux
+only, default 1): 0 = always, 1 = only in fullscreen. On X11 VRR usually
+works only in fullscreen, and without VRR the subframes can't be timed evenly.
+
+Tried and dropped: detecting VRR by counting the display's refreshes
+(`GLX_SGI_video_sync`) worked, but took about a second to notice a change,
+so "only in fullscreen" is used instead. Pausing the simulation while the
+mouse pointer is visible (changing the pointer makes a VRR display refresh
+once more, which flashes a band) made the switching more distracting than
+the flash itself.
+
+Checked headless (Mesa llvmpipe): the light over a frame matches the picture
+within 1 % of white, and each band of rows is brightest in its own subframe.
+Built and run on Linux with an NVIDIA G-SYNC display (VRR in fullscreen).
 
 **macOS:** `./configure --enable-gtk3ui` selects the native Metal renderer
 (`vice/src/arch/gtk3/metal_renderer_macos.m`) by default, without a backend

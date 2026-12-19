@@ -498,6 +498,16 @@ static int set_crt_beam_sim(int val, void *canvas)
     return 0;
 }
 
+/* CRT beam simulation: when it runs (0 = always, 1 = only in fullscreen) */
+static int set_crt_beam_sim_when(int val, void *canvas)
+{
+    if (val < 0 || val > 1) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_beam_sim_when = val;
+    return 0;
+}
+
 /* CRT beam simulation: part of the frame each pixel stays lit at least (%) */
 static int set_crt_beam_persistence(int val, void *canvas)
 {
@@ -733,6 +743,7 @@ static const char * const vname_chip_gloptions_int[] = {
     "CRTShaderPALEmulation",
     "FramePacing",
     "FrameDoubling",
+    "CRTBeamSimWhen",
     NULL };
 
 /** \brief  Resource registration template for "${CHIP}AspectMode"
@@ -767,6 +778,13 @@ static resource_int_t resources_chip_gloptions_int[] =
     { NULL, 1                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_pal_emulation, NULL },
     { NULL, 1                     , RES_EVENT_NO, NULL, NULL, set_frame_pacing, NULL },
     { NULL, 3                     , RES_EVENT_NO, NULL, NULL, set_frame_doubling, NULL },
+#ifdef WINDOWS_COMPILE
+    /* DirectX: VRR works in a window, the setting isn't used */
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_beam_sim_when, NULL },
+#else
+    /* X11: VRR usually works only in fullscreen */
+    { NULL, 1                     , RES_EVENT_NO, NULL, NULL, set_crt_beam_sim_when, NULL },
+#endif
     RESOURCE_INT_LIST_END
 };
 
@@ -1424,6 +1442,7 @@ int video_resources_chip_init(const char *chipname,
         resources_chip_gloptions_int[25].value_ptr = &((*canvas)->videoconfig->crt_shader_pal_emulation);
         resources_chip_gloptions_int[26].value_ptr = &((*canvas)->videoconfig->frame_pacing);
         resources_chip_gloptions_int[27].value_ptr = &((*canvas)->videoconfig->frame_doubling);
+        resources_chip_gloptions_int[28].value_ptr = &((*canvas)->videoconfig->crt_beam_sim_when);
 
         /* beam simulation persistence/decay: the fork's VIC-II defaults */
         resources_chip_gloptions_int[7].factory_value = 50;

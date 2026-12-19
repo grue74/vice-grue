@@ -247,6 +247,7 @@ static void on_widget_realized(GtkWidget *widget, gpointer data)
     context->beam_height = 0;
     context->beam_failed = false;
     context->beam_logged_subframes = -1;
+    context->beam_logged_allowed = -1;
 #endif
 
     vice_opengl_renderer_clear_current(context);
@@ -549,6 +550,10 @@ static void vice_opengl_on_ui_frame_clock(GdkFrameClock *clock, video_canvas_t *
         context->pacing.display_hz = hz;
         context->display_check = 60;
     }
+#endif
+#ifdef OPENGL_BEAM_SIM
+    /* for <CHIP>CRTBeamSimWhen, read by the render thread */
+    context->beam_fullscreen = ui_is_fullscreen_from_canvas(canvas) ? true : false;
 #endif
 
 #ifdef MACOS_COMPILE
@@ -1349,6 +1354,23 @@ static void beam_draw_subframe(video_canvas_t *canvas, context_t *context, int s
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
 }
+
+/** \brief Whether <CHIP>CRTBeamSimWhen lets the beam simulation run now (logged when it changes) */
+static bool beam_allowed(video_canvas_t *canvas, context_t *context)
+{
+    bool allowed = canvas->videoconfig->crt_beam_sim_when == 0 || context->beam_fullscreen;
+    const char *why = canvas->videoconfig->crt_beam_sim_when == 0 ? "always on"
+                    : (allowed ? "fullscreen" : "not fullscreen");
+
+    if ((int)allowed != context->beam_logged_allowed) {
+        log_message(opengl_log, "CRT beam simulation %s: %s", allowed ? "on" : "paused", why);
+        context->beam_logged_allowed = allowed;
+        if (allowed) {
+            context->beam_logged_subframes = -1;
+        }
+    }
+    return allowed;
+}
 #endif /* OPENGL_BEAM_SIM */
 
 static void legacy_render(video_canvas_t *canvas, float scale_x, float scale_y)
@@ -1688,7 +1710,8 @@ static void render(void *job_data, void *pool_data)
             opengl_pacing_now_ms(), refresh > 1.0 ? 1000.0 / refresh : 20.0,
             RENDER_QUEUE_MAX_BACKBUFFERS);
 #ifdef OPENGL_BEAM_SIM
-        if (canvas->videoconfig->crt_beam_sim && !context->gl_context_is_legacy) {
+        if (canvas->videoconfig->crt_beam_sim && !context->gl_context_is_legacy
+            && beam_allowed(canvas, context)) {
             beam_subframes = beam_subframe_count(context);
             if (beam_subframes != context->beam_logged_subframes) {
                 if (beam_subframes) {

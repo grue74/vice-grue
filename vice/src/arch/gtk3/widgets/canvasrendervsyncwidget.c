@@ -26,6 +26,11 @@
  * $VICERES VDCCRTBeamDecay   x128
  * $VICERES VICCRTBeamDecay   xvic
  * $VICERES VICIICRTBeamDecay x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
+ * $VICERES CrtcCRTBeamSimWhen  xpet xcbm2
+ * $VICERES TEDCRTBeamSimWhen   xplus4
+ * $VICERES VDCCRTBeamSimWhen   x128
+ * $VICERES VICCRTBeamSimWhen   xvic
+ * $VICERES VICIICRTBeamSimWhen x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
  */
 
 /*
@@ -62,6 +67,14 @@ static const vice_gtk3_radiogroup_entry_t doubling_modes[] = {
     { "Off", 0 },
     { "Automatic (display at least 2.2 times the emulated rate)", 1 },
     { "Forced (requires a fast display)", 2 },
+    { NULL, -1 }
+};
+#endif
+
+#if !defined(WINDOWS_COMPILE) && !defined(MACOS_COMPILE)
+static const vice_gtk3_radiogroup_entry_t beam_when_modes[] = {
+    { "Always", 0 },
+    { "Only in fullscreen", 1 },
     { NULL, -1 }
 };
 #endif
@@ -133,6 +146,19 @@ GtkWidget *canvas_render_vsync_widget_create(const char *chip)
                 "Shows each frame as a rolling CRT-like scan over several display refreshes. "
                 "Sharper motion than a held image, with a 50/60 Hz flicker like a real CRT.");
         gtk_grid_attach(GTK_GRID(grid), beam_widget, 0, row++, 1, 1);
+
+#ifndef WINDOWS_COMPILE
+        {
+            GtkWidget *when_widget = vice_gtk3_resource_radiogroup_new_sprintf(
+                    "%sCRTBeamSimWhen", beam_when_modes, GTK_ORIENTATION_VERTICAL, chip);
+
+            gtk_widget_set_margin_start(when_widget, 16);
+            gtk_widget_set_tooltip_text(when_widget,
+                    "On X11 VRR usually works only in fullscreen. Without VRR the subframes can't be "
+                    "timed evenly on most refresh rates and the rolling band judders.");
+            gtk_grid_attach(GTK_GRID(grid), when_widget, 0, row++, 1, 1);
+        }
+#endif
 
         persist_label = gtk_label_new("CRT persistence (%): lower = sharper motion, more flicker");
         gtk_widget_set_halign(persist_label, GTK_ALIGN_START);
