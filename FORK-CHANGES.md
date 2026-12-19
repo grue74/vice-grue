@@ -117,8 +117,36 @@ mouse pointer is visible (changing the pointer makes a VRR display refresh
 once more, which flashes a band) made the switching more distracting than
 the flash itself.
 
-Checked headless (Mesa llvmpipe): the light over a frame matches the picture
-within 1 % of white, and each band of rows is brightest in its own subframe.
+Fixed (2026-12-19): a row's light pulse starts when the beam passes it, so
+for the lower rows most of it falls after the end of the frame. The shader
+(the DirectX one too) wrapped that part round to the start of the same
+frame. On a still picture that looks the same, but a moving picture was
+flashed twice, about 2/3 of a frame apart, so scrolling objects showed a
+second copy that got stronger towards the bottom of the screen. Now the
+renderer keeps the previous frame (two textures that take turns) and shows
+the end of its pulse in the next frame's first subframes, as on a CRT; a
+pulse ends when the beam comes back, so the two never overlap (which would
+clip white). The DirectX renderer got the same fix: it copies the frame to
+`crt_previous_texture` once its subframes are shown (`CopyResource`), and its
+shader matches the GLSL one line for line. **The DirectX part is not built or
+tested** (no Windows here); check it by scrolling something fast (the Great
+Giana Sisters intro shows it well) with persistence 34 % and fade-out 10-20 %:
+thin vertical details must not show a second copy, especially near the bottom
+of the screen.
+
+Tested values: persistence 34 % (one subframe at 3 subframes per frame; 25 %
+at 4) with fade-out 10-20 %. Lower persistence gives no sharper motion (a
+subframe can't be shown for less than its own time) but bands; 100/100 holds
+each frame for the whole frame, i.e. no effect. The GPU CRT shader's own
+afterglow (`CRTShaderAfterglow`, default 15 ms) leaves about a quarter of the
+previous frame visible, which works against the beam simulation; 0-2 ms
+suits it better.
+
+Checked headless (Mesa llvmpipe, `beamtest/frames.c`): the light over a frame
+matches the picture within 1 % of white, for a still picture and for a
+picture shown for one frame only; no light comes before the beam reaches a
+row; the moment a row is lit follows the beam evenly (within 0.1 subframe at
+persistence 34 %, fade-out 10-20 %).
 Built and run on Linux with an NVIDIA G-SYNC display (VRR in fullscreen).
 
 **macOS:** `./configure --enable-gtk3ui` selects the native Metal renderer

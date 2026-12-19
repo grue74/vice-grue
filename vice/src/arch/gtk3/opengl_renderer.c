@@ -241,8 +241,11 @@ static void on_widget_realized(GtkWidget *widget, gpointer data)
     context->capture_texture_height = 0;
 #ifdef OPENGL_BEAM_SIM
     context->beam_program = 0;
-    context->beam_fbo = 0;
-    context->beam_texture = 0;
+    context->beam_fbo[0] = context->beam_fbo[1] = 0;
+    context->beam_texture[0] = context->beam_texture[1] = 0;
+    context->beam_current = 0;
+    context->beam_have_previous = false;
+    context->beam_previous_subframes = 0;
     context->beam_width = 0;
     context->beam_height = 0;
     context->beam_failed = false;
@@ -1098,9 +1101,17 @@ static void crt_capture_if_requested(video_canvas_t *canvas, context_t *context,
  * picture, so it doesn't get darker like black frame insertion, and the
  * flicker is a rolling band instead of the whole screen flashing.
  *
+ * A row's pulse starts when the beam passes it, so for the lower rows most of
+ * it falls after the end of the frame, into the next frame's first subframes.
+ * That part is shown there with the previous frame's picture, as on a CRT.
+ * (Wrapping it round to the start of the same frame instead looks the same
+ * on a still picture, but shows a moving picture twice, about 2/3 of a frame
+ * apart in the lower part of the screen: a double image.)
+ *
  * The normal picture (plain, or the GPU CRT shader) is drawn into
- * beam_texture at the window size first, then the subframe pass draws from it
- * into the window, once per subframe.
+ * beam_texture[beam_current] at the window size first, then the subframe pass
+ * draws from it and from the previous frame into the window, once per
+ * subframe. The two textures take turns.
  *
  * Based on the idea of the Blur Busters CRT beam simulator; this is an
  * independent, simplified implementation.
@@ -1124,6 +1135,9 @@ static const char beam_vertex_source[] =
 static const char beam_fragment_source[] =
     "#version 150\n"
     "uniform sampler2D source;\n"
+    "uniform sampler2D previous;\n"
+    "/* 1 = previous holds the previous frame, 0 = there is none (use source) */\n"
+    "uniform float have_previous;\n"
     "/* emulated picture in the window, GL pixels: left, bottom, right, top */\n"
     "uniform vec4  rect;\n"
     "uniform float subframe;\n"
@@ -1140,31 +1154,20 @@ static const char beam_fragment_source[] =
     "    return a * (min(t, h) + decay * (1.0 - exp(-max(t - h, 0.0) / decay)));\n"
     "}\n"
     "\n"
-    "void main()\n"
+    "/* light of a pixel of colour c whose beam passed 'since' subframes before\n"
+    "   this subframe started, falling into this subframe. The pulse ends when\n"
+    "   the beam comes back (one frame later), so it never overlaps the next one\n"
+    "   (which could not go above full white): all of the frame's light is\n"
+    "   emitted by then. */\n"
+    "vec3 pulse(vec3 c, float since)\n"
     "{\n"
-    "    vec4 c = texelFetch(source, ivec2(gl_FragCoord.xy), 0);\n"
-    "\n"
-    "    /* outside the emulated picture (window background): unchanged */\n"
-    "    if (gl_FragCoord.x < rect.x || gl_FragCoord.x >= rect.z\n"
-    "        || gl_FragCoord.y < rect.y || gl_FragCoord.y >= rect.w) {\n"
-    "        colour = c;\n"
-    "        return;\n"
-    "    }\n"
-    "\n"
-    "    /* when the beam passes this row, in subframes from the frame start (GL y is up) */\n"
-    "    float beam = clamp((rect.w - gl_FragCoord.y) / (rect.w - rect.y), 0.0, 1.0) * subframes;\n"
-    "\n"
     "    /* light for the whole frame, in subframes at full brightness (0 .. subframes) */\n"
-    "    vec3 energy = pow(clamp(c.rgb, 0.0, 1.0), vec3(gamma)) * subframes;\n"
+    "    vec3 energy = pow(clamp(c, 0.0, 1.0), vec3(gamma)) * subframes;\n"
     "\n"
-    "    /* start of this subframe relative to the beam pass, wrapped into 0 .. subframes */\n"
-    "    float start = subframe - beam;\n"
-    "    start -= subframes * floor(start / subframes);\n"
-    "\n"
-    "    /* the pulse: held for at least 'persistence' subframes, then a phosphor\n"
-    "       like fade until the beam comes back. Dim pixels: lower brightness.\n"
-    "       Bright pixels: full brightness, held longer (never above full white).\n"
-    "       Either way the light over the frame equals the original picture. */\n"
+    "    /* held for at least 'persistence' subframes, then a phosphor like fade.\n"
+    "       Dim pixels: lower brightness. Bright pixels: full brightness, held\n"
+    "       longer (never above full white). Either way the light emitted\n"
+    "       equals the original picture. */\n"
     "    vec3 h = vec3(persistence);\n"
     "    vec3 full = emitted(vec3(subframes), vec3(1.0), h);\n"
     "    vec3 a = clamp(energy / max(full, vec3(1e-6)), 0.0, 1.0);\n"
@@ -1179,10 +1182,34 @@ static const char beam_fragment_source[] =
     "    }\n"
     "    h = mix(h, (lo + hi) * 0.5, step(full, energy));\n"
     "\n"
-    "    /* how much of the pulse falls into [start, start + 1),\n"
-    "       including the part that wraps around the end of the frame */\n"
-    "    vec3 lit = emitted(vec3(min(start + 1.0, subframes)), a, h) - emitted(vec3(start), a, h)\n"
-    "             + emitted(vec3(max(start + 1.0 - subframes, 0.0)), a, h);\n"
+    "    /* nothing before the beam pass, nothing after it comes back */\n"
+    "    return emitted(vec3(clamp(since + 1.0, 0.0, subframes)), a, h)\n"
+    "         - emitted(vec3(clamp(since, 0.0, subframes)), a, h);\n"
+    "}\n"
+    "\n"
+    "void main()\n"
+    "{\n"
+    "    vec4 c = texelFetch(source, ivec2(gl_FragCoord.xy), 0);\n"
+    "    vec3 p;\n"
+    "    float beam;\n"
+
+    "    vec3 lit;\n"
+    "\n"
+    "    /* outside the emulated picture (window background): unchanged */\n"
+    "    if (gl_FragCoord.x < rect.x || gl_FragCoord.x >= rect.z\n"
+    "        || gl_FragCoord.y < rect.y || gl_FragCoord.y >= rect.w) {\n"
+    "        colour = c;\n"
+    "        return;\n"
+    "    }\n"
+    "    p = have_previous > 0.5 ? texelFetch(previous, ivec2(gl_FragCoord.xy), 0).rgb : c.rgb;\n"
+    "\n"
+    "    /* when the beam passes this row, in subframes from the frame start (GL y is up) */\n"
+    "    beam = clamp((rect.w - gl_FragCoord.y) / (rect.w - rect.y), 0.0, 1.0) * subframes;\n"
+    "\n"
+
+    "    /* this frame's pulse (from its beam pass on), and before that the end\n"
+    "       of the previous frame's pulse, whose beam passed one frame earlier */\n"
+    "    lit = pulse(c.rgb, subframe - beam) + pulse(p, subframe - beam + subframes);\n"
     "\n"
     "    colour = vec4(pow(clamp(lit, 0.0, 1.0), vec3(1.0 / gamma)), 1.0);\n"
     "}\n";
@@ -1250,17 +1277,18 @@ static bool beam_create(context_t *context)
         context->beam_program = 0;
         return false;
     }
-    glGenFramebuffers(1, &context->beam_fbo);
-    glGenTextures(1, &context->beam_texture);
+    glGenFramebuffers(2, context->beam_fbo);
+    glGenTextures(2, context->beam_texture);
 
     log_message(opengl_log, "CRT beam simulation ready");
     context->beam_failed = false;
     return true;
 }
 
-/** \brief Size beam_texture for the window, false if it can't be used */
+/** \brief Size the beam_textures for the window, false if they can't be used */
 static bool beam_prepare(context_t *context)
 {
+    int i;
     unsigned int width = context->gl_backing_layer_width;
     unsigned int height = context->gl_backing_layer_height;
 
@@ -1271,23 +1299,27 @@ static bool beam_prepare(context_t *context)
         return true;
     }
 
-    glBindTexture(GL_TEXTURE_2D, context->beam_texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    for (i = 0; i < 2; i++) {
+        glBindTexture(GL_TEXTURE_2D, context->beam_texture[i]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
 
-    glBindFramebuffer(GL_FRAMEBUFFER, context->beam_fbo);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, context->beam_texture, 0);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        log_error(opengl_log, "CRT beam simulation: framebuffer not usable");
+        glBindFramebuffer(GL_FRAMEBUFFER, context->beam_fbo[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, context->beam_texture[i], 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            log_error(opengl_log, "CRT beam simulation: framebuffer not usable");
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            context->beam_failed = true;
+            return false;
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        context->beam_failed = true;
-        return false;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    /* the previous frame is gone */
+    context->beam_have_previous = false;
 
     context->beam_width = width;
     context->beam_height = height;
@@ -1317,11 +1349,13 @@ static int beam_subframe_count(context_t *context)
     return subframes >= 2 ? subframes : 0;
 }
 
-/** \brief Draw one subframe from beam_texture into the window */
+/** \brief Draw one subframe from the beam_textures into the window */
 static void beam_draw_subframe(video_canvas_t *canvas, context_t *context, int subframe, int subframes,
                                float scale_x, float scale_y)
 {
     GLuint program = context->beam_program;
+    int current = context->beam_current;
+    bool have_previous = context->beam_have_previous && context->beam_previous_subframes == subframes;
     float view_w = (float)context->gl_backing_layer_width;
     float view_h = (float)context->gl_backing_layer_height;
     float pic_w = view_w * scale_x;
@@ -1336,9 +1370,13 @@ static void beam_draw_subframe(video_canvas_t *canvas, context_t *context, int s
     }
 
     glUseProgram(program);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, context->beam_texture[current ^ 1]);
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, context->beam_texture);
+    glBindTexture(GL_TEXTURE_2D, context->beam_texture[current]);
     glUniform1i(glGetUniformLocation(program, "source"), 0);
+    glUniform1i(glGetUniformLocation(program, "previous"), 1);
+    glUniform1f(glGetUniformLocation(program, "have_previous"), have_previous ? 1.0f : 0.0f);
     glUniform4f(glGetUniformLocation(program, "rect"), left, bottom, left + pic_w, bottom + pic_h);
     glUniform1f(glGetUniformLocation(program, "subframe"), (float)subframe);
     glUniform1f(glGetUniformLocation(program, "subframes"), (float)subframes);
@@ -1351,8 +1389,19 @@ static void beam_draw_subframe(video_canvas_t *canvas, context_t *context, int s
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindVertexArray(0);
 
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
+}
+
+/** \brief The subframes of a frame are shown: it becomes the previous frame */
+static void beam_frame_done(context_t *context, int subframes)
+{
+    context->beam_previous_subframes = subframes;
+    context->beam_have_previous = true;
+    context->beam_current ^= 1;
 }
 
 /** \brief Whether <CHIP>CRTBeamSimWhen lets the beam simulation run now (logged when it changes) */
@@ -1816,9 +1865,9 @@ static void render(void *job_data, void *pool_data)
     }
 
 #ifdef OPENGL_BEAM_SIM
-    /* the picture goes into beam_texture, the subframes are drawn from it */
+    /* the picture goes into beam_texture[beam_current], the subframes are drawn from it */
     if (beam_subframes && beam_prepare(context)) {
-        glBindFramebuffer(GL_FRAMEBUFFER, context->beam_fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, context->beam_fbo[context->beam_current]);
     } else {
         beam_subframes = 0;
     }
@@ -1885,6 +1934,7 @@ draw_frame:
                                             queued, dropped);
             }
         }
+        beam_frame_done(context, beam_subframes);
 
         vice_opengl_renderer_clear_current(context);
         RENDER_UNLOCK();
@@ -1907,6 +1957,10 @@ draw_frame:
     ready_ms = context->present_stats.file ? opengl_pacing_now_ms() : 0.0;
     vice_opengl_renderer_present_backbuffer(context);
     glFinish();
+#ifdef OPENGL_BEAM_SIM
+    /* a whole frame was shown: the beam simulation starts afresh */
+    context->beam_have_previous = false;
+#endif
     if (context->present_stats.file) {
         opengl_present_stats_record(&context->present_stats,
                                     showing_repeat ? OPENGL_PRESENT_REPEAT

@@ -132,6 +132,15 @@ extern "C" {
  * insertion does, and the flicker is spread out as a rolling band instead of
  * the whole screen flashing at once.
  *
+ * A row's pulse starts when the beam passes it, so for the lower rows most of
+ * it falls after the end of the frame, into the next frame's first subframes.
+ * That part is shown there with the previous frame's picture (a copy kept in
+ * crt_previous_texture), as on a CRT; a pulse ends when the beam comes back.
+ * Wrapping it round to the start of the same frame instead looks the same on
+ * a still picture, but shows a moving one twice, about 2/3 of a frame apart
+ * in the lower part of the screen. Keep this in step with the OpenGL
+ * renderer (opengl_renderer.c), which was tested headless against it.
+ *
  * Based on the idea of the Blur Busters CRT beam simulator; this is an
  * independent, simplified implementation.
  */
@@ -150,7 +159,8 @@ typedef struct crt_constants_s {
     float gamma;        /**< display gamma */
     float persistence;  /**< shortest time a pixel is held lit, in subframes (0 .. subframes) */
     float decay;        /**< phosphor fade time constant, in subframes (> 0) */
-    float pad[3];
+    float have_previous; /**< 1 = previous holds the previous frame, 0 = none (use source) */
+    float pad[2];
 } crt_constants_t;
 
 static const char crt_shader_source[] =
@@ -162,9 +172,11 @@ static const char crt_shader_source[] =
     "    float  gamma;\n"
     "    float  persistence;\n"
     "    float  decay;\n"
-    "    float3 pad;\n"
+    "    float  have_previous;\n"
+    "    float2 pad;\n"
     "};\n"
     "Texture2D<float4> source : register(t0);\n"
+    "Texture2D<float4> previous : register(t1);\n"
     "\n"
     "float4 vs_main(uint id : SV_VertexID) : SV_Position\n"
     "{\n"
@@ -180,29 +192,20 @@ static const char crt_shader_source[] =
     "    return a * (min(t, h) + decay * (1.0 - exp(-max(t - h, 0.0) / decay)));\n"
     "}\n"
     "\n"
-    "float4 ps_main(float4 pos : SV_Position) : SV_Target\n"
+    "/* light of a pixel of colour c whose beam passed 'since' subframes before\n"
+    "   this subframe started, falling into this subframe. The pulse ends when\n"
+    "   the beam comes back (one frame later), so it never overlaps the next one\n"
+    "   (which could not go above full white): all of the frame's light is\n"
+    "   emitted by then. */\n"
+    "float3 pulse(float3 c, float since)\n"
     "{\n"
-    "    float4 c = source.Load(int3(pos.xy, 0));\n"
-    "\n"
-    "    /* outside the emulated picture (window background): unchanged */\n"
-    "    if (pos.x < rect.x || pos.x >= rect.z || pos.y < rect.y || pos.y >= rect.w) {\n"
-    "        return c;\n"
-    "    }\n"
-    "\n"
-    "    /* when the beam passes this row, in subframes from the frame start */\n"
-    "    float beam = saturate((pos.y - rect.y) / (rect.w - rect.y)) * subframes;\n"
-    "\n"
     "    /* light for the whole frame, in subframes at full brightness (0 .. subframes) */\n"
-    "    float3 energy = pow(saturate(c.rgb), gamma) * subframes;\n"
+    "    float3 energy = pow(saturate(c), gamma) * subframes;\n"
     "\n"
-    "    /* start of this subframe relative to the beam pass, wrapped into 0 .. subframes */\n"
-    "    float start = subframe - beam;\n"
-    "    start -= subframes * floor(start / subframes);\n"
-    "\n"
-    "    /* the pulse: held for at least 'persistence' subframes, then a phosphor\n"
-    "       like fade until the beam comes back. Dim pixels: lower brightness.\n"
-    "       Bright pixels: full brightness, held longer (never above full white).\n"
-    "       Either way the light over the frame equals the original picture. */\n"
+    "    /* held for at least 'persistence' subframes, then a phosphor like fade.\n"
+    "       Dim pixels: lower brightness. Bright pixels: full brightness, held\n"
+    "       longer (never above full white). Either way the light emitted\n"
+    "       equals the original picture. */\n"
     "    float3 h = persistence;\n"
     "    float3 full = emitted(subframes, 1.0, h);\n"
     "    float3 a = saturate(energy / max(full, 1e-6));\n"
@@ -217,10 +220,29 @@ static const char crt_shader_source[] =
     "    }\n"
     "    h = lerp(h, (lo + hi) * 0.5, step(full, energy));\n"
     "\n"
-    "    /* how much of the pulse falls into [start, start + 1),\n"
-    "       including the part that wraps around the end of the frame */\n"
-    "    float3 lit = emitted(min(start + 1.0, subframes), a, h) - emitted(start, a, h)\n"
-    "               + emitted(max(start + 1.0 - subframes, 0.0), a, h);\n"
+    "    /* nothing before the beam pass, nothing after it comes back */\n"
+    "    return emitted(clamp(since + 1.0, 0.0, subframes), a, h)\n"
+    "         - emitted(clamp(since, 0.0, subframes), a, h);\n"
+    "}\n"
+    "\n"
+    "float4 ps_main(float4 pos : SV_Position) : SV_Target\n"
+    "{\n"
+    "    float4 c = source.Load(int3(pos.xy, 0));\n"
+    "\n"
+    "    /* outside the emulated picture (window background): unchanged */\n"
+    "    if (pos.x < rect.x || pos.x >= rect.z || pos.y < rect.y || pos.y >= rect.w) {\n"
+    "        return c;\n"
+    "    }\n"
+    "    float3 p = have_previous > 0.5 ? previous.Load(int3(pos.xy, 0)).rgb : c.rgb;\n"
+    "\n"
+    "    /* when the beam passes this row, in subframes from the frame start */\n"
+    "    float beam = saturate((pos.y - rect.y) / (rect.w - rect.y)) * subframes;\n"
+    "\n"
+    "    /* this frame's pulse (from its beam pass on), and before that the end\n"
+    "       of the previous frame's pulse, whose beam passed one frame earlier.\n"
+    "       (Wrapping the end round to the start of the same frame instead\n"
+    "       looks the same on a still picture, but shows a moving one twice.) */\n"
+    "    float3 lit = pulse(c.rgb, subframe - beam) + pulse(p, subframe - beam + subframes);\n"
     "\n"
     "    return float4(pow(saturate(lit), 1.0 / gamma), 1.0);\n"
     "}\n";
@@ -340,7 +362,7 @@ static bool crt_create_targets(vice_directx_renderer_context_t *context)
     FLOAT dpi_y;
     HRESULT result;
 
-    if (context->crt_source_bitmap && context->crt_backbuffer_rtv) {
+    if (context->crt_source_bitmap && context->crt_backbuffer_rtv && context->crt_previous_srv) {
         return true;
     }
     if (!context->d3d_swap_chain || !context->dxgi_bitmap) {
@@ -375,6 +397,15 @@ static bool crt_create_targets(vice_directx_renderer_context_t *context)
         result = context->d3d_device->CreateShaderResourceView(context->crt_source_texture, NULL, &context->crt_source_srv);
     }
     if (SUCCEEDED(result)) {
+        /* the previous frame, copied from crt_source_texture (same size and format) */
+        texture_desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        result = context->d3d_device->CreateTexture2D(&texture_desc, NULL, &context->crt_previous_texture);
+    }
+    if (SUCCEEDED(result)) {
+        result = context->d3d_device->CreateShaderResourceView(context->crt_previous_texture, NULL,
+                                                               &context->crt_previous_srv);
+    }
+    if (SUCCEEDED(result)) {
         result = context->crt_source_texture->QueryInterface(IID_PPV_ARGS(&surface));
     }
     if (SUCCEEDED(result)) {
@@ -395,12 +426,15 @@ static bool crt_create_targets(vice_directx_renderer_context_t *context)
     if (FAILED(result)) {
         vice_directx_impl_log_windows_error("CRT beam simulation offscreen frame");
         DX_RELEASE(context->crt_source_bitmap);
+        DX_RELEASE(context->crt_previous_srv);
+        DX_RELEASE(context->crt_previous_texture);
         DX_RELEASE(context->crt_source_srv);
         DX_RELEASE(context->crt_source_texture);
         DX_RELEASE(context->crt_backbuffer_rtv);
         return false;
     }
 
+    context->crt_have_previous = false;
     return true;
 }
 
@@ -409,9 +443,12 @@ static void crt_destroy_targets(vice_directx_renderer_context_t *context)
 {
     DX_RELEASE(context->shader_crt_source_rtv);
     DX_RELEASE(context->crt_source_bitmap);
+    DX_RELEASE(context->crt_previous_srv);
+    DX_RELEASE(context->crt_previous_texture);
     DX_RELEASE(context->crt_source_srv);
     DX_RELEASE(context->crt_source_texture);
     DX_RELEASE(context->crt_backbuffer_rtv);
+    context->crt_have_previous = false;
 }
 
 /** \brief Release the device dependent CRT simulation resources */
@@ -475,7 +512,8 @@ static void crt_draw_subframe(vice_directx_renderer_context_t *context, int subf
     D3D11_MAPPED_SUBRESOURCE mapped;
     D3D11_TEXTURE2D_DESC texture_desc;
     D3D11_VIEWPORT viewport;
-    ID3D11ShaderResourceView *no_srv = NULL;
+    ID3D11ShaderResourceView *srvs[2] = { context->crt_source_srv, context->crt_previous_srv };
+    ID3D11ShaderResourceView *no_srvs[2] = { NULL, NULL };
 
     context->crt_source_texture->GetDesc(&texture_desc);
 
@@ -493,7 +531,9 @@ static void crt_draw_subframe(vice_directx_renderer_context_t *context, int subf
         if (constants->decay < 0.001f) {
             constants->decay = 0.001f;
         }
-        constants->pad[0] = constants->pad[1] = constants->pad[2] = 0.0f;
+        constants->have_previous = (context->crt_have_previous
+                                    && context->crt_previous_subframes == subframes) ? 1.0f : 0.0f;
+        constants->pad[0] = constants->pad[1] = 0.0f;
         dc->Unmap(context->crt_constants, 0);
     }
 
@@ -512,12 +552,12 @@ static void crt_draw_subframe(vice_directx_renderer_context_t *context, int subf
     dc->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     dc->VSSetShader(context->crt_vertex_shader, NULL, 0);
     dc->PSSetShader(context->crt_pixel_shader, NULL, 0);
-    dc->PSSetShaderResources(0, 1, &context->crt_source_srv);
+    dc->PSSetShaderResources(0, 2, srvs);
     dc->PSSetConstantBuffers(0, 1, &context->crt_constants);
     dc->Draw(3, 0);
 
     /* unbind, Direct2D renders into the source texture again for the next frame */
-    dc->PSSetShaderResources(0, 1, &no_srv);
+    dc->PSSetShaderResources(0, 2, no_srvs);
     dc->OMSetRenderTargets(0, NULL, NULL);
 }
 
@@ -2256,6 +2296,10 @@ frame_drawn:
                 pacing_wait_until(context, present_at_ms + subframe * context->pacing_period_ms / crt_subframe_count);
                 context->d3d_swap_chain->Present1(1, 0, &present_parameters);
             }
+            /* this frame becomes the previous one (Direct2D draws the next into crt_source) */
+            context->d3d_device_context->CopyResource(context->crt_previous_texture, context->crt_source_texture);
+            context->crt_have_previous = true;
+            context->crt_previous_subframes = crt_subframe_count;
             RENDER_UNLOCK();
             return;
         }
@@ -2270,6 +2314,8 @@ frame_drawn:
             pacing_wait_until(context, present_at_ms);
         }
         context->d3d_swap_chain->Present1(vsync ? 1 : 0, present_flags, &present_parameters);
+        /* a whole frame was shown: the beam simulation starts afresh */
+        context->crt_have_previous = false;
 
         /*
          * Show the same frame again half a frame later (see

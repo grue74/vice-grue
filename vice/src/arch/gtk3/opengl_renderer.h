@@ -246,17 +246,25 @@ typedef struct vice_opengl_renderer_context_s {
 #ifdef OPENGL_BEAM_SIM
     /*
      * CRT beam simulation (<CHIP>CRTBeamSim), see opengl_renderer.c: the
-     * finished picture is drawn into beam_texture, then shown as subframes.
+     * finished picture is drawn into beam_texture[beam_current], then shown
+     * as subframes, together with the end of the previous frame's light.
      */
 
     /** \brief subframe program, 0 = not created */
     GLuint beam_program;
 
-    /** \brief framebuffer object for drawing into beam_texture */
-    GLuint beam_fbo;
+    /** \brief framebuffer objects for drawing into beam_texture */
+    GLuint beam_fbo[2];
 
-    /** \brief the finished picture at the window size */
-    GLuint beam_texture;
+    /** \brief the finished pictures at the window size: this frame and the previous one */
+    GLuint beam_texture[2];
+
+    /** \brief which of beam_texture gets the new frame */
+    int beam_current;
+
+    /** \brief the other beam_texture holds the previous frame, shown with this subframe count */
+    bool beam_have_previous;
+    int beam_previous_subframes;
 
     /** \brief size of beam_texture, 0 = not created */
     unsigned int beam_width;
