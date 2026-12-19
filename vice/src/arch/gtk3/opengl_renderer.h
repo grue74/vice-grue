@@ -39,6 +39,11 @@
 /** \brief Frame pacing and frame doubling with VSync on (see opengl_pacing.c) */
 #define OPENGL_PACING
 
+#ifndef MACOS_COMPILE
+/** \brief CRT beam simulation (rolling scan), X11 OpenGL renderer only so far */
+#define OPENGL_BEAM_SIM
+#endif
+
 #include "opengl_pacing.h"
 #include "opengl_present_stats.h"
 
@@ -236,6 +241,32 @@ typedef struct vice_opengl_renderer_context_s {
 
     /** \brief UI frame clock ticks until the monitor refresh rate is checked again */
     int display_check;
+#endif
+
+#ifdef OPENGL_BEAM_SIM
+    /*
+     * CRT beam simulation (<CHIP>CRTBeamSim), see opengl_renderer.c: the
+     * finished picture is drawn into beam_texture, then shown as subframes.
+     */
+
+    /** \brief subframe program, 0 = not created */
+    GLuint beam_program;
+
+    /** \brief framebuffer object for drawing into beam_texture */
+    GLuint beam_fbo;
+
+    /** \brief the finished picture at the window size */
+    GLuint beam_texture;
+
+    /** \brief size of beam_texture, 0 = not created */
+    unsigned int beam_width;
+    unsigned int beam_height;
+
+    /** \brief the program or framebuffer could not be created, don't try again */
+    bool beam_failed;
+
+    /** \brief subframe count last logged, -1 = nothing logged */
+    int beam_logged_subframes;
 #endif
 
     /** \brief present timing log (see opengl_present_stats.c) */

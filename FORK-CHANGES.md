@@ -76,8 +76,8 @@ soon as it is presented.
   retried every 500 ms. Before this change everything was recreated every
   frame, which used a whole CPU core and slowed the emulator to ~0.3x.
 
-**Settings:** Settings > Host > Display (Windows only; the other renderers
-don't support them). Per-chip resources and command line options:
+**Settings:** Settings > Host > Display (Windows, and Linux/X11 OpenGL; not
+macOS). Per-chip resources and command line options:
 `<CHIP>CRTBeamSim`, `<CHIP>CRTBeamPersistence` (0-100 %, default 50),
 `<CHIP>CRTBeamDecay` (0-100 %, default 25). Pacing, doubling and CRT
 simulation work only with **VSync on**.
@@ -95,8 +95,19 @@ GTK. Built and run under WSL (WSLg, 60 Hz, no real VSync): presents were
 spread by ±0.18 ms instead of ±5.8 ms without pacing, for about 9 ms more
 latency. Not yet tried on a real Linux desktop or with VRR there, so it
 should work on Linux now, but isn't confirmed. VRR on Linux usually needs
-fullscreen and driver/compositor support. CRT beam simulation is still
-Windows only.
+fullscreen and driver/compositor support.
+
+**CRT beam simulation on Linux (X11 OpenGL renderer, new, untested on a real
+display):** the same method and shader as on Windows, in GLSL
+(`opengl_renderer.c`, `OPENGL_BEAM_SIM`). The finished picture (plain or the
+GPU CRT shader) is drawn into an offscreen texture at the window size, then
+each subframe is drawn from it and swapped on the pacing clock. Needs VSync
+and steady frame pacing (`<CHIP>FramePacing`); the subframes replace frame
+doubling. Not on macOS (Metal) or with a legacy (< 3.2) OpenGL context. The
+log says how many subframes are used. The settings are shown on Linux too.
+Checked headless only (Mesa llvmpipe): the light over a frame matches the
+picture within 1 % of white, and each band of rows is brightest in its own
+subframe.
 
 **macOS:** `./configure --enable-gtk3ui` selects the native Metal renderer
 (`vice/src/arch/gtk3/metal_renderer_macos.m`) by default, without a backend

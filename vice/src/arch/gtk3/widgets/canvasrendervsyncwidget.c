@@ -77,6 +77,7 @@ GtkWidget *canvas_render_vsync_widget_create(const char *chip)
     GtkWidget *grid;
     GtkWidget *label;
     GtkWidget *vsync_widget;
+    int row = 2;
 
     grid = gtk_grid_new();
 
@@ -105,14 +106,14 @@ GtkWidget *canvas_render_vsync_widget_create(const char *chip)
                 "Apply immediately. Repeats each frame halfway to the next one to stay "
                 "above a VRR panel's minimum refresh rate. Forced mode can stutter on slow displays.");
         gtk_widget_set_halign(heading, GTK_ALIGN_START);
-        gtk_grid_attach(GTK_GRID(grid), pacing, 0, 2, 1, 1);
-        gtk_grid_attach(GTK_GRID(grid), heading, 0, 3, 1, 1);
-        gtk_grid_attach(GTK_GRID(grid), doubling, 0, 4, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), pacing, 0, row++, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), heading, 0, row++, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), doubling, 0, row++, 1, 1);
     }
 #endif
 
-#ifdef WINDOWS_COMPILE
-    /* only the DirectX renderer implements this so far */
+#ifndef MACOS_COMPILE
+    /* the DirectX and the X11 OpenGL renderers implement this so far */
     {
         GtkWidget *beam_widget;
         GtkWidget *persist_label;
@@ -122,17 +123,21 @@ GtkWidget *canvas_render_vsync_widget_create(const char *chip)
 
         beam_widget = vice_gtk3_resource_check_button_new_sprintf(
                 "%sCRTBeamSim",
+#ifdef WINDOWS_COMPILE
                 "CRT beam simulation (rolling scan, needs VSync and a 120 Hz+ or VRR display)",
+#else
+                "CRT beam simulation (rolling scan, needs VSync, steady frame pacing and a 120 Hz+ or VRR display)",
+#endif
                 chip);
         gtk_widget_set_tooltip_text(beam_widget,
                 "Shows each frame as a rolling CRT-like scan over several display refreshes. "
                 "Sharper motion than a held image, with a 50/60 Hz flicker like a real CRT.");
-        gtk_grid_attach(GTK_GRID(grid), beam_widget, 0, 2, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), beam_widget, 0, row++, 1, 1);
 
         persist_label = gtk_label_new("CRT persistence (%): lower = sharper motion, more flicker");
         gtk_widget_set_halign(persist_label, GTK_ALIGN_START);
         gtk_widget_set_margin_start(persist_label, 16);
-        gtk_grid_attach(GTK_GRID(grid), persist_label, 0, 3, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), persist_label, 0, row++, 1, 1);
 
         persist_widget = vice_gtk3_resource_scale_int_new_sprintf(
                 "%sCRTBeamPersistence",
@@ -145,12 +150,12 @@ GtkWidget *canvas_render_vsync_widget_create(const char *chip)
                 "How much of each frame every pixel stays lit at least. "
                 "0 = shortest flash (sharpest motion, strongest flicker), "
                 "100 = held for the whole frame (no flicker, like normal display).");
-        gtk_grid_attach(GTK_GRID(grid), persist_widget, 0, 4, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), persist_widget, 0, row++, 1, 1);
 
         decay_label = gtk_label_new("Beam fade-out (%): each pixel fades out after the beam has passed");
         gtk_widget_set_halign(decay_label, GTK_ALIGN_START);
         gtk_widget_set_margin_start(decay_label, 16);
-        gtk_grid_attach(GTK_GRID(grid), decay_label, 0, 5, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), decay_label, 0, row++, 1, 1);
 
         decay_widget = vice_gtk3_resource_scale_int_new_sprintf(
                 "%sCRTBeamDecay",
@@ -163,7 +168,7 @@ GtkWidget *canvas_render_vsync_widget_create(const char *chip)
                 "Part of the beam simulation (not the GPU shader afterglow): after the beam has passed, each pixel fades out "
                 "instead of going dark at once. The fade time is given in percent of a frame. "
                 "0 = no afterglow; higher values soften the flicker but leave a trail behind moving objects.");
-        gtk_grid_attach(GTK_GRID(grid), decay_widget, 0, 6, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), decay_widget, 0, row++, 1, 1);
     }
 #endif
 
