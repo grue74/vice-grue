@@ -239,6 +239,20 @@ typedef struct vice_directx_renderer_context_s {
     /** \brief Direct2D view of crt_source_texture */
     ID2D1Bitmap1 *crt_source_bitmap;
 
+    /**
+     * \brief the previous frame: a copy of crt_source_texture once its
+     *        subframes are shown. The lower rows' light falls partly into
+     *        the next frame, and is shown there with this picture.
+     */
+    ID3D11Texture2D *crt_previous_texture;
+
+    /** \brief shader view of crt_previous_texture */
+    ID3D11ShaderResourceView *crt_previous_srv;
+
+    /** \brief crt_previous_texture holds the previous frame, shown with crt_previous_subframes */
+    bool crt_have_previous;
+    int crt_previous_subframes;
+
     /** \brief the swap chain back buffer as a D3D render target */
     ID3D11RenderTargetView *crt_backbuffer_rtv;
 

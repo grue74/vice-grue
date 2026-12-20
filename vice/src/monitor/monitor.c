@@ -3457,6 +3457,7 @@ static void monitor_close(bool check_exit)
     memmap_state &= ~(MEMMAP_STATE_IN_MONITOR);
 #endif
     inside_monitor = false;
+    monitor_network_left();
 
     uimon_notify_change();
 
