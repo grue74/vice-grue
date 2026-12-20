@@ -242,7 +242,7 @@ struct video_render_config_s {
     int crt_shader_mask_type;      /* <CHIP>CRTShaderMaskType, 0 = off, 1 = grille, 2 = slot, 3 = dots */
     int crt_shader_mask;           /* <CHIP>CRTShaderMask, mask strength, 0..100 % */
     int crt_shader_mask_size;      /* <CHIP>CRTShaderMaskSize, pixels per triad, 0 = auto, 2, 3, 4, 6 */
-    int crt_shader_mask_bend;      /* <CHIP>CRTShaderMaskBend: aperture grille 0 straight, 1 bent crisp, 2 bent soft */
+    int crt_shader_mask_bend;      /* <CHIP>CRTShaderMaskBend: mask 0 straight, 1 bent crisp, 2 bent soft */
     int crt_shader_bloom;          /* <CHIP>CRTShaderBloom, clipped light spread out, 0..100 % */
     int crt_shader_halation;       /* <CHIP>CRTShaderHalation, glow scattered by the glass, 0..100 % */
     int crt_shader_vignette;       /* <CHIP>CRTShaderVignette, darker edges and corners, 0..100 % */

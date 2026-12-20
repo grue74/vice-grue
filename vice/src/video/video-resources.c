@@ -626,7 +626,7 @@ static int set_crt_shader_mask_size(int val, void *canvas)
     return 0;
 }
 
-/* GPU CRT shader: aperture grille bent with the curvature (0 = straight, 1 = crisp, 2 = soft) */
+/* GPU CRT shader: phosphor mask bent with the curvature (0 = straight, 1 = crisp, 2 = soft) */
 static int set_crt_shader_mask_bend(int val, void *canvas)
 {
     if (val < 0 || val > 2) {

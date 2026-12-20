@@ -132,41 +132,54 @@ float stripe_weight(float d, float h)
     return w;
 }
 
-/* The aperture grille bent with the picture (mask_bend 1 = crisp, 2 = soft).
-   The phosphor stripes are on the glass, so they lean with the picture's
-   curvature: each channel's stripes are placed in picture coordinates (at
-   the picture's centre line exactly where the straight mask has them) and
-   drawn onto that channel's subpixels, R, G and B from left to right in a
-   window pixel. A stripe between two of its subpixels is shared by both, so
-   it slides smoothly instead of stepping a whole pixel. stretch is the
-   picture's horizontal scale on this row (1 + curvature * y^2). */
-float3 phosphor_bent(float2 p, float centre, float stretch)
+/* Share of a screen-space filter (in pixels) that lies below t: crisp is a
+   one pixel box, soft a tent of half-width 1. */
+float filter_below(float t, float soft)
 {
-    float n = mask_size;
-    float h = mask_bend > 1.5 ? 1.5 : 1.0;
-    float period = n / stretch;
+    if (soft < 0.5) {
+        return saturate(t + 0.5);
+    }
+    float c = clamp(t, -1.0, 1.0);
+    return c < 0.0 ? 0.5 * (c + 1.0) * (c + 1.0) : 1.0 - 0.5 * (1.0 - c) * (1.0 - c);
+}
+
+/* The phosphor mask bent with the picture (mask_bend 1 = crisp, 2 = soft).
+   The phosphors are on the glass, so they follow the picture's curvature:
+   the straight mask's pattern is laid out in picture coordinates (on the
+   picture's centre lines exactly where the straight mask has it) and
+   filtered onto the screen. Across, each phosphor stripe goes onto its
+   channel's own subpixels (R, G, B from left to right in a window pixel)
+   with a tent, so stripes slide a third of a pixel at a time. Down, each
+   row of the pattern counts by how much of the filter it covers, so the
+   gaps of the slot and dot masks slide between pixel rows instead of
+   jumping; these shares add up to 1, so the grille's continuous stripes
+   are unchanged. A stripe's light is divided by the picture's horizontal
+   squeeze, keeping the mask's average brightness. stretch is the picture's
+   scale at this pixel (x: 1 + curvature * y^2, y: 1 + curvature * x^2).
+   5040 is a multiple of every pattern's period, keeping the coordinates
+   positive for fmod() without moving the pattern. */
+float3 phosphor_bent(float2 p, float2 centre, float2 stretch)
+{
+    float soft = mask_bend > 1.5 ? 1.0 : 0.0;
+    float h = soft > 0.5 ? 1.5 : 1.0;
+    float v = centre.y + (p.y + 0.5 - centre.y) * stretch.y + 5040.0;
+    float jb = floor(v);
+    float ub = floor(centre.x + (p.x + 0.5 - centre.x) * stretch.x + 5040.0);
+    float3 sub = float3(0.5, 1.5, 2.5) / 3.0;
+    float3 u = centre.x + (p.x + sub - centre.x) * stretch.x + 5040.0;
     float3 m = float3(0.0, 0.0, 0.0);
-    [unroll] for (int i = 0; i < 6; i++) {
-        if ((float)i < n) {
-            /* the channels the straight grille lights on pixel i of a triad */
-            float3 on = phosphor_at(float2((float)i, 0.0));
-            [unroll] for (int ch = 0; ch < 3; ch++) {
-                float sub = ((float)ch + 0.5) / 3.0;
-                float u = centre + (p.x + sub - centre) * stretch;
-                float e = u - ((float)i + sub);
-                float d = (e - n * round(e / n)) / stretch;
-                float w = stripe_weight(d, h) + stripe_weight(d - period, h) + stripe_weight(d + period, h);
-                if (ch == 0) {
-                    m.r += on.r * w;
-                } else if (ch == 1) {
-                    m.g += on.g * w;
-                } else {
-                    m.b += on.b * w;
-                }
-            }
+    [unroll] for (int dj = -2; dj <= 2; dj++) {
+        float j = jb + (float)dj;
+        float wy = filter_below((j + 1.0 - v) / stretch.y, soft) - filter_below((j - v) / stretch.y, soft);
+        [unroll] for (int di = -2; di <= 2; di++) {
+            float i = ub + (float)di;
+            float3 on = phosphor_at(float2(i, j));
+            float3 d = (u - (i + sub)) / stretch.x;
+            float3 wx = float3(stripe_weight(d.r, h), stripe_weight(d.g, h), stripe_weight(d.b, h));
+            m += on * wx * wy;
         }
     }
-    return m;
+    return m / stretch.x;
 }
 
 float3 glow_blur(Texture2D<float4> src, float2 p, float2 dir)
@@ -218,8 +231,8 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float2 size = rect.zw - rect.xy;
     float2 c = (pos.xy - rect.xy) / size * 2.0 - 1.0;
     bool inside = all(abs(c) <= 1.0);
-    float stretch = 1.0 + curvature * c.y * c.y;
-    c *= 1.0 + curvature * c.yx * c.yx;
+    float2 stretch = 1.0 + curvature * c.yx * c.yx;
+    c *= stretch;
     float r = corner * min(size.x, size.y) * 0.5;
     float2 q = (abs(c) - 1.0) * size * 0.5 + r;
     float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -235,8 +248,8 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float vig = 1.0 - vignette * (1.0 - (1.0 - 0.5 * c.x * c.x) * (1.0 - 0.5 * c.y * c.y));
     lit *= vig;
     if (mask_type > 0.5) {
-        float3 ph = mask_bend > 0.5 && mask_type < 1.5
-                  ? phosphor_bent(floor(pos.xy), (rect.x + rect.z) * 0.5, stretch)
+        float3 ph = mask_bend > 0.5
+                  ? phosphor_bent(floor(pos.xy), (rect.xy + rect.zw) * 0.5, stretch)
                   : phosphor_at(floor(pos.xy));
         float3 on = lit * mask_light;
         float3 spill = max(on - 1.0, 0.0) * mask_spill;

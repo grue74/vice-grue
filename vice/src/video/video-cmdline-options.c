@@ -382,7 +382,7 @@ static cmdline_option_t cmdline_options_chip_gloptions[] =
       "<0-1>", "When the CRT beam simulation runs (Linux OpenGL): 0 = always, 1 = only in fullscreen" },
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
-      "<0-2>", "GPU CRT shader: aperture grille bent with the curvature: 0 = straight, 1 = bent (crisp), 2 = bent (soft)" },
+      "<0-2>", "GPU CRT shader: phosphor mask bent with the curvature: 0 = straight, 1 = bent (crisp), 2 = bent (soft)" },
     CMDLINE_LIST_END
 };
 #endif

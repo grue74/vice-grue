@@ -234,7 +234,7 @@ static const vice_gtk3_combo_entry_int_t mask_sizes[] = {
 };
 
 
-/** \brief  Aperture grille bent with the curvature */
+/** \brief  Phosphor mask bent with the curvature */
 static const vice_gtk3_combo_entry_int_t mask_bends[] = {
     { "Straight",                 0 },
     { "Bent with the tube, soft",  2 },
@@ -451,12 +451,14 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
             "picture height, 3 below 1800 and 4 above (4K). The size of 6 suits screens "
             "whose own subpixels clash with thin stripes (QD-OLED).",
             "%sCRTShaderMaskSize", mask_sizes, chip));
-    g_ptr_array_add(mask_controls, add_shader_combo(lay, "Stripes",
-            "Aperture grille only. On a real tube the stripes are on the curved glass, "
-            "so they lean with the picture's curvature. Bent draws them that way, "
-            "spread over the screen's red, green and blue subpixels (made for screens "
-            "with R, G, B subpixels from left to right). Crisp is sharpest, with a "
-            "faint ripple near the sides; soft is even everywhere but a little softer.",
+    g_ptr_array_add(mask_controls, add_shader_combo(lay, "Mask shape",
+            "On a real tube the phosphors are on the curved glass, so the mask bends "
+            "with the picture. Bent draws it that way: stripes are spread over the "
+            "screen's red, green and blue subpixels (made for screens with R, G, B "
+            "subpixels from left to right), and the gaps of the slot and dot masks "
+            "over pixel rows. Crisp is sharpest, with a faint ripple near the sides; "
+            "soft is even everywhere but a little softer. The gaps of the slot and dot "
+            "masks lose some definition near the corners.",
             "%sCRTShaderMaskBend", mask_bends, chip));
     g_ptr_array_add(mask_controls, add_shader_slider(lay, "Mask strength (%)",
             "How dark the gaps between the phosphors are. The picture is brightened to "

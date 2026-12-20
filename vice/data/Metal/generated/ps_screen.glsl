@@ -48,7 +48,7 @@ layout(std140) uniform params
     float mask_pad0;
     float mask_pad1;
     float mask_pad2;
-} _72;
+} _76;
 
 uniform sampler2D SPIRV_Cross_CombinedhistorySPIRV_Cross_DummySampler;
 uniform sampler2D SPIRV_Cross_CombinedglowSPIRV_Cross_DummySampler;
@@ -57,14 +57,14 @@ out vec4 _entryPointOutput;
 
 vec3 texel(int x, int y)
 {
-    return texelFetch(SPIRV_Cross_CombinedhistorySPIRV_Cross_DummySampler, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_72.frame) - ivec2(1)), 0).xy, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_72.frame) - ivec2(1)), 0).z).xyz;
+    return texelFetch(SPIRV_Cross_CombinedhistorySPIRV_Cross_DummySampler, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_76.frame) - ivec2(1)), 0).xy, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_76.frame) - ivec2(1)), 0).z).xyz;
 }
 
 vec3 line_at(float x, int y)
 {
     float fx = x - 0.5;
     float x0 = floor(fx);
-    float t = clamp((((fx - x0) - 0.5) * _72.sharpness) + 0.5, 0.0, 1.0);
+    float t = clamp((((fx - x0) - 0.5) * _76.sharpness) + 0.5, 0.0, 1.0);
     int param = int(x0);
     int param_1 = y;
     int param_2 = int(x0) + 1;
@@ -74,7 +74,7 @@ vec3 line_at(float x, int y)
 
 vec3 beam(float d, vec3 c)
 {
-    vec3 sigma = mix(vec3(_72.beam_dark), vec3(_72.beam_bright), sqrt(c));
+    vec3 sigma = mix(vec3(_76.beam_dark), vec3(_76.beam_bright), sqrt(c));
     sigma = max(sigma, c * 0.398942291736602783203125);
     return (c * exp(vec3((-0.5) * (d * d)) / (sigma * sigma))) / (sigma * 2.5066282749176025390625);
 }
@@ -90,22 +90,32 @@ vec3 scan_light(vec2 s)
     float param_2 = s.x;
     int param_3 = int(y0) + 1;
     vec3 l1 = line_at(param_2, param_3);
-    vec3 flat_lines = mix(l0, l1, vec3(clamp(((d - 0.5) * _72.sharpness) + 0.5, 0.0, 1.0)));
+    vec3 flat_lines = mix(l0, l1, vec3(clamp(((d - 0.5) * _76.sharpness) + 0.5, 0.0, 1.0)));
     float param_4 = d;
     vec3 param_5 = l0;
     float param_6 = 1.0 - d;
     vec3 param_7 = l1;
     vec3 lines = beam(param_4, param_5) + beam(param_6, param_7);
-    return mix(flat_lines, lines, vec3(_72.scanlines));
+    return mix(flat_lines, lines, vec3(_76.scanlines));
+}
+
+float filter_below(float t, float soft)
+{
+    if (soft < 0.5)
+    {
+        return clamp(t + 0.5, 0.0, 1.0);
+    }
+    float c = clamp(t, -1.0, 1.0);
+    return (c < 0.0) ? ((0.5 * (c + 1.0)) * (c + 1.0)) : (1.0 - ((0.5 * (1.0 - c)) * (1.0 - c)));
 }
 
 vec3 phosphor_at(vec2 p)
 {
-    float n = _72.mask_size;
+    float n = _76.mask_size;
     float x = p.x;
     float y = p.y;
     float gap = 0.0;
-    if (_72.mask_type > 2.5)
+    if (_76.mask_type > 2.5)
     {
         x += (mod(floor(y / n), 2.0) * floor(n * 0.5));
         if ((n > 2.5) && (mod(y, n) > (n - 1.5)))
@@ -115,7 +125,7 @@ vec3 phosphor_at(vec2 p)
     }
     else
     {
-        if (_72.mask_type > 1.5)
+        if (_76.mask_type > 1.5)
         {
             float h = n + 1.0;
             y += (mod(floor(x / n), 2.0) * floor(h * 0.5));
@@ -129,8 +139,8 @@ vec3 phosphor_at(vec2 p)
     vec3 m;
     if (n < 2.5)
     {
-        bvec3 _330 = bvec3(k < 0.5);
-        m = vec3(_330.x ? vec3(1.0, 0.0, 1.0).x : vec3(0.0, 1.0, 0.0).x, _330.y ? vec3(1.0, 0.0, 1.0).y : vec3(0.0, 1.0, 0.0).y, _330.z ? vec3(1.0, 0.0, 1.0).z : vec3(0.0, 1.0, 0.0).z);
+        bvec3 _334 = bvec3(k < 0.5);
+        m = vec3(_334.x ? vec3(1.0, 0.0, 1.0).x : vec3(0.0, 1.0, 0.0).x, _334.y ? vec3(1.0, 0.0, 1.0).y : vec3(0.0, 1.0, 0.0).y, _334.z ? vec3(1.0, 0.0, 1.0).z : vec3(0.0, 1.0, 0.0).z);
     }
     else
     {
@@ -157,57 +167,48 @@ float stripe_weight(float d, float h)
     return w;
 }
 
-vec3 phosphor_bent(vec2 p, float centre, float stretch)
+vec3 phosphor_bent(vec2 p, vec2 centre, vec2 stretch)
 {
-    float n = _72.mask_size;
-    float h = (_72.mask_bend > 1.5) ? 1.5 : 1.0;
-    float period = n / stretch;
+    float soft = float(_76.mask_bend > 1.5);
+    float h = (soft > 0.5) ? 1.5 : 1.0;
+    float v = (centre.y + (((p.y + 0.5) - centre.y) * stretch.y)) + 5040.0;
+    float jb = floor(v);
+    float ub = floor((centre.x + (((p.x + 0.5) - centre.x) * stretch.x)) + 5040.0);
+    vec3 sub = vec3(0.16666667163372039794921875, 0.5, 0.833333313465118408203125);
+    vec3 u = (vec3(centre.x) + (((vec3(p.x) + sub) - vec3(centre.x)) * stretch.x)) + vec3(5040.0);
     vec3 m = vec3(0.0);
     SPIRV_CROSS_UNROLL
-    for (int i = 0; i < 6; i++)
+    for (int dj = -2; dj <= 2; dj++)
     {
-        if (float(i) < n)
+        float j = jb + float(dj);
+        float param = ((j + 1.0) - v) / stretch.y;
+        float param_1 = soft;
+        float param_2 = (j - v) / stretch.y;
+        float param_3 = soft;
+        float wy = filter_below(param, param_1) - filter_below(param_2, param_3);
+        SPIRV_CROSS_UNROLL
+        for (int di = -2; di <= 2; di++)
         {
-            vec2 param = vec2(float(i), 0.0);
-            vec3 on = phosphor_at(param);
-            SPIRV_CROSS_UNROLL
-            for (int ch = 0; ch < 3; ch++)
-            {
-                float sub = (float(ch) + 0.5) / 3.0;
-                float u = centre + (((p.x + sub) - centre) * stretch);
-                float e = u - (float(i) + sub);
-                float d = (e - (n * roundEven(e / n))) / stretch;
-                float param_1 = d;
-                float param_2 = h;
-                float param_3 = d - period;
-                float param_4 = h;
-                float param_5 = d + period;
-                float param_6 = h;
-                float w = (stripe_weight(param_1, param_2) + stripe_weight(param_3, param_4)) + stripe_weight(param_5, param_6);
-                if (ch == 0)
-                {
-                    m.x += (on.x * w);
-                }
-                else
-                {
-                    if (ch == 1)
-                    {
-                        m.y += (on.y * w);
-                    }
-                    else
-                    {
-                        m.z += (on.z * w);
-                    }
-                }
-            }
+            float i = ub + float(di);
+            vec2 param_4 = vec2(i, j);
+            vec3 on = phosphor_at(param_4);
+            vec3 d = (u - (vec3(i) + sub)) / vec3(stretch.x);
+            float param_5 = d.x;
+            float param_6 = h;
+            float param_7 = d.y;
+            float param_8 = h;
+            float param_9 = d.z;
+            float param_10 = h;
+            vec3 wx = vec3(stripe_weight(param_5, param_6), stripe_weight(param_7, param_8), stripe_weight(param_9, param_10));
+            m += ((on * wx) * wy);
         }
     }
-    return m;
+    return m / vec3(stretch.x);
 }
 
 vec3 glow_texel(int x, int y)
 {
-    return texelFetch(SPIRV_Cross_CombinedglowSPIRV_Cross_DummySampler, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_72.frame) - ivec2(1)), 0).xy, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_72.frame) - ivec2(1)), 0).z).xyz;
+    return texelFetch(SPIRV_Cross_CombinedglowSPIRV_Cross_DummySampler, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_76.frame) - ivec2(1)), 0).xy, ivec3(clamp(ivec2(x, y), ivec2(0), ivec2(_76.frame) - ivec2(1)), 0).z).xyz;
 }
 
 vec3 glow_at(vec2 s)
@@ -232,53 +233,53 @@ vec3 glow_at(vec2 s)
 
 vec4 _ps_screen(inout vec4 pos)
 {
-    pos.y = _72.view_height - pos.y;
-    vec2 size = _72.rect.zw - _72.rect.xy;
-    vec2 c = (((pos.xy - _72.rect.xy) / size) * 2.0) - vec2(1.0);
+    pos.y = _76.view_height - pos.y;
+    vec2 size = _76.rect.zw - _76.rect.xy;
+    vec2 c = (((pos.xy - _76.rect.xy) / size) * 2.0) - vec2(1.0);
     bool inside = all(lessThanEqual(abs(c), vec2(1.0)));
-    float stretch = 1.0 + ((_72.curvature * c.y) * c.y);
-    c *= (vec2(1.0) + ((c.yx * _72.curvature) * c.yx));
-    float r = (_72.corner * min(size.x, size.y)) * 0.5;
+    vec2 stretch = vec2(1.0) + ((c.yx * _76.curvature) * c.yx);
+    c *= stretch;
+    float r = (_76.corner * min(size.x, size.y)) * 0.5;
     vec2 q = (((abs(c) - vec2(1.0)) * size) * 0.5) + vec2(r);
     float dist = (length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0)) - r;
     float mask = clamp(0.5 - dist, 0.0, 1.0);
-    vec2 uv = mix((c * 0.5) + vec2(0.5), vec2(0.5) - (c * 0.5), _72.flip);
-    vec2 s = uv * _72.frame;
+    vec2 uv = mix((c * 0.5) + vec2(0.5), vec2(0.5) - (c * 0.5), _76.flip);
+    vec2 s = uv * _76.frame;
     vec2 param = s;
     vec3 lit = scan_light(param);
-    if (_72.convergence > 0.0)
+    if (_76.convergence > 0.0)
     {
-        float off = _72.convergence * (0.300000011920928955078125 + (0.3499999940395355224609375 * dot(c, c)));
+        float off = _76.convergence * (0.300000011920928955078125 + (0.3499999940395355224609375 * dot(c, c)));
         vec2 param_1 = s + vec2(off, 0.0);
         lit.x = scan_light(param_1).x;
         vec2 param_2 = s - vec2(off, 0.0);
         lit.z = scan_light(param_2).z;
     }
-    float vig = 1.0 - (_72.vignette * (1.0 - ((1.0 - ((0.5 * c.x) * c.x)) * (1.0 - ((0.5 * c.y) * c.y)))));
+    float vig = 1.0 - (_76.vignette * (1.0 - ((1.0 - ((0.5 * c.x) * c.x)) * (1.0 - ((0.5 * c.y) * c.y)))));
     lit *= vig;
-    if (_72.mask_type > 0.5)
+    if (_76.mask_type > 0.5)
     {
         vec2 param_3 = floor(pos.xy);
-        float param_4 = (_72.rect.x + _72.rect.z) * 0.5;
-        float param_5 = stretch;
-        vec3 _851 = phosphor_bent(param_3, param_4, param_5);
+        vec2 param_4 = (_76.rect.xy + _76.rect.zw) * 0.5;
+        vec2 param_5 = stretch;
+        vec3 _906 = phosphor_bent(param_3, param_4, param_5);
         vec2 param_6 = floor(pos.xy);
-        vec3 _856 = phosphor_at(param_6);
-        bvec3 _857 = bvec3((_72.mask_bend > 0.5) && (_72.mask_type < 1.5));
-        vec3 ph = vec3(_857.x ? _851.x : _856.x, _857.y ? _851.y : _856.y, _857.z ? _851.z : _856.z);
-        vec3 on = lit * _72.mask_light;
-        vec3 spill = max(on - vec3(1.0), vec3(0.0)) * _72.mask_spill;
-        lit = mix((lit * _72.mask_dark) + spill, min(on, vec3(1.0)), ph);
+        vec3 _911 = phosphor_at(param_6);
+        bvec3 _912 = bvec3(_76.mask_bend > 0.5);
+        vec3 ph = vec3(_912.x ? _906.x : _911.x, _912.y ? _906.y : _911.y, _912.z ? _906.z : _911.z);
+        vec3 on = lit * _76.mask_light;
+        vec3 spill = max(on - vec3(1.0), vec3(0.0)) * _76.mask_spill;
+        lit = mix((lit * _76.mask_dark) + spill, min(on, vec3(1.0)), ph);
     }
-    if (_72.halation > 0.0)
+    if (_76.halation > 0.0)
     {
         vec2 param_7 = s;
-        lit = mix(lit, glow_at(param_7) * vig, vec3(_72.halation));
+        lit = mix(lit, glow_at(param_7) * vig, vec3(_76.halation));
     }
-    lit *= _72.tint;
-    bvec3 _913 = bvec3(inside);
-    vec3 outside = vec3(_913.x ? vec3(0.0).x : _72.bg.xyz.x, _913.y ? vec3(0.0).y : _72.bg.xyz.y, _913.z ? vec3(0.0).z : _72.bg.xyz.z);
-    vec3 rgb = pow(clamp(lit, vec3(0.0), vec3(1.0)), vec3(1.0 / _72.gamma));
+    lit *= _76.tint;
+    bvec3 _968 = bvec3(inside);
+    vec3 outside = vec3(_968.x ? vec3(0.0).x : _76.bg.xyz.x, _968.y ? vec3(0.0).y : _76.bg.xyz.y, _968.z ? vec3(0.0).z : _76.bg.xyz.z);
+    vec3 rgb = pow(clamp(lit, vec3(0.0), vec3(1.0)), vec3(1.0 / _76.gamma));
     return vec4(mix(outside, rgb, vec3(mask)), 1.0);
 }
 
@@ -286,6 +287,6 @@ void main()
 {
     vec4 pos = gl_FragCoord;
     vec4 param = pos;
-    vec4 _945 = _ps_screen(param);
-    _entryPointOutput = _945;
+    vec4 _1000 = _ps_screen(param);
+    _entryPointOutput = _1000;
 }

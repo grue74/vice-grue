@@ -1193,7 +1193,7 @@ of the same name in lower case (`-VICIIcrtshaderscanlines 60`):
 | `CRTShaderMaskType`        | 0-3          | 0       | off / aperture grille / slot / dot       |
 | `CRTShaderMask`            | 0-100 %      | 50      | mask strength                            |
 | `CRTShaderMaskSize`        | 0,2,3,4,6    | 0       | pixels per triad, 0 = auto               |
-| `CRTShaderMaskBend`        | 0-2          | 0       | grille straight / bent crisp / bent soft |
+| `CRTShaderMaskBend`        | 0-2          | 0       | mask straight / bent crisp / bent soft   |
 | `CRTShaderBloom`           | 0-100 %      | 70      | clipped light spread over the gaps       |
 | `CRTShaderHalation`        | 0-100 %      | 0       | glow around bright areas                 |
 | `CRTShaderVignette`        | 0-100 %      | 0       | darker edges and corners                 |
@@ -1217,10 +1217,22 @@ at a time instead of stepping. Crisp (half-width 1 pixel) is sharpest, with
 a faint ripple near the sides where stripes cross pixel columns; soft
 (half-width 1.5, normalised) is nearly even everywhere and a little softer.
 Each stripe keeps its light wherever it falls, so brightness is unchanged.
-Aperture grille only (slot and dot masks stay straight); meant for screens
-with R, G, B subpixels (on B, G, R panels the straight size-4 mask doesn't
-look right either). With 0 the shader output is byte-identical to before.
-In the GUI: "Stripes" under the mask settings. Tested headless (Mesa
+Meant for screens with R, G, B subpixels (on B, G, R panels the straight
+size-4 mask doesn't look right either). With 0 the shader output is
+byte-identical to before. In the GUI: "Mask shape" under the mask settings.
+
+Slot and dot masks bend too (second patch, same day): their pattern is laid
+out in picture coordinates both ways. Down, each pattern row counts by how
+much of a screen filter it covers (crisp: a one pixel box, soft: a tent of
+half-width 1), so the gaps slide between pixel rows instead of jumping; the
+shares add up to 1, so the grille's continuous stripes are unaffected. A
+stripe's light is divided by the picture's horizontal squeeze, which also
+corrects the first version's grille, up to about 3 % too bright at the top
+and bottom rows. Measured: bent/straight light 0.993-1.002 for all three
+masks, crisp and soft, from the centre to the corners. Without subpixels
+vertically, a one-pixel gap row that falls between two screen rows is
+shared by both, so near the corners the slot and dot gaps are less
+distinct than straight; turn the bend off if that looks worse. Tested headless (Mesa
 llvmpipe, the generated GLSL): identical output with the bend off for every
 mask type, and with it on the same picture as reference images checked by
 eye on a 27" 1440p RGB panel (LG 27GP850).
