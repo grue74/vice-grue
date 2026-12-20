@@ -39,6 +39,11 @@
 /** \brief Frame pacing and frame doubling with VSync on (see opengl_pacing.c) */
 #define OPENGL_PACING
 
+#ifndef MACOS_COMPILE
+/** \brief CRT beam simulation (rolling scan), X11 OpenGL renderer only so far */
+#define OPENGL_BEAM_SIM
+#endif
+
 #include "opengl_pacing.h"
 #include "opengl_present_stats.h"
 
@@ -236,6 +241,46 @@ typedef struct vice_opengl_renderer_context_s {
 
     /** \brief UI frame clock ticks until the monitor refresh rate is checked again */
     int display_check;
+#endif
+
+#ifdef OPENGL_BEAM_SIM
+    /*
+     * CRT beam simulation (<CHIP>CRTBeamSim), see opengl_renderer.c: the
+     * finished picture is drawn into beam_texture[beam_current], then shown
+     * as subframes, together with the end of the previous frame's light.
+     */
+
+    /** \brief subframe program, 0 = not created */
+    GLuint beam_program;
+
+    /** \brief framebuffer objects for drawing into beam_texture */
+    GLuint beam_fbo[2];
+
+    /** \brief the finished pictures at the window size: this frame and the previous one */
+    GLuint beam_texture[2];
+
+    /** \brief which of beam_texture gets the new frame */
+    int beam_current;
+
+    /** \brief the other beam_texture holds the previous frame, shown with this subframe count */
+    bool beam_have_previous;
+    int beam_previous_subframes;
+
+    /** \brief size of beam_texture, 0 = not created */
+    unsigned int beam_width;
+    unsigned int beam_height;
+
+    /** \brief the program or framebuffer could not be created, don't try again */
+    bool beam_failed;
+
+    /** \brief subframe count last logged, -1 = nothing logged */
+    int beam_logged_subframes;
+
+    /** \brief whether <CHIP>CRTBeamSimWhen lets it run, last logged, -1 = nothing */
+    int beam_logged_allowed;
+
+    /** \brief the canvas is fullscreen (written by the UI thread) */
+    volatile bool beam_fullscreen;
 #endif
 
     /** \brief present timing log (see opengl_present_stats.c) */

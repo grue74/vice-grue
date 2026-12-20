@@ -149,7 +149,10 @@ static log_t monui_log = LOG_DEFAULT;
 static struct {
     gboolean active;    /**< cursor is away from the prompt */
     glong prompt_row;   /**< terminal row of the prompt (buffer coordinates) */
-} screen_edit;
+    glong return_row;   /**< after Enter on a screen line: the row below it,
+                             where the cursor goes once the monitor has
+                             answered (C64 style); -1 = none */
+} screen_edit = { FALSE, 0, -1 };
 
 static void screen_edit_feed(const char *seq)
 {
@@ -177,6 +180,92 @@ static void screen_edit_leave(void)
         screen_edit_feed("\0338");
     }
     screen_edit.active = FALSE;
+}
+
+/** \brief  After Enter on a screen line: cursor to the start of the row below
+ *
+ * Called after monitor output was fed (the command's output and the new
+ * prompt). Like on a C64, the cursor goes to the next row, so a run of `m`
+ * lines can be changed one after the other. It stays on the prompt when that
+ * row is the prompt's (or below it), has scrolled off the screen, or the
+ * prompt is the assembler's (".c072 ": the next instruction is typed there).
+ *
+ * The terminal processes fed text later (in its own timeout), so this runs
+ * from a short timer after the output, when the cursor position read here is
+ * the one after it.
+ *
+ * Call with fixed.lock held, on the GTK thread.
+ *
+ * \return TRUE when done (moved, or staying on the prompt), FALSE to try again
+ *         (the prompt is not on the screen yet)
+ */
+static gboolean screen_edit_return(void)
+{
+    glong col;
+    glong row;
+    glong delta;
+    char seq[32];
+    char *text;
+    gboolean prompt;
+
+    if (screen_edit.return_row < 0 || screen_edit.active || fixed.term == NULL
+            || fixed.input_buffer == NULL) {
+        return TRUE;
+    }
+    vte_terminal_get_cursor_position(VTE_TERMINAL(fixed.term), &col, &row);
+    /* only at a monitor prompt "(C:$e5cf) " (output still coming: wait; the
+       assembler's prompt ".c072 ": stay there) */
+    text = vte_terminal_get_text_range(VTE_TERMINAL(fixed.term), row, 0, row, 1,
+                                       NULL, NULL, NULL);
+    prompt = (text != NULL && text[0] == '(');
+    if (text != NULL && text[0] == '.') {
+        screen_edit.return_row = -1;    /* assembler prompt */
+    }
+    g_free(text);
+    if (!prompt) {
+        return screen_edit.return_row < 0;
+    }
+    delta = row - screen_edit.return_row;
+    screen_edit.return_row = -1;
+    if (delta <= 0 || delta >= vte_terminal_get_row_count(VTE_TERMINAL(fixed.term))) {
+        return TRUE;
+    }
+    screen_edit.prompt_row = row;
+    screen_edit_feed("\0337");
+    snprintf(seq, sizeof seq, "\r\033[%ldA", (long)delta);
+    screen_edit_feed(seq);
+    screen_edit.active = TRUE;
+    return TRUE;
+}
+
+static guint screen_edit_return_source = 0;
+static int screen_edit_return_tries = 0;
+
+/** \brief  Timer for screen_edit_return(): every 40 ms, up to 1 s */
+static gboolean screen_edit_return_timer(gpointer data)
+{
+    gboolean done;
+
+    pthread_mutex_lock(&fixed.lock);
+    done = (fixed.output_buffer == NULL && screen_edit_return())
+           || ++screen_edit_return_tries >= 25;
+    if (done) {
+        screen_edit_return_source = 0;
+    }
+    pthread_mutex_unlock(&fixed.lock);
+    return done ? G_SOURCE_REMOVE : G_SOURCE_CONTINUE;
+}
+
+/** \brief  Start (or restart) the timer, after output (fixed.lock held) */
+static void screen_edit_return_later(void)
+{
+    if (screen_edit.return_row < 0) {
+        return;
+    }
+    screen_edit_return_tries = 0;
+    if (screen_edit_return_source == 0) {
+        screen_edit_return_source = gdk_threads_add_timeout(40, screen_edit_return_timer, NULL);
+    }
 }
 
 /* FIXME: this should perhaps be done using some function from archdep */
@@ -210,6 +299,10 @@ static gboolean write_to_terminal(gpointer _)
         fixed.output_buffer = NULL;
         fixed.output_buffer_allocated_size = 0;
         fixed.output_buffer_used_size = 0;
+
+        /* back to the row below a line sent with Enter, once the
+           command's output and the new prompt are on the screen */
+        screen_edit_return_later();
     }
 
 done:
@@ -931,6 +1024,7 @@ static void screen_edit_send_line(void)
                                        row, 0, row, columns - 1,
                                        NULL, NULL, NULL);
     screen_edit_leave();
+    screen_edit.return_row = row + 1;   /* C64 style: then the next row */
     if (text == NULL) {
         return;
     }
@@ -980,6 +1074,8 @@ static gboolean screen_edit_key(guint keyval)
     if (fixed.input_buffer == NULL || fixed.term == NULL) {
         return FALSE;
     }
+    /* a key: the cursor stays where it is now */
+    screen_edit.return_row = -1;
 
     switch (keyval) {
         case GDK_KEY_Up:
@@ -2108,6 +2204,9 @@ void uimon_notify_change(void)
     /* Execution is resuming. Discard input and reject pending clipboard replies.
      * NULL also prevents new input until uimon_get_in() opens the next prompt. */
     pthread_mutex_lock(&fixed.lock);
+    /* the monitor is left (e.g. `x` sent from a screen line): no row to go
+       back to when it opens again */
+    screen_edit.return_row = -1;
     if (fixed.input_buffer != NULL) {
         lib_free(fixed.input_buffer);
         fixed.input_buffer = NULL;

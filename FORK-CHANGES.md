@@ -76,8 +76,8 @@ soon as it is presented.
   retried every 500 ms. Before this change everything was recreated every
   frame, which used a whole CPU core and slowed the emulator to ~0.3x.
 
-**Settings:** Settings > Host > Display (Windows only; the other renderers
-don't support them). Per-chip resources and command line options:
+**Settings:** Settings > Host > Display (Windows, and Linux/X11 OpenGL; not
+macOS). Per-chip resources and command line options:
 `<CHIP>CRTBeamSim`, `<CHIP>CRTBeamPersistence` (0-100 %, default 50),
 `<CHIP>CRTBeamDecay` (0-100 %, default 25). Pacing, doubling and CRT
 simulation work only with **VSync on**.
@@ -95,8 +95,59 @@ GTK. Built and run under WSL (WSLg, 60 Hz, no real VSync): presents were
 spread by ±0.18 ms instead of ±5.8 ms without pacing, for about 9 ms more
 latency. Not yet tried on a real Linux desktop or with VRR there, so it
 should work on Linux now, but isn't confirmed. VRR on Linux usually needs
-fullscreen and driver/compositor support. CRT beam simulation is still
-Windows only.
+fullscreen and driver/compositor support.
+
+**CRT beam simulation on Linux (X11 OpenGL renderer, new, untested on a real
+display):** the same method and shader as on Windows, in GLSL
+(`opengl_renderer.c`, `OPENGL_BEAM_SIM`). The finished picture (plain or the
+GPU CRT shader) is drawn into an offscreen texture at the window size, then
+each subframe is drawn from it and swapped on the pacing clock. Needs VSync
+and steady frame pacing (`<CHIP>FramePacing`); the subframes replace frame
+doubling. Not on macOS (Metal) or with a legacy (< 3.2) OpenGL context. The
+log says how many subframes are used. The settings are shown on Linux too.
+
+When it runs: `<CHIP>CRTBeamSimWhen` (`-VICIIcrtbeamsimwhen 0|1`, Linux
+only, default 1): 0 = always, 1 = only in fullscreen. On X11 VRR usually
+works only in fullscreen, and without VRR the subframes can't be timed evenly.
+
+Tried and dropped: detecting VRR by counting the display's refreshes
+(`GLX_SGI_video_sync`) worked, but took about a second to notice a change,
+so "only in fullscreen" is used instead. Pausing the simulation while the
+mouse pointer is visible (changing the pointer makes a VRR display refresh
+once more, which flashes a band) made the switching more distracting than
+the flash itself.
+
+Fixed (2026-12-19): a row's light pulse starts when the beam passes it, so
+for the lower rows most of it falls after the end of the frame. The shader
+(the DirectX one too) wrapped that part round to the start of the same
+frame. On a still picture that looks the same, but a moving picture was
+flashed twice, about 2/3 of a frame apart, so scrolling objects showed a
+second copy that got stronger towards the bottom of the screen. Now the
+renderer keeps the previous frame (two textures that take turns) and shows
+the end of its pulse in the next frame's first subframes, as on a CRT; a
+pulse ends when the beam comes back, so the two never overlap (which would
+clip white). The DirectX renderer got the same fix: it copies the frame to
+`crt_previous_texture` once its subframes are shown (`CopyResource`), and its
+shader matches the GLSL one line for line. **The DirectX part is not built or
+tested** (no Windows here); check it by scrolling something fast (the Great
+Giana Sisters intro shows it well) with persistence 34 % and fade-out 10-20 %:
+thin vertical details must not show a second copy, especially near the bottom
+of the screen.
+
+Tested values: persistence 34 % (one subframe at 3 subframes per frame; 25 %
+at 4) with fade-out 10-20 %. Lower persistence gives no sharper motion (a
+subframe can't be shown for less than its own time) but bands; 100/100 holds
+each frame for the whole frame, i.e. no effect. The GPU CRT shader's own
+afterglow (`CRTShaderAfterglow`, default 15 ms) leaves about a quarter of the
+previous frame visible, which works against the beam simulation; 0-2 ms
+suits it better.
+
+Checked headless (Mesa llvmpipe, `beamtest/frames.c`): the light over a frame
+matches the picture within 1 % of white, for a still picture and for a
+picture shown for one frame only; no light comes before the beam reaches a
+row; the moment a row is lit follows the beam evenly (within 0.1 subframe at
+persistence 34 %, fade-out 10-20 %).
+Built and run on Linux with an NVIDIA G-SYNC display (VRR in fullscreen).
 
 **macOS:** `./configure --enable-gtk3ui` selects the native Metal renderer
 (`vice/src/arch/gtk3/metal_renderer_macos.m`) by default, without a backend
@@ -1134,7 +1185,7 @@ of the same name in lower case (`-VICIIcrtshaderscanlines 60`):
 | Resource                   | Range        | Default | Meaning                                  |
 |----------------------------|--------------|---------|------------------------------------------|
 | `CRTShaderCurved`          | 0/1          | 1       | curved screen (`+...curved` = flat)      |
-| `CRTShaderCurvature`       | 0-100 %      | 30      | curvature strength                       |
+| `CRTShaderCurvature`       | 0-100 %      | 20      | curvature strength                       |
 | `CRTShaderCorner`          | 0-100 %      | 30      | rounded corner size                      |
 | `CRTShaderScanlines`       | 0-100 %      | 60      | scanline strength                        |
 | `CRTShaderBeamWidth`       | 0-100 %      | 40      | line thickness                           |
@@ -1553,8 +1604,17 @@ code listed with `d`.
 - Screen editor in the GTK3 monitor window, C64 style: Up leaves the prompt and
   the arrow keys move the cursor over the visible screen; typing overwrites,
   Backspace rubs out, Delete moves the rest of the row left; Return sends the
-  line under the cursor (a monitor prompt at its start is dropped) and the
-  cursor goes back to the prompt; Down onto the prompt row returns to it.
+  line under the cursor (a monitor prompt at its start is dropped); Down onto
+  the prompt row returns to the prompt.
+- C64 style Return (2026-12-15): after Return on a screen line, once the
+  monitor has answered, the cursor goes to the start of the next row, as on a
+  C64, so a run of `m` (or `d`) lines is changed one after the other without
+  moving the cursor; Down goes back to the prompt. It stays on the prompt when
+  the next row is the prompt's, when it has scrolled off the screen, at the
+  assembler's prompt (`.c072`: the next instruction is typed there), and when
+  the line left the monitor (`x`). In the window the jump runs from a short
+  timer after the output, since the terminal widget takes fed text in later;
+  over telnet it uses VICE's own copy of the screen.
   Command history is on Page Up / Page Down (and Ctrl+P / Ctrl+N), since the
   arrow keys move the cursor now. The cursor position linenoise expects is kept
   with the terminal's saved cursor and restored before any monitor output.
@@ -1613,6 +1673,12 @@ disedittest.py` (20 checks: instruction and bytes edits, unchanged line,
 shorter instruction, a line while `a` waits, register dump, label line, no
 memory space / lower case, drive memory `8:`).
 Not yet tried in PuTTY itself.
+C64 style Return: telnet 66 checks (`telnettest.py`: the row below after an
+`m` and a `d` line, a run of four `m` lines, a scrolled line, `x` from a screen
+row, Down back to the prompt); window: `monwin_c64ret_test.sh` on the Xvfb (two
+`m` lines changed with one Return between them, a `d` line then the next
+instruction typed at the assembler prompt; checked by saving memory and with
+screenshots).
 
 ## 19. Screenshots and video: CSDb screenshot, GPU CRT shader screenshot and video
 
@@ -2120,3 +2186,229 @@ level 40), "8580R5 3488 grue" (chip 16: cutoff 516, switch DC 0, sample level
 from its SID test only: cutoff 552, resonance 0.77, sample level 33) and
 "8580R5 1489 Trurl" (chip 27, SID test only: resonance 1.10, sample level 25).
 With the defaults every render is sample-identical to before (6581 and 8580).
+
+## 33. Default sound: the average 6581 and 8580; CRT curvature 20 %
+
+Files: `src/sid/sid-resources.c`, `sid.h`, `sid-cmdline-options.c`, `residfp.cc`,
+`src/arch/gtk3/widgets/sidfilterpresets.c`, `src/video/video-resources.c`
+
+**Why:** the user asked for VICE to sound like the average chip out of the box
+(the "6581 average (16 chips)" and a new "8580 average (5 chips)" profile as
+the defaults), and for a milder default screen curvature.
+
+**What:**
+
+- reSIDfp's factory defaults are the average chips: the 6581's filter settings
+  from "6581 average (16 chips)", and the 8580's from "8580 average (5
+  chips)", the mean of the five recorded 8580s' profiles (cutoff 514,
+  resonance 974, filter-switch DC -137, sample level 34). The list
+  `residfp_average[]` in `sid-resources.c` sets them after the resources are
+  registered; `SidProfile` defaults to "6581 average (16 chips)".
+- Stock reSIDfp's values stay the **profile base**
+  (`sid_residfp_profile_base()`): a chip profile, profile file, saved filter
+  setting or per-SID profile that leaves a setting out still gets stock
+  reSIDfp's value, so every profile sounds as before. The 6581 list's empty
+  profile is now called "reSIDfp stock"; the 8580 list adds "8580 model,
+  reSIDfp sample level" (the 8580 default of 3.10-gsync-26), and every 8580
+  profile names all four 8580 settings.
+- `VICE_RESIDFP_STOCK_DEFAULTS=1` in the environment keeps stock reSIDfp's
+  defaults (the fit tools set it, so their scores stay comparable).
+- Older settings files: VICE saves only settings that differ from their
+  default, so a file that chose a profile lacks the settings that were at
+  stock reSIDfp's value. On the first reSIDfp start with such a file
+  (`SidResidDefaults` 0), each chip model whose settings show a choice (a
+  value other than the average's, or a 6581 profile other than the average)
+  gets stock reSIDfp's value back for every setting still at the average's, so
+  it sounds as before; untouched files get the average chips. Then
+  `SidResidDefaults` = 1 is saved with the file.
+- `CRTShaderCurvature` default 30 -> 20 %.
+
+## 34. SX-64 chip profile: the 2200 pF filter caps in profiles (profile level 3)
+
+- Commodore fitted the **SX-64** with 2200 pF SID filter capacitors (the C64
+  has 470 pF), a known fault for the 6581: the cutoff sits much lower. VICE
+  already had the setting (`SidResid6581OldCaps`, reSIDfp's CAPS2200); it is
+  now a **chip profile setting**, so a profile can be a chip in an SX-64.
+  Every profile that doesn't name it sets it to 0 (470 pF), so the other
+  profiles sound as before.
+- **Profile level 3** (`SID_PROFILE_LEVEL`, first release 3.10-gsync-28):
+  only files that use the setting need it; the existing profile files stay
+  level 2.
+- **Per-SID profiles** (`SidNProfile` / `SidNProfileData`) carry it too: a
+  SID with its own profile gets its own caps at init, and a change from the
+  per-SID editor rebuilds that chip's filter tables. Tested headless: SID 2
+  with the profile as its own matches SID 1 with the same values set
+  globally sample for sample (both on $D400).
+- **New profile "6581 4383 Trurl SX-64"** (2026-12-16; chip 28, a MOS 6581
+  CBM 4383, KOREA AH414554, recorded by Trurl with SID TEST V13 in an SX-64
+  with its original caps). The recording's lowpass floor at FC 0-256 is about
+  -27 dB re the unfiltered voice (470 pF chips about -18), as 470 pF
+  profiles rendered with the 2200 pF caps. Started from "6581 1283 grue"
+  with the caps held at 2200 pF, everything else fitted with the
+  least-squares fitter: test error 1.04 -> 0.30; lead notes of the music
+  part and Wizball without octave drops. No tunes recorded on the chip.
+  19 6581 profiles now.
+- **New profile "6581 4383 Trurl"** (2026-12-17): the same chip 28, moved by
+  Trurl into a C64 (board 250407 rev C, the normal 470 pF caps) and recorded
+  with SID TEST V13 again. Its cutoff there is 5-7 times higher than in the
+  SX-64, so the chip gets a profile for each board. The SX-64 profile with
+  only the caps set to 470 pF already scores 0.220 on the C64 recording (it
+  scores 0.30 on its own SX-64 recording); fitted from there: 0.220 -> 0.087,
+  lead notes and Wizball as the chip. No caps setting named, so it needs no
+  newer release than level 2. 20 6581 profiles now.
+- **New profile "6581R3 4885 Trurl"** (2026-12-17; chip 29, a MOS 6581R3 4885
+  PHILIPPINES BH467850 HC-30, recorded by Trurl with SID TEST V13 in a C128D).
+  The brightest chip measured: the lowpass is already open at low FC. Started
+  from "6581R3 0686 grue" (chip 12), fitted with the least-squares fitter:
+  test error 0.245 -> 0.064; lead notes and Wizball as the chip. No tunes
+  recorded on the chip. 21 6581 profiles now.
+- **New profile "6581 3384 Trurl"** (2026-12-17; chip 30, a MOS 6581 CBM 3384
+  TAIWAN GH315557, recorded by Trurl with SID TEST V13 in a C64). A sister
+  serial of chips 7 and 8 (the oscillating and the latching 3384) that works
+  normally; dark at low FC, then a steep rise. Started from "6581 3384 grue"
+  (chip 9, the same date code), fitted with the least-squares fitter: test
+  error 0.457 -> 0.079; lead notes and Wizball as the chip. No tunes
+  recorded on the chip. 22 6581 profiles now (the row is in libresidfp's
+  `chip_profiles_6581.inc`, section 36).
+- **New profile "6581 3084 Trurl"** (2026-12-17; chip 31, a MOS 6581 3084
+  TAIWAN GH293109, recorded by Trurl with SID TEST V13 in a C64). A dark chip
+  with no revision letter (R3 die by measurement), almost the cutoff curve of
+  "6581R4AR 3789 Trurl". Started from that profile, fitted with the
+  least-squares fitter: test error 0.170 -> 0.134; Wizball clean. The chip
+  drops an octave on two lead notes of the test's music part; the profile
+  does not. No tunes recorded on the chip. 23 6581 profiles now.
+- **New profiles "6581R3 4785 Trurl" and "6581R3 0486S Trurl"** (2026-12-17;
+  chips 32 and 33, recorded by Trurl with SID TEST V13 in the C64 of chips 30
+  and 31). 4785 (PHILIPPINES IH463851): dark at the bottom, nearest chip 21;
+  started from "6581R3 4885 Rixa": test error 0.206 -> 0.158, lead notes
+  0.68 -> 0.50 dB, Wizball clean. 0486 S (PHILIPPINES BH025114, Trurl's first
+  SID; Antti Lankila measured a Trurl 0486S in 2008 and this chip is within
+  0.3 octave of that curve): almost chip 2's curve; started from "6581R3 4885
+  grue": test error 0.280 -> 0.237, Wizball clean; the chip's strong octave
+  drops on two lead notes are not reproduced. 25 6581 profiles now.
+- **New 8580 profiles "8580R5 4587 Trurl", "8580R5 3987 Trurl" and "8580R5
+  4388 Trurl"** (2026-12-17; chips 37, 38, 39, recorded by Trurl with SID TEST
+  V13; 37 on the DualSID board of chips 26/27, 38 and 39 in C64Cs). From the
+  SID test only, as chips 20 and 27: cutoff from the LP/BP crossing, resonance
+  from Q at res 15 (both relative to chip 15 measured with the same tools),
+  sample level from the digi section (`sid8580/lpbp8580.py`, `res8580.py`,
+  `digi8580.py`), filter-switch DC not measured (-205). 4587: the brightest
+  measured 8580 (cutoff 445, ~10 % above chips 15/23), resonance 1060, samples
+  -16 dB (level 15). 3987: cutoff 510, the strongest resonance (1140), samples
+  -19.5 dB (27). 4388: an 8580 that plays samples - volume-register samples
+  at -10 dB re a voice, louder than reSIDfp's own 8580 (-13 dB) and 6-17 dB
+  louder than the other measured 8580s, so the first negative sample level
+  (-22); cutoff 545, resonance 1110. Renders with these values checked against
+  each chip (cutoff within 1 % of chip 15's match, Q scaled as asked). The
+  "8580 average (5 chips)" default is unchanged. 9 8580 profiles now.
+  `tests/TestChipProfiles.cpp` checks for at least 6 8580 profiles.
+- **New 8580 profile "8580R5 2187 Trurl"** (2026-12-17; chip 40, recorded by
+  Trurl with SID TEST V13 in a C64G; the same method): cutoff 440 (~11 % above
+  chips 15/23, like the 4587), resonance 990, samples -20.4 dB (level 29).
+  At res 15 its cutoff drops ~7 % (the other chips' stays), which no setting
+  models. Render check: cutoff 97.8 % (chip 15's match 98.1 %), samples -20.2
+  dB. 10 8580 profiles now.
+- **New 8580 profile "8580R5 3691 Trurl"** (2026-12-18; chip 41, CSG 8580R5
+  3691 25, recorded by Trurl with SID TEST V13 in a C64C; the same method):
+  cutoff 465 (~6 % above chips 15/23), resonance 1200 (Q at res 15 1.20 of
+  chip 15's, now the strongest measured; the 3987's description no longer says
+  so), samples -20.9 dB (level 31). At res 15 its cutoff drops ~4 %, not
+  modelled. Render check: cutoff 98.3 % (chip 15's match 98.1 %), samples
+  -21.0 dB. 11 8580 profiles now.
+- **"6581R4AR 5286 Trurl" refitted to SID TEST V13** (2026-12-18; chip 24):
+  Trurl recorded the whole V13 test on it again, in the same C128 and setup.
+  The chip now reads brighter around the cutoff knee than on 8 Dec (LP/HP
+  crossing at FC 1024 6.8 kHz, was 5.8; chip 25, re-recorded the same day,
+  matches its old take within 2 %). On the V13 lead test the old profile
+  dropped three notes an octave where the chip doesn't. Refitted with the
+  least-squares fitter: test error 0.369 -> 0.136, the lead notes as on the
+  chip (its own undertone on the top note included), Wizball burst
+  -37.8 dB. "6581R4AR 4486 Trurl" (chip 25) stays: its refit to the V13
+  retake barely moved (0.243 -> 0.240).
+
+## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
+
+- The fork's additions to the filter's sums (the 8580's switch DC and
+  oscillator leak, the unrouted excess, the routed-through path) could take
+  an index out of its summer or mixer table. With every input routed into
+  the filter (`$D417` low nibble `$F`) and no filter mode (`$D418` = `$0F`)
+  the 8580 read before the mixer's one-entry table: x64sc stopped with an
+  access violation after about 3 s (found first in flipSID, 2026-12-16).
+- Both indexes are now clamped to their table (`Filter::tableIndex`). Indexes
+  inside the tables, and so the sound, are unchanged: renders of SID TEST
+  (120 s) with the SX-64 profile, chip 13's profile and the 8580 are
+  identical sample for sample before and after.
+- residfp-grue has the same change (98361db).
+
+## 36. Chip profiles in the library (libresidfp), with a call to apply one
+
+- The chip profile rows moved from the GTK3 `sidfilterpresets.c` into
+  `src/lib/libresidfp/src/chip_profiles_6581.inc` and `chip_profiles_8580.inc`,
+  unchanged (plain C rows `{ "name", "values" }`, the 8580's with their
+  tooltip). `sidfilterpresets.c` includes them into its tables: preprocessed,
+  it is the same file as before, so the profile lists and values are as
+  they were.
+- The library has them too (`ChipProfiles.h`): list the profiles of a model,
+  find one by name, read a "Resource=value;..." string as VICE does (unnamed
+  values stock reSIDfp's, VICE's ranges clamped, unknown names skipped) and
+  `applyChipProfile(sid, name)`, which makes the calls of `residfp_init()`
+  for a chip with its own profile, in their order. A program that uses the
+  library alone (residfp-grue, flipSID) gets the profiles and the same sound
+  without VICE's code. New test `tests/TestChipProfiles.cpp`: every row's
+  names are known settings, parsing and clamping, and a profile renders the
+  same whatever profile was applied before it.
+- A new profile is now one row in the library's file.
+
+## 37. Default sound: the averages of every recorded chip (22 6581s, 10 8580s)
+
+Files: `src/lib/libresidfp/src/chip_profiles_6581.inc`, `chip_profiles_8580.inc`,
+`src/sid/sid-resources.c`, `sid.h`
+
+**Why:** the user asked (2026-12-18) for the averages to use every recorded
+chip: since section 33 the test has 6 more working 6581s and 5 more 8580s.
+
+**What:**
+
+- "6581 average (16 chips)" -> **"6581 average (22 chips)"**: the same method
+  (diag/avg_profile_fit.py, mapfit/polish_avg.py in vice/out/fitwork/filtertest)
+  on chips 2-6, 9-13, 18, 19, 21, 24-26 and 28-33 (chip 28 by its C64 take
+  with 470 pF caps; its SX-64 row left out of the medians). Cutoff map fitted
+  to the 22 chips' average curve (error 0.039 octaves, was 0.065): the
+  average chip reaches 2/4/8 kHz at FC 687/837/1023 (16 chips: 732/879/1067),
+  stock reSIDfp at 488/638/875, brighter than 15 of the 22. Other settings the
+  medians (MixerSpread 634 is new in the row: the median of the profiles now
+  that most of them have one), with SummerShift 6 -> -94 and ResonanceQ
+  1022 -> 978 against the two octave-dropping lead notes: worst lead note -52
+  dB (was -45), Wizball #4 -39.4 dB (real chips -39.2). Then five values
+  moved by 1 (ResonanceQ 979, VoiceRange 1544, OpampGain 891, K3 -243, K8
+  -217; checked again: the same -52.1 / -39.4 dB) so that no chip profile
+  holds a new average value (see the migration below).
+- "8580 average (5 chips)" -> **"8580 average (10 chips)"**: the mean of the
+  ten chips' values, cutoff 497 (was 514), resonance 1037 (974), sample level
+  24 (34; the mean is 25, chip 39's -22 pulls it from 30, and 25 is chip
+  27's value), switch DC still -137 (measured on chips 15/23/16 only).
+- These are VICE's factory defaults (`residfp_average[]`, now 27 settings
+  with MixerSpread) and `SidProfile`'s default name.
+- Settings files saved with the 16/5-chip defaults (`SidResidDefaults` 1)
+  lack the settings that were at those values. On the first reSIDfp start
+  each chip model whose settings show a choice gets the old average's value
+  back for every setting now at the new average's (the table's `v1` column;
+  stock reSIDfp's for MixerSpread), so a chosen profile or moved slider
+  sounds as before; untouched files get the new averages and an old average
+  name becomes the new one. Version-0 files move to stock as before. Then
+  `SidResidDefaults` = 2. The migration tells a setting left at its default
+  from a saved one by the value, so no chip profile may hold a new average
+  value that differs from the old one: the first version had seven such
+  (e.g. "8580R5 1489 Trurl" sample level 25 = the 8580 mean, which the
+  migration moved to 34), fixed by moving the averages by 1; the table's
+  generator now refuses a collision. Tested by sound on the headless build
+  (6581 and 8580): a v1 file that moved one slider off the old average
+  renders byte-identical to a file with every value (18 6581 / 2 8580
+  settings restored), and differs without the move; v1 files that chose
+  "8580R5 1489 Trurl" (different before the fix), "6581 2383 grue", "6581R3
+  0486S Trurl" or "6581 1283 grue" render as with every value; untouched
+  v0/v1 files render as the new defaults. The old name becomes the new one
+  only for a model that wasn't chosen.
+- flipSID's own profile table (`grue_chip_profiles.inc`, generated by its
+  `tools/grue_presets/update_grue_presets.py`, which maps the old names)
+  needs the new names when it takes the next residfp-grue commit.
