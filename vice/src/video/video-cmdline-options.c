@@ -259,6 +259,7 @@ static const char * const cname_chip_gloptions[] =
     "-", "framedoubling", "FrameDoubling",
     "-", "crtbeamsimwhen", "CRTBeamSimWhen",
     "-", "crtshadermaskbend", "CRTShaderMaskBend",
+    "-", "crtshaderedgebow", "CRTShaderEdgeBow",
     NULL
 };
 #endif
@@ -383,6 +384,9 @@ static cmdline_option_t cmdline_options_chip_gloptions[] =
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
       "<0-2>", "GPU CRT shader: phosphor mask bent with the curvature: 0 = straight, 1 = bent (crisp), 2 = bent (soft)" },
+    { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, NULL, NULL,
+      "<0-100>", "GPU CRT shader: extra curvature of the picture's edge, on top of the screen curvature (%)" },
     CMDLINE_LIST_END
 };
 #endif

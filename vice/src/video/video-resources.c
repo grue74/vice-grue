@@ -566,6 +566,16 @@ static int set_crt_shader_corner(int val, void *canvas)
     return 0;
 }
 
+/* GPU CRT shader: extra curvature of the picture's edge (%) */
+static int set_crt_shader_edge_bow(int val, void *canvas)
+{
+    if (val < 0 || val > 100) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_edge_bow = val;
+    return 0;
+}
+
 /* GPU CRT shader: scanline strength (%) */
 static int set_crt_shader_scanlines(int val, void *canvas)
 {
@@ -755,6 +765,7 @@ static const char * const vname_chip_gloptions_int[] = {
     "FrameDoubling",
     "CRTBeamSimWhen",
     "CRTShaderMaskBend",
+    "CRTShaderEdgeBow",
     NULL };
 
 /** \brief  Resource registration template for "${CHIP}AspectMode"
@@ -797,6 +808,7 @@ static resource_int_t resources_chip_gloptions_int[] =
     { NULL, 1                     , RES_EVENT_NO, NULL, NULL, set_crt_beam_sim_when, NULL },
 #endif
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_mask_bend, NULL },
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_edge_bow, NULL },
     RESOURCE_INT_LIST_END
 };
 
@@ -1456,6 +1468,7 @@ int video_resources_chip_init(const char *chipname,
         resources_chip_gloptions_int[27].value_ptr = &((*canvas)->videoconfig->frame_doubling);
         resources_chip_gloptions_int[28].value_ptr = &((*canvas)->videoconfig->crt_beam_sim_when);
         resources_chip_gloptions_int[29].value_ptr = &((*canvas)->videoconfig->crt_shader_mask_bend);
+        resources_chip_gloptions_int[30].value_ptr = &((*canvas)->videoconfig->crt_shader_edge_bow);
 
         /* beam simulation persistence/decay: the fork's VIC-II defaults */
         resources_chip_gloptions_int[7].factory_value = 50;

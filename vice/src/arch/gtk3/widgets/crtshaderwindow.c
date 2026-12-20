@@ -62,6 +62,7 @@ static const char * const shader_resources[] = {
     "CRTShaderCurved",
     "CRTShaderCurvature",
     "CRTShaderCorner",
+    "CRTShaderEdgeBow",
     "CRTShaderScanlines",
     "CRTShaderBeamWidth",
     "CRTShaderBeamGrow",

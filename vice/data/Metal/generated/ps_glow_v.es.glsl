@@ -35,7 +35,7 @@ layout(std140) uniform params
     highp vec3 tint;
     highp float view_height;
     highp float mask_bend;
-    highp float mask_pad0;
+    highp float edge_bow;
     highp float mask_pad1;
     highp float mask_pad2;
 } _28;

@@ -45,7 +45,7 @@ struct params
     packed_float3 tint;
     float view_height;
     float mask_bend;
-    float mask_pad0;
+    float edge_bow;
     float mask_pad1;
     float mask_pad2;
 };
@@ -244,9 +244,10 @@ float4 _ps_screen(thread const float4& pos, texture2d<float> history, constant p
     float2 c = (((pos.xy - _76.rect.xy) / size) * 2.0) - float2(1.0);
     bool inside = all(abs(c) <= float2(1.0));
     float2 stretch = float2(1.0) + ((c.yx * _76.curvature) * c.yx);
+    float2 ce = select(c * stretch, c * (float2(1.0) + ((c.yx * (_76.curvature + _76.edge_bow)) * c.yx)), bool2(_76.edge_bow > 0.0));
     c *= stretch;
     float r = (_76.corner * fast::min(size.x, size.y)) * 0.5;
-    float2 q = (((abs(c) - float2(1.0)) * size) * 0.5) + float2(r);
+    float2 q = (((abs(ce) - float2(1.0)) * size) * 0.5) + float2(r);
     float dist = (length(fast::max(q, float2(0.0))) + fast::min(fast::max(q.x, q.y), 0.0)) - r;
     float mask = fast::clamp(0.5 - dist, 0.0, 1.0);
     float2 uv = mix((c * 0.5) + float2(0.5), float2(0.5) - (c * 0.5), _76.flip);

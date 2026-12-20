@@ -33,7 +33,7 @@ layout(std140) uniform params
     vec3 tint;
     float view_height;
     float mask_bend;
-    float mask_pad0;
+    float edge_bow;
     float mask_pad1;
     float mask_pad2;
 } _55;

@@ -1187,6 +1187,7 @@ of the same name in lower case (`-VICIIcrtshaderscanlines 60`):
 | `CRTShaderCurved`          | 0/1          | 1       | curved screen (`+...curved` = flat)      |
 | `CRTShaderCurvature`       | 0-100 %      | 20      | curvature strength                       |
 | `CRTShaderCorner`          | 0-100 %      | 30      | rounded corner size                      |
+| `CRTShaderEdgeBow`         | 0-100 %      | 0       | extra curvature of the edge only         |
 | `CRTShaderScanlines`       | 0-100 %      | 60      | scanline strength                        |
 | `CRTShaderBeamWidth`       | 0-100 %      | 40      | line thickness                           |
 | `CRTShaderBeamGrow`        | 0-100 %      | 80      | how much bright lines widen              |
@@ -1237,8 +1238,17 @@ llvmpipe, the generated GLSL): identical output with the bend off for every
 mask type, and with it on the same picture as reference images checked by
 eye on a 27" 1440p RGB panel (LG 27GP850).
 
-Suits Curvature about 30 and Corner about 70 with the aperture grille at
-size 4 and full strength, from that photo: at 1440p, 4 pixels per triad on
+**Edge bow (`CRTShaderEdgeBow`, 2026-12-20):** in the same photo the lit
+area's edge bows more than the picture and its stripes do (as much as
+Curvature 50, against 25-40). The edge bow is extra curvature for the edge
+only, on top of the screen curvature: the middle of each side stays where
+it is and the corners pull in, trimming a little of the picture there.
+0 = the edge follows the picture, as before (byte-identical output);
+Curvature 30 with bow 20 gives exactly the edge of Curvature 50 (tested).
+Off with "Curved screen" off. "Edge bow" under the curvature in the GUI.
+
+Suits Curvature about 30, Edge bow about 20 and Corner about 70 with the
+aperture grille at size 4 and full strength, from that photo: at 1440p, 4 pixels per triad on
 an RGB panel gives thin evenly spaced R, G, B stripes with dark gaps three
 times their width, and about 480 triads across the picture (the tube had
 about 450).

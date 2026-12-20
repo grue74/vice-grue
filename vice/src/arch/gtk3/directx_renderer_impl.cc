@@ -922,6 +922,9 @@ static void shader_set_constants(vice_directx_renderer_context_t *context, video
                          ? (float)config->crt_shader_curvature * (0.12f / 100.0f)
                          : 0.0f;
     constants->corner = (float)config->crt_shader_corner * (0.12f / 100.0f);
+    constants->edge_bow = config->crt_shader_curved
+                        ? (float)config->crt_shader_edge_bow * (0.12f / 100.0f)
+                        : 0.0f;
     constants->scanlines = (float)config->crt_shader_scanlines / 100.0f;
     crt_shader_beam_sigmas(config->crt_shader_beam_width, config->crt_shader_beam_grow,
                            &constants->beam_dark, &constants->beam_bright);
@@ -947,7 +950,7 @@ static void shader_set_constants(vice_directx_renderer_context_t *context, video
     constants->mask_light = mask.light;
     constants->mask_spill = mask.spill;
     constants->mask_bend = (float)config->crt_shader_mask_bend;
-    constants->mask_pad[0] = constants->mask_pad[1] = constants->mask_pad[2] = 0.0f;
+    constants->mask_pad[0] = constants->mask_pad[1] = 0.0f;
     constants->halation = (float)config->crt_shader_halation * (0.5f / 100.0f);
     constants->vignette = (float)config->crt_shader_vignette / 100.0f;
 

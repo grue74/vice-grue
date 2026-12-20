@@ -236,6 +236,7 @@ struct video_render_config_s {
     int crt_shader_curved;         /* <CHIP>CRTShaderCurved, 0 = flat screen (curvature ignored) */
     int crt_shader_curvature;      /* <CHIP>CRTShaderCurvature, 0..100 % */
     int crt_shader_corner;         /* <CHIP>CRTShaderCorner, 0..100 % */
+    int crt_shader_edge_bow;       /* <CHIP>CRTShaderEdgeBow, 0..100 %: extra curvature of the edge */
     int crt_shader_scanlines;      /* <CHIP>CRTShaderScanlines, 0..100 % */
     int crt_shader_beam_width;     /* <CHIP>CRTShaderBeamWidth, scanline thickness, 0..100 % */
     int crt_shader_beam_grow;      /* <CHIP>CRTShaderBeamGrow, widening of bright lines, 0..100 % */

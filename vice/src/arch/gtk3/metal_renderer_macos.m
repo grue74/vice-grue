@@ -561,6 +561,7 @@ static void metal_worker(void *job_data, void *pool_data)
             p->decay = decay[0]; p->decay_g = decay[1]; p->decay_b = decay[2];
             p->curvature = config->crt_shader_curved ? config->crt_shader_curvature * 0.0012f : 0;
             p->corner = config->crt_shader_corner * 0.0012f;
+            p->edge_bow = config->crt_shader_curved ? config->crt_shader_edge_bow * 0.0012f : 0;
             p->scanlines = config->crt_shader_scanlines * 0.01f;
             p->sharpness = fmaxf(1, width * frame.scaleX / frame.width * 0.5f);
             crt_shader_beam_sigmas(config->crt_shader_beam_width, config->crt_shader_beam_grow,

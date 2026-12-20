@@ -31,7 +31,7 @@ cbuffer params : register(b0)
     float3 tint;
     float view_height;
     float mask_bend;
-    float mask_pad0;
+    float edge_bow;
     float mask_pad1;
     float mask_pad2;
 };
@@ -232,9 +232,12 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float2 c = (pos.xy - rect.xy) / size * 2.0 - 1.0;
     bool inside = all(abs(c) <= 1.0);
     float2 stretch = 1.0 + curvature * c.yx * c.yx;
+    /* the edge of the lit area: like the picture, or bowed further in
+       towards the corners (edge_bow); the middle of each side stays */
+    float2 ce = edge_bow > 0.0 ? c * (1.0 + (curvature + edge_bow) * c.yx * c.yx) : c * stretch;
     c *= stretch;
     float r = corner * min(size.x, size.y) * 0.5;
-    float2 q = (abs(c) - 1.0) * size * 0.5 + r;
+    float2 q = (abs(ce) - 1.0) * size * 0.5 + r;
     float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
     float mask = saturate(0.5 - dist);
     float2 uv = lerp(c * 0.5 + 0.5, 0.5 - c * 0.5, flip);

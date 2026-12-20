@@ -918,6 +918,7 @@ static void crt_screen_pass_rect(video_canvas_t *canvas, context_t *context, flo
     constants.gamma = 2.2f;
     constants.curvature = config->crt_shader_curved ? config->crt_shader_curvature * 0.0012f : 0;
     constants.corner = config->crt_shader_corner * 0.0012f;
+    constants.edge_bow = config->crt_shader_curved ? config->crt_shader_edge_bow * 0.0012f : 0;
     constants.scanlines = config->crt_shader_scanlines * 0.01f;
     constants.sharpness = sharpness > 1 ? sharpness : 1;
     crt_shader_beam_sigmas(config->crt_shader_beam_width, config->crt_shader_beam_grow,

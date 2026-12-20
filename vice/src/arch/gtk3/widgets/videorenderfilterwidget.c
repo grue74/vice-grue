@@ -60,6 +60,11 @@
  * $VICERES VDCCRTShaderMaskBend     x128
  * $VICERES VICCRTShaderMaskBend     xvic
  * $VICERES VICIICRTShaderMaskBend   x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
+ * $VICERES CrtcCRTShaderEdgeBow     xpet xcbm2
+ * $VICERES TEDCRTShaderEdgeBow      xplus4
+ * $VICERES VDCCRTShaderEdgeBow      x128
+ * $VICERES VICCRTShaderEdgeBow      xvic
+ * $VICERES VICIICRTShaderEdgeBow    x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
  * $VICERES CrtcCRTShaderBloom       xpet xcbm2
  * $VICERES TEDCRTShaderBloom        xplus4
  * $VICERES VDCCRTShaderBloom        x128
@@ -373,6 +378,7 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
 {
     GtkWidget *curved;
     GtkWidget *curvature;
+    GtkWidget *edge_bow;
     GtkWidget *monitor;
     GtkWidget *mask_type;
     GtkWidget *afterglow;
@@ -421,6 +427,16 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
                                   "%sCRTShaderCurvature", chip);
     g_signal_connect(curved, "toggled", G_CALLBACK(on_curved_toggled), curvature);
     on_curved_toggled(curved, curvature);
+
+    edge_bow = add_shader_slider(lay, "Edge bow (%)",
+                                 "Bends the edge of the picture further than the picture itself: "
+                                 "on many tubes the lit area's sides bow more than the picture "
+                                 "does. The middle of each side stays put, the corners pull in "
+                                 "and trim a little of the picture. 0 = the edge follows the "
+                                 "picture's curvature.",
+                                 "%sCRTShaderEdgeBow", chip);
+    g_signal_connect(curved, "toggled", G_CALLBACK(on_curved_toggled), edge_bow);
+    on_curved_toggled(curved, edge_bow);
 
     add_shader_slider(lay, "Rounded corners (%)",
                       "Size of the rounded picture corners. 0 = square.",

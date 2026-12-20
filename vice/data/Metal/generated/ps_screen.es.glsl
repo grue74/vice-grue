@@ -35,7 +35,7 @@ layout(std140) uniform params
     highp vec3 tint;
     highp float view_height;
     highp float mask_bend;
-    highp float mask_pad0;
+    highp float edge_bow;
     highp float mask_pad1;
     highp float mask_pad2;
 } _76;
@@ -225,9 +225,13 @@ highp vec4 _ps_screen(inout highp vec4 pos)
     highp vec2 c = (((pos.xy - _76.rect.xy) / size) * 2.0) - vec2(1.0);
     bool inside = all(lessThanEqual(abs(c), vec2(1.0)));
     highp vec2 stretch = vec2(1.0) + ((c.yx * _76.curvature) * c.yx);
+    highp vec2 _778 = c * (vec2(1.0) + ((c.yx * (_76.curvature + _76.edge_bow)) * c.yx));
+    highp vec2 _781 = c * stretch;
+    bvec2 _782 = bvec2(_76.edge_bow > 0.0);
+    highp vec2 ce = vec2(_782.x ? _778.x : _781.x, _782.y ? _778.y : _781.y);
     c *= stretch;
     highp float r = (_76.corner * min(size.x, size.y)) * 0.5;
-    highp vec2 q = (((abs(c) - vec2(1.0)) * size) * 0.5) + vec2(r);
+    highp vec2 q = (((abs(ce) - vec2(1.0)) * size) * 0.5) + vec2(r);
     highp float dist = (length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0)) - r;
     highp float mask = clamp(0.5 - dist, 0.0, 1.0);
     highp vec2 uv = mix((c * 0.5) + vec2(0.5), vec2(0.5) - (c * 0.5), _76.flip);
@@ -249,11 +253,11 @@ highp vec4 _ps_screen(inout highp vec4 pos)
         highp vec2 param_3 = floor(pos.xy);
         highp vec2 param_4 = (_76.rect.xy + _76.rect.zw) * 0.5;
         highp vec2 param_5 = stretch;
-        highp vec3 _906 = phosphor_bent(param_3, param_4, param_5);
+        highp vec3 _931 = phosphor_bent(param_3, param_4, param_5);
         highp vec2 param_6 = floor(pos.xy);
-        highp vec3 _911 = phosphor_at(param_6);
-        bvec3 _912 = bvec3(_76.mask_bend > 0.5);
-        highp vec3 ph = vec3(_912.x ? _906.x : _911.x, _912.y ? _906.y : _911.y, _912.z ? _906.z : _911.z);
+        highp vec3 _936 = phosphor_at(param_6);
+        bvec3 _937 = bvec3(_76.mask_bend > 0.5);
+        highp vec3 ph = vec3(_937.x ? _931.x : _936.x, _937.y ? _931.y : _936.y, _937.z ? _931.z : _936.z);
         highp vec3 on = lit * _76.mask_light;
         highp vec3 spill = max(on - vec3(1.0), vec3(0.0)) * _76.mask_spill;
         lit = mix((lit * _76.mask_dark) + spill, min(on, vec3(1.0)), ph);
@@ -264,8 +268,8 @@ highp vec4 _ps_screen(inout highp vec4 pos)
         lit = mix(lit, glow_at(param_7) * vig, vec3(_76.halation));
     }
     lit *= _76.tint;
-    bvec3 _968 = bvec3(inside);
-    highp vec3 outside = vec3(_968.x ? vec3(0.0).x : _76.bg.xyz.x, _968.y ? vec3(0.0).y : _76.bg.xyz.y, _968.z ? vec3(0.0).z : _76.bg.xyz.z);
+    bvec3 _993 = bvec3(inside);
+    highp vec3 outside = vec3(_993.x ? vec3(0.0).x : _76.bg.xyz.x, _993.y ? vec3(0.0).y : _76.bg.xyz.y, _993.z ? vec3(0.0).z : _76.bg.xyz.z);
     highp vec3 rgb = pow(clamp(lit, vec3(0.0), vec3(1.0)), vec3(1.0 / _76.gamma));
     return vec4(mix(outside, rgb, vec3(mask)), 1.0);
 }
@@ -274,6 +278,6 @@ void main()
 {
     highp vec4 pos = gl_FragCoord;
     highp vec4 param = pos;
-    highp vec4 _1000 = _ps_screen(param);
-    _entryPointOutput = _1000;
+    highp vec4 _1025 = _ps_screen(param);
+    _entryPointOutput = _1025;
 }
