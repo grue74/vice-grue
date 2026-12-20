@@ -409,6 +409,7 @@ static BOOL metal_capture_frame(metal_context *context, ViceMetalFrame frame,
     crt_shader_mask_t mask;
     crt_shader_mask_params(frame.shader.mono ? 0 : config->crt_shader_mask_type,
         config->crt_shader_mask, size, config->crt_shader_bloom, pic_h, &mask);
+    frame.shader.mask_bend = (float)config->crt_shader_mask_bend;
     pthread_mutex_unlock(&context->canvas->lock);
     frame.shader.mask_type = mask.type; frame.shader.mask_size = mask.size;
     frame.shader.mask_dark = mask.dark; frame.shader.mask_light = mask.light; frame.shader.mask_spill = mask.spill;
@@ -569,6 +570,7 @@ static void metal_worker(void *job_data, void *pool_data)
                 config->crt_shader_mask_size, config->crt_shader_bloom, height * frame.scaleY, &mask);
             p->mask_type = mask.type; p->mask_size = mask.size;
             p->mask_dark = mask.dark; p->mask_light = mask.light; p->mask_spill = mask.spill;
+            p->mask_bend = (float)config->crt_shader_mask_bend;
             p->halation = config->crt_shader_halation * 0.005f;
             p->vignette = config->crt_shader_vignette * 0.01f;
             p->convergence = p->mono ? 0 : config->crt_shader_convergence * 0.01f;

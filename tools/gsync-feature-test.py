@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHADER = {
     "Curved": (0, 1), "Curvature": (0, 70), "Corner": (0, 80),
     "Scanlines": (0, 90), "BeamWidth": (0, 80), "BeamGrow": (0, 100),
-    "MaskType": (0, 3), "Mask": (0, 80), "MaskSize": (0, 6),
+    "MaskType": (0, 3), "Mask": (0, 80), "MaskSize": (0, 6), "MaskBend": (0, 2),
     "Bloom": (0, 90), "Halation": (0, 60), "Vignette": (0, 80),
     "Convergence": (0, 60), "Afterglow": (0, 60),
     "AfterglowColour": (0, 80), "Monitor": (0, 3), "PALEmulation": (0, 1),

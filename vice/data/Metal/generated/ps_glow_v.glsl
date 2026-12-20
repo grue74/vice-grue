@@ -44,6 +44,10 @@ layout(std140) uniform params
     float mono;
     vec3 tint;
     float view_height;
+    float mask_bend;
+    float mask_pad0;
+    float mask_pad1;
+    float mask_pad2;
 } _28;
 
 uniform sampler2D SPIRV_Cross_CombinedparamSPIRV_Cross_DummySampler;

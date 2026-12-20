@@ -1193,6 +1193,7 @@ of the same name in lower case (`-VICIIcrtshaderscanlines 60`):
 | `CRTShaderMaskType`        | 0-3          | 0       | off / aperture grille / slot / dot       |
 | `CRTShaderMask`            | 0-100 %      | 50      | mask strength                            |
 | `CRTShaderMaskSize`        | 0,2,3,4,6    | 0       | pixels per triad, 0 = auto               |
+| `CRTShaderMaskBend`        | 0-2          | 0       | grille straight / bent crisp / bent soft |
 | `CRTShaderBloom`           | 0-100 %      | 70      | clipped light spread over the gaps       |
 | `CRTShaderHalation`        | 0-100 %      | 0       | glow around bright areas                 |
 | `CRTShaderVignette`        | 0-100 %      | 0       | darker edges and corners                 |
@@ -1200,6 +1201,35 @@ of the same name in lower case (`-VICIIcrtshaderscanlines 60`):
 | `CRTShaderAfterglow`       | 0-100 ms     | 15      | phosphor fade time                       |
 | `CRTShaderAfterglowColour` | 0-100 %      | 0       | blue fades first, red last               |
 | `CRTShaderMonitor`         | 0-3          | 0       | colour / black & white / green / amber   |
+
+**Bent aperture grille (`CRTShaderMaskBend`, 2026-12-20):** on a real tube
+the phosphor stripes are on the curved glass, so they lean with the picture.
+A close-up photo of a 1980 16" TV's corner shows that: its stripes lean
+towards the screen centre near the top and bottom, about as much as the
+picture bends at Curvature 25-40. The straight mask, drawn in window pixels,
+stays vertical while the picture curves under it, which makes it look like
+a layer on top. With 1 (crisp) or 2 (soft) the aperture grille's stripes are
+placed in picture coordinates (exactly where the straight mask has them on
+the picture's centre line) and drawn onto each channel's own subpixels, R,
+G and B from left to right in a window pixel: a stripe between two of its
+subpixels is shared by both (a tent filter), so it slides a third of a pixel
+at a time instead of stepping. Crisp (half-width 1 pixel) is sharpest, with
+a faint ripple near the sides where stripes cross pixel columns; soft
+(half-width 1.5, normalised) is nearly even everywhere and a little softer.
+Each stripe keeps its light wherever it falls, so brightness is unchanged.
+Aperture grille only (slot and dot masks stay straight); meant for screens
+with R, G, B subpixels (on B, G, R panels the straight size-4 mask doesn't
+look right either). With 0 the shader output is byte-identical to before.
+In the GUI: "Stripes" under the mask settings. Tested headless (Mesa
+llvmpipe, the generated GLSL): identical output with the bend off for every
+mask type, and with it on the same picture as reference images checked by
+eye on a 27" 1440p RGB panel (LG 27GP850).
+
+Suits Curvature about 30 and Corner about 70 with the aperture grille at
+size 4 and full strength, from that photo: at 1440p, 4 pixels per triad on
+an RGB panel gives thin evenly spaced R, G, B stripes with dark gaps three
+times their width, and about 480 triads across the picture (the tube had
+about 450).
 
 The shaders are original code, embedded in the renderers (the technique is
 the usual one of crt-geom and MAME's HLSL shaders; no code was copied). The

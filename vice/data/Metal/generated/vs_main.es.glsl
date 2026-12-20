@@ -32,6 +32,10 @@ layout(std140) uniform params
     float mono;
     vec3 tint;
     float view_height;
+    float mask_bend;
+    float mask_pad0;
+    float mask_pad1;
+    float mask_pad2;
 } _55;
 
 vec4 _vs_main(uint id)

@@ -946,6 +946,8 @@ static void shader_set_constants(vice_directx_renderer_context_t *context, video
     constants->mask_dark = mask.dark;
     constants->mask_light = mask.light;
     constants->mask_spill = mask.spill;
+    constants->mask_bend = (float)config->crt_shader_mask_bend;
+    constants->mask_pad[0] = constants->mask_pad[1] = constants->mask_pad[2] = 0.0f;
     constants->halation = (float)config->crt_shader_halation * (0.5f / 100.0f);
     constants->vignette = (float)config->crt_shader_vignette / 100.0f;
 

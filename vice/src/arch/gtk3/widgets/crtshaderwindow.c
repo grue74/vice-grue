@@ -68,6 +68,7 @@ static const char * const shader_resources[] = {
     "CRTShaderMaskType",
     "CRTShaderMask",
     "CRTShaderMaskSize",
+    "CRTShaderMaskBend",
     "CRTShaderBloom",
     "CRTShaderHalation",
     "CRTShaderVignette",

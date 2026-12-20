@@ -30,6 +30,10 @@ cbuffer params : register(b0)
     float mono;
     float3 tint;
     float view_height;
+    float mask_bend;
+    float mask_pad0;
+    float mask_pad1;
+    float mask_pad2;
 };
 Texture2D<float4> frame0 : register(t0);
 Texture2D<float4> frame1 : register(t1);
@@ -110,6 +114,61 @@ float3 phosphor_at(float2 p)
     return m * (1.0 - gap);
 }
 
+/* A bent stripe's share of one subpixel, d screen pixels from it: a tent of
+   half-width h. Wider than the subpixel spacing (h > 1) it is divided by the
+   sum of its samples at this position, so every stripe gives the same light
+   wherever it falls. */
+float stripe_weight(float d, float h)
+{
+    float w = max(1.0 - abs(d) / h, 0.0);
+    if (h > 1.0) {
+        float f = d - floor(d);
+        float norm = 0.0;
+        [unroll] for (int j = -2; j <= 2; j++) {
+            norm += max(1.0 - abs(f - (float)j) / h, 0.0);
+        }
+        w /= norm;
+    }
+    return w;
+}
+
+/* The aperture grille bent with the picture (mask_bend 1 = crisp, 2 = soft).
+   The phosphor stripes are on the glass, so they lean with the picture's
+   curvature: each channel's stripes are placed in picture coordinates (at
+   the picture's centre line exactly where the straight mask has them) and
+   drawn onto that channel's subpixels, R, G and B from left to right in a
+   window pixel. A stripe between two of its subpixels is shared by both, so
+   it slides smoothly instead of stepping a whole pixel. stretch is the
+   picture's horizontal scale on this row (1 + curvature * y^2). */
+float3 phosphor_bent(float2 p, float centre, float stretch)
+{
+    float n = mask_size;
+    float h = mask_bend > 1.5 ? 1.5 : 1.0;
+    float period = n / stretch;
+    float3 m = float3(0.0, 0.0, 0.0);
+    [unroll] for (int i = 0; i < 6; i++) {
+        if ((float)i < n) {
+            /* the channels the straight grille lights on pixel i of a triad */
+            float3 on = phosphor_at(float2((float)i, 0.0));
+            [unroll] for (int ch = 0; ch < 3; ch++) {
+                float sub = ((float)ch + 0.5) / 3.0;
+                float u = centre + (p.x + sub - centre) * stretch;
+                float e = u - ((float)i + sub);
+                float d = (e - n * round(e / n)) / stretch;
+                float w = stripe_weight(d, h) + stripe_weight(d - period, h) + stripe_weight(d + period, h);
+                if (ch == 0) {
+                    m.r += on.r * w;
+                } else if (ch == 1) {
+                    m.g += on.g * w;
+                } else {
+                    m.b += on.b * w;
+                }
+            }
+        }
+    }
+    return m;
+}
+
 float3 glow_blur(Texture2D<float4> src, float2 p, float2 dir)
 {
     float sigma = frame.x * 0.02;
@@ -159,6 +218,7 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float2 size = rect.zw - rect.xy;
     float2 c = (pos.xy - rect.xy) / size * 2.0 - 1.0;
     bool inside = all(abs(c) <= 1.0);
+    float stretch = 1.0 + curvature * c.y * c.y;
     c *= 1.0 + curvature * c.yx * c.yx;
     float r = corner * min(size.x, size.y) * 0.5;
     float2 q = (abs(c) - 1.0) * size * 0.5 + r;
@@ -175,7 +235,9 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float vig = 1.0 - vignette * (1.0 - (1.0 - 0.5 * c.x * c.x) * (1.0 - 0.5 * c.y * c.y));
     lit *= vig;
     if (mask_type > 0.5) {
-        float3 ph = phosphor_at(floor(pos.xy));
+        float3 ph = mask_bend > 0.5 && mask_type < 1.5
+                  ? phosphor_bent(floor(pos.xy), (rect.x + rect.z) * 0.5, stretch)
+                  : phosphor_at(floor(pos.xy));
         float3 on = lit * mask_light;
         float3 spill = max(on - 1.0, 0.0) * mask_spill;
         lit = lerp(lit * mask_dark + spill, min(on, 1.0), ph);

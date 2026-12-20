@@ -55,6 +55,11 @@
  * $VICERES VDCCRTShaderMaskSize     x128
  * $VICERES VICCRTShaderMaskSize     xvic
  * $VICERES VICIICRTShaderMaskSize   x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
+ * $VICERES CrtcCRTShaderMaskBend    xpet xcbm2
+ * $VICERES TEDCRTShaderMaskBend     xplus4
+ * $VICERES VDCCRTShaderMaskBend     x128
+ * $VICERES VICCRTShaderMaskBend     xvic
+ * $VICERES VICIICRTShaderMaskBend   x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
  * $VICERES CrtcCRTShaderBloom       xpet xcbm2
  * $VICERES TEDCRTShaderBloom        xplus4
  * $VICERES VDCCRTShaderBloom        x128
@@ -225,6 +230,15 @@ static const vice_gtk3_combo_entry_int_t mask_sizes[] = {
     { "3 pixels", 3 },
     { "4 pixels", 4 },
     { "6 pixels", 6 },
+    VICE_GTK3_COMBO_ENTRY_INT_LIST_END
+};
+
+
+/** \brief  Aperture grille bent with the curvature */
+static const vice_gtk3_combo_entry_int_t mask_bends[] = {
+    { "Straight",                 0 },
+    { "Bent with the tube, soft",  2 },
+    { "Bent with the tube, crisp", 1 },
     VICE_GTK3_COMBO_ENTRY_INT_LIST_END
 };
 
@@ -437,6 +451,13 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
             "picture height, 3 below 1800 and 4 above (4K). The size of 6 suits screens "
             "whose own subpixels clash with thin stripes (QD-OLED).",
             "%sCRTShaderMaskSize", mask_sizes, chip));
+    g_ptr_array_add(mask_controls, add_shader_combo(lay, "Stripes",
+            "Aperture grille only. On a real tube the stripes are on the curved glass, "
+            "so they lean with the picture's curvature. Bent draws them that way, "
+            "spread over the screen's red, green and blue subpixels (made for screens "
+            "with R, G, B subpixels from left to right). Crisp is sharpest, with a "
+            "faint ripple near the sides; soft is even everywhere but a little softer.",
+            "%sCRTShaderMaskBend", mask_bends, chip));
     g_ptr_array_add(mask_controls, add_shader_slider(lay, "Mask strength (%)",
             "How dark the gaps between the phosphors are. The picture is brightened to "
             "keep the same average brightness.",

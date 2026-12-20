@@ -37,6 +37,10 @@ struct params
     float mono;
     packed_float3 tint;
     float view_height;
+    float mask_bend;
+    float mask_pad0;
+    float mask_pad1;
+    float mask_pad2;
 };
 
 struct vice_crt_ps_afterglow_out

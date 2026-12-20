@@ -9,6 +9,7 @@ typedef struct {
     float mask_light, mask_spill, halation, vignette;
     float decay_g, decay_b, convergence, mono;
     float tint[3], view_height;
+    float mask_bend, mask_pad[3];   /* 0 = straight, 1 = bent crisp, 2 = bent soft */
 } crt_shader_constants_t;
 
 #endif
