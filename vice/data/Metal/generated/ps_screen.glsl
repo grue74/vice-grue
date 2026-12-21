@@ -263,14 +263,20 @@ vec4 _ps_screen(inout vec4 pos)
     lit *= vig;
     if (_76.mask_type > 0.5)
     {
-        vec2 param_3 = floor(pos.xy);
-        vec2 param_4 = (_76.rect.xy + _76.rect.zw) * 0.5;
-        vec2 param_5 = stretch;
-        vec3 _931 = phosphor_bent(param_3, param_4, param_5);
-        vec2 param_6 = floor(pos.xy);
-        vec3 _936 = phosphor_at(param_6);
-        bvec3 _937 = bvec3(_76.mask_bend > 0.5);
-        vec3 ph = vec3(_937.x ? _931.x : _936.x, _937.y ? _931.y : _936.y, _937.z ? _931.z : _936.z);
+        vec3 ph;
+        SPIRV_CROSS_BRANCH
+        if (_76.mask_bend > 0.5)
+        {
+            vec2 param_3 = floor(pos.xy);
+            vec2 param_4 = (_76.rect.xy + _76.rect.zw) * 0.5;
+            vec2 param_5 = stretch;
+            ph = phosphor_bent(param_3, param_4, param_5);
+        }
+        else
+        {
+            vec2 param_6 = floor(pos.xy);
+            ph = phosphor_at(param_6);
+        }
         vec3 on = lit * _76.mask_light;
         vec3 spill = max(on - vec3(1.0), vec3(0.0)) * _76.mask_spill;
         lit = mix((lit * _76.mask_dark) + spill, min(on, vec3(1.0)), ph);
@@ -281,8 +287,8 @@ vec4 _ps_screen(inout vec4 pos)
         lit = mix(lit, glow_at(param_7) * vig, vec3(_76.halation));
     }
     lit *= _76.tint;
-    bvec3 _993 = bvec3(inside);
-    vec3 outside = vec3(_993.x ? vec3(0.0).x : _76.bg.xyz.x, _993.y ? vec3(0.0).y : _76.bg.xyz.y, _993.z ? vec3(0.0).z : _76.bg.xyz.z);
+    bvec3 _994 = bvec3(inside);
+    vec3 outside = vec3(_994.x ? vec3(0.0).x : _76.bg.xyz.x, _994.y ? vec3(0.0).y : _76.bg.xyz.y, _994.z ? vec3(0.0).z : _76.bg.xyz.z);
     vec3 rgb = pow(clamp(lit, vec3(0.0), vec3(1.0)), vec3(1.0 / _76.gamma));
     return vec4(mix(outside, rgb, vec3(mask)), 1.0);
 }
@@ -291,6 +297,6 @@ void main()
 {
     vec4 pos = gl_FragCoord;
     vec4 param = pos;
-    vec4 _1025 = _ps_screen(param);
-    _entryPointOutput = _1025;
+    vec4 _1026 = _ps_screen(param);
+    _entryPointOutput = _1026;
 }

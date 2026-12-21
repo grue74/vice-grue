@@ -251,9 +251,13 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float vig = 1.0 - vignette * (1.0 - (1.0 - 0.5 * c.x * c.x) * (1.0 - 0.5 * c.y * c.y));
     lit *= vig;
     if (mask_type > 0.5) {
-        float3 ph = mask_bend > 0.5
-                  ? phosphor_bent(floor(pos.xy), (rect.xy + rect.zw) * 0.5, stretch)
-                  : phosphor_at(floor(pos.xy));
+        /* a real branch: ?: would run both, and the bent mask is costly */
+        float3 ph;
+        [branch] if (mask_bend > 0.5) {
+            ph = phosphor_bent(floor(pos.xy), (rect.xy + rect.zw) * 0.5, stretch);
+        } else {
+            ph = phosphor_at(floor(pos.xy));
+        }
         float3 on = lit * mask_light;
         float3 spill = max(on - 1.0, 0.0) * mask_spill;
         lit = lerp(lit * mask_dark + spill, min(on, 1.0), ph);

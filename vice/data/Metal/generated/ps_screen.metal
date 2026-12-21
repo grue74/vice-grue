@@ -266,11 +266,19 @@ float4 _ps_screen(thread const float4& pos, texture2d<float> history, constant p
     lit *= vig;
     if (_76.mask_type > 0.5)
     {
-        float2 param_3 = floor(pos.xy);
-        float2 param_4 = (_76.rect.xy + _76.rect.zw) * 0.5;
-        float2 param_5 = stretch;
-        float2 param_6 = floor(pos.xy);
-        float3 ph = select(phosphor_at(param_6, _76), phosphor_bent(param_3, param_4, param_5, _76), bool3(_76.mask_bend > 0.5));
+        float3 ph;
+        if (_76.mask_bend > 0.5)
+        {
+            float2 param_3 = floor(pos.xy);
+            float2 param_4 = (_76.rect.xy + _76.rect.zw) * 0.5;
+            float2 param_5 = stretch;
+            ph = phosphor_bent(param_3, param_4, param_5, _76);
+        }
+        else
+        {
+            float2 param_6 = floor(pos.xy);
+            ph = phosphor_at(param_6, _76);
+        }
         float3 on = lit * _76.mask_light;
         float3 spill = fast::max(on - float3(1.0), float3(0.0)) * _76.mask_spill;
         lit = mix((lit * _76.mask_dark) + spill, fast::min(on, float3(1.0)), ph);
