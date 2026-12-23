@@ -1,5 +1,5 @@
 /*
- * render1x1svideo.h - 1x1 S-Video (separate luma/chroma) signal renderer
+ * render1x1svideo.h - 1x1 and 2x1 S-Video (separate luma/chroma) signal renderer
  *
  * This file is part of VICE, the Versatile Commodore Emulator.
  * See README for copyright notice.
@@ -33,5 +33,5 @@ void render_32_1x1_svideo(video_render_color_tables_t *color_tab,
                           int width, int height,
                           int xs, int ys, int xt, int yt,
                           int pitchs, int pitcht,
-                          int pal, video_render_config_t *config);
+                          int pal, int scale, video_render_config_t *config);
 #endif

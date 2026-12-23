@@ -283,6 +283,21 @@ struct video_render_config_s {
 };
 typedef struct video_render_config_s video_render_config_t;
 
+/** \brief  Samples per emulated pixel across the picture, at one row per raster line
+ *
+ * The S-Video emulation under the GPU CRT shader makes two half pixels of every
+ * pixel (GTK3 only). The picture is then twice as wide without being any wider
+ * on the screen, unlike with the double size modes, which double both ways.
+ *
+ * \param[in]   config  render config
+ *
+ * \return  2 for the S-Video emulation, 1 otherwise
+ */
+static inline int video_half_pixel_scale(const video_render_config_t *config)
+{
+    return config->rendermode == VIDEO_RENDER_PAL_NTSC_1X1 && config->scalex == 2 ? 2 : 1;
+}
+
 void video_render_initconfig(video_render_config_t *config);
 void video_render_setphysicalcolor(video_render_config_t *config, int index, uint32_t color, int depth);
 void video_render_setrawrgb(video_render_color_tables_t *color_tab, unsigned int index, uint32_t r, uint32_t g, uint32_t b);

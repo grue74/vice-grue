@@ -89,7 +89,8 @@ void video_render_pal_ntsc_main(video_render_config_t *config,
                 /* S-Video signal emulation instead of the CRT emulation */
                 render_32_1x1_svideo(colortab, src, trg, width, height,
                                      xs, ys, xt, yt, pitchs, pitcht,
-                                     crt_type != VIDEO_CRT_TYPE_NTSC, config);
+                                     crt_type != VIDEO_CRT_TYPE_NTSC,
+                                     video_half_pixel_scale(config), config);
                 return;
             }
             if (crtemulation) {

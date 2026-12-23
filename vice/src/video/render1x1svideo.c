@@ -1,5 +1,5 @@
 /*
- * render1x1svideo.c - 1x1 S-Video (separate luma/chroma) signal renderer
+ * render1x1svideo.c - 1x1 and 2x1 S-Video (separate luma/chroma) signal renderer
  *
  * This file is part of VICE, the Versatile Commodore Emulator.
  * See README for copyright notice.
@@ -41,9 +41,9 @@
        offset (Hanover bars). NTSC: no delay line.
     8. conversion to RGB, with VICE's gamma/brightness/contrast tables
 
-    Denise filters at two samples per pixel and keeps both. The GPU CRT shader
-    needs a picture of one sample per pixel, so here the two are averaged; that
-    is folded into the filter coefficients.
+    The filters work at two samples per pixel, as in Denise. With scale 2 both
+    are kept (GTK3), with scale 1 they are averaged, which is folded into the
+    filter coefficients.
 */
 
 #include "vice.h"
@@ -71,10 +71,12 @@
 
 enum { CH_Y, CH_U, CH_V, CH_NUM };
 
-typedef float kernel_t[REACH + 1];      /* symmetric, [0] is the centre */
+typedef float kernel_t[2 * REACH + 1];  /* [REACH] is the pixel itself */
 
-/* filter coefficients, kept until the bandwidth or video standard changes */
-static kernel_t kernel[CH_NUM];
+/* filter coefficients for the left and the right half of a pixel (scale 1: only
+   the first is used), kept until the settings or the video standard change */
+static kernel_t kernel[CH_NUM][2];
+static int kernel_scale = -1;
 static int kernel_taps = -1;
 static int kernel_pal = -1;
 
@@ -100,9 +102,9 @@ static double chebyshev_poly(int n, double x)
 }
 
 /* Windowed sinc (Dolph-Chebyshev window, 50 dB) at 2 samples per pixel, then
-   resampled to whole pixels. `taps' is odd. cutoff is relative to the sampling
+   made to work on whole pixels. `taps' is odd. cutoff is relative to the sampling
    rate; as in Denise the response is down to half at cutoff / 2. */
-static void make_kernel(kernel_t out, int taps, double cutoff)
+static void make_kernel(kernel_t out[2], int taps, double cutoff, int scale)
 {
     double fir[TAPS_MAX];
     double sum = 0.0;
@@ -127,28 +129,25 @@ static void make_kernel(kernel_t out, int taps, double cutoff)
         sum += fir[i];
     }
 
-    for (i = 0; i <= REACH; i++) {
-        out[i] = 0.0f;
-    }
+    memset(out, 0, 2 * sizeof(kernel_t));
     /* Half pixel n away from the left half of a pixel lies floor(n / 2) pixels
-       away, from the right half floor((n + 1) / 2). The result is symmetric,
-       only the right side is kept. */
+       away, from the right half floor((n + 1) / 2). */
     for (i = 0; i < taps; i++) {
-        int n = i - half + TAPS_MAX + 1;    /* even bias: no negative division */
-        int bias = (TAPS_MAX + 1) / 2;
-        int left = n / 2 - bias;
-        int right = (n + 1) / 2 - bias;
+        int n = i - half + 2 * REACH;       /* never negative */
+        float weight = (float)(fir[i] / sum);
 
-        if (left >= 0) {
-            out[left] += (float)(0.5 * fir[i] / sum);
-        }
-        if (right >= 0) {
-            out[right] += (float)(0.5 * fir[i] / sum);
+        out[0][n / 2] += weight;
+        out[1][(n + 1) / 2] += weight;
+    }
+
+    if (scale == 1) {
+        for (i = 0; i <= 2 * REACH; i++) {
+            out[0][i] = 0.5f * (out[0][i] + out[1][i]);
         }
     }
 }
 
-static void update_kernels(int taps, int pal)
+static void update_kernels(int taps, int pal, int scale)
 {
     /* Denise's sampling rate: four times the colour subcarrier */
     double rate = 4.0 * (pal ? 4433618.75 : 3579545.0);
@@ -157,28 +156,41 @@ static void update_kernels(int taps, int pal)
     if (taps > TAPS_MAX) {
         taps = TAPS_MAX;
     }
-    if (taps == kernel_taps && pal == kernel_pal) {
+    if (taps == kernel_taps && pal == kernel_pal && scale == kernel_scale) {
         return;
     }
-    make_kernel(kernel[CH_Y], taps, (pal ? 5.0e6 : 4.2e6) / rate);
+    make_kernel(kernel[CH_Y], taps, (pal ? 5.0e6 : 4.2e6) / rate, scale);
     /* PAL U and V, NTSC I and Q */
-    make_kernel(kernel[CH_U], taps, (pal ? 1.3e6 : 1.5e6) / rate);
-    make_kernel(kernel[CH_V], taps, (pal ? 1.3e6 : 0.5e6) / rate);
+    make_kernel(kernel[CH_U], taps, (pal ? 1.3e6 : 1.5e6) / rate, scale);
+    make_kernel(kernel[CH_V], taps, (pal ? 1.3e6 : 0.5e6) / rate, scale);
     kernel_taps = taps;
     kernel_pal = pal;
+    kernel_scale = scale;
 }
 
-static void band_limit(const float *in, float *out, int width, const float *k)
+static void band_limit(const float *in, float *out, int width, int scale, kernel_t *k)
 {
-    int x, i;
+    static float sum[VIDEO_MAX_OUTPUT_WIDTH];
+    int half, x, i;
 
-    for (x = 0; x < width; x++) {
-        float v = in[x] * k[0];
-
-        for (i = 1; i <= REACH; i++) {
-            v += (in[x - i] + in[x + i]) * k[i];
+    for (half = 0; half < scale; half++) {
+        for (x = 0; x < width; x++) {
+            sum[x] = 0.0f;
         }
-        out[x] = v;
+        for (i = 0; i <= 2 * REACH; i++) {
+            const float *from = in + i - REACH;
+            const float weight = k[half][i];
+
+            if (weight == 0.0f) {
+                continue;       /* short filters */
+            }
+            for (x = 0; x < width; x++) {
+                sum[x] += from[x] * weight;
+            }
+        }
+        for (x = 0; x < width; x++) {
+            out[x * scale + half] = sum[x];
+        }
     }
 }
 
@@ -233,7 +245,7 @@ static void shift_line(float *line, int total, float offset)
 /* steps 1 to 6: one raster line to band limited luma and chroma, 0 .. 255 */
 static void signal_line(const video_render_color_tables_t *color_tab,
                         const uint8_t *line, int xs, int width, int pitchs,
-                        int odd, int pal, const video_render_config_t *config,
+                        int odd, int pal, int scale, const video_render_config_t *config,
                         float out[CH_NUM][VIDEO_MAX_OUTPUT_WIDTH])
 {
     static float sent[CH_NUM][LINE_MAX_PX];
@@ -316,9 +328,9 @@ static void signal_line(const video_render_color_tables_t *color_tab,
         }
     }
 
-    band_limit(luma + PAD, out[CH_Y], width, kernel[CH_Y]);
-    band_limit(sent[CH_U] + PAD, out[CH_U], width, kernel[CH_U]);
-    band_limit(sent[CH_V] + PAD, out[CH_V], width, kernel[CH_V]);
+    band_limit(luma + PAD, out[CH_Y], width, scale, kernel[CH_Y]);
+    band_limit(sent[CH_U] + PAD, out[CH_U], width, scale, kernel[CH_U]);
+    band_limit(sent[CH_V] + PAD, out[CH_V], width, scale, kernel[CH_V]);
 }
 
 /* index into the gamma tables, which cover -256 .. 511 */
@@ -334,7 +346,7 @@ void render_32_1x1_svideo(video_render_color_tables_t *color_tab,
                           int width, int height,
                           int xs, int ys, int xt, int yt,
                           int pitchs, int pitcht,
-                          int pal, video_render_config_t *config)
+                          int pal, int scale, video_render_config_t *config)
 {
     static float lines[2][CH_NUM][VIDEO_MAX_OUTPUT_WIDTH];
     float (*now)[VIDEO_MAX_OUTPUT_WIDTH] = lines[0];
@@ -344,20 +356,23 @@ void render_32_1x1_svideo(video_render_color_tables_t *color_tab,
     /* chroma gain of odd lines, as in render1x1pal.c */
     const float odd_gain = (float)config->video_resources.pal_oddlines_offset
                            * (1.5f / 2000.0f) + 0.25f;
+    int pixels;     /* emulated pixels per line; width counts samples */
     int x, y;
 
     if (width > VIDEO_MAX_OUTPUT_WIDTH) {
         width = VIDEO_MAX_OUTPUT_WIDTH;
     }
+    pixels = width / scale;
+    width = pixels * scale;
 
-    update_kernels(config->crt_shader_svideo_bandwidth, pal);
+    update_kernels(config->crt_shader_svideo_bandwidth, pal, scale);
 
     if (pal) {
         /* fill the delay line */
         int first = ys > 0 ? ys - 1 : ys;
 
-        signal_line(color_tab, src + pitchs * first, xs, width, pitchs,
-                    (ys - 1) & 1, pal, config, before);
+        signal_line(color_tab, src + pitchs * first, xs, pixels, pitchs,
+                    (ys - 1) & 1, pal, scale, config, before);
     }
 
     for (y = ys; y < ys + height; y++) {
@@ -366,7 +381,7 @@ void render_32_1x1_svideo(video_render_color_tables_t *color_tab,
         const float *ul = now[CH_U];
         const float *vl = now[CH_V];
 
-        signal_line(color_tab, src + pitchs * y, xs, width, pitchs, y & 1, pal, config, now);
+        signal_line(color_tab, src + pitchs * y, xs, pixels, pitchs, y & 1, pal, scale, config, now);
 
         if (pal) {
             const float *u0 = before[CH_U];

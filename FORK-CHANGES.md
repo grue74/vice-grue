@@ -2528,8 +2528,14 @@ public domain). "S-Video signal" on the GPU CRT shader page, off by default.
 While on, it replaces "VICE's CRT emulation underneath". For the chips with a
 PAL/NTSC output (VIC-II, VIC, TED).
 
-It runs on the CPU, in new C code in place of the 1x1 PAL/NTSC renderer, so
-the Metal, OpenGL and DirectX shaders are unchanged. For every raster line:
+It runs on the CPU, in new C code in place of the 1x1 PAL/NTSC renderer. As in
+Denise the signal has two samples per pixel. In the GTK3 UI both reach the
+shader: the frame is twice as wide, still with one row per raster line
+(`video_half_pixel_scale()`), and the renderers pass that on in the shader
+constant `hscale` (formerly padding), so that the picture's shape, halation and
+misconvergence stay the same. The shader interpolates smoothly between the half
+pixels, without its usual sharp pixel edges. Without S-Video the output is
+byte-identical to before. Other UIs average the two samples. For every raster line:
 VIC-II clock stripes in the luma, random line offset, luma rise and fall time,
 noise, band limiting filters for luma and both chroma components, then the PAL
 delay line. Denise's phase error and Hanover bars are VICE's odd line phase
@@ -2551,8 +2557,6 @@ Command line options have the same names in lower case
 (`-VICIIcrtshadersvideo`, `+VICIIcrtshadersvideo`).
 
 Different from Denise:
-- One sample per pixel instead of two: the GPU CRT shader needs that. The
-  filters work at two samples per pixel and the pairs are averaged.
 - No AEC and BA stripes (about 1 % of the luma at Denise's defaults): VICE's
   frame buffer doesn't carry those signals.
 - One strength for the PHI0, RAS and CAS stripes instead of three.

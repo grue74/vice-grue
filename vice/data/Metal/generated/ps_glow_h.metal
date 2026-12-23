@@ -39,8 +39,8 @@ struct params
     float view_height;
     float mask_bend;
     float edge_bow;
-    float mask_pad1;
-    float mask_pad2;
+    float hscale;
+    float mask_pad;
 };
 
 struct vice_crt_ps_glow_h_out
@@ -49,15 +49,21 @@ struct vice_crt_ps_glow_h_out
 };
 
 static inline __attribute__((always_inline))
-float3 glow_blur(texture2d<float> src, thread const float2& p, thread const float2& dir, constant params& _28)
+float samples(constant params& _29)
 {
-    float sigma = _28.frame.x * 0.0199999995529651641845703125;
+    return fast::max(_29.hscale, 1.0);
+}
+
+static inline __attribute__((always_inline))
+float3 glow_blur(texture2d<float> src, thread const float2& p, thread const float2& dir, constant params& _29)
+{
+    float sigma = (_29.frame.x / samples(_29)) * 0.0199999995529651641845703125;
     float3 sum = float3(0.0);
     float wsum = 0.0;
     for (int i = -24; i <= 24; i++)
     {
         float w = exp(((-0.5) * float(i * i)) / (sigma * sigma));
-        int2 q = clamp(int2(p + (dir * float(i))), int2(0), int2(_28.frame) - int2(1));
+        int2 q = clamp(int2(p + (dir * float(i))), int2(0), int2(_29.frame) - int2(1));
         sum += (src.read(uint2(int3(q, 0).xy), int3(q, 0).z).xyz * w);
         wsum += w;
     }
@@ -65,18 +71,18 @@ float3 glow_blur(texture2d<float> src, thread const float2& p, thread const floa
 }
 
 static inline __attribute__((always_inline))
-float4 _ps_glow_h(thread const float4& pos, constant params& _28, texture2d<float> history)
+float4 _ps_glow_h(thread const float4& pos, constant params& _29, texture2d<float> history)
 {
     float2 param = floor(pos.xy);
-    float2 param_1 = float2(1.0, 0.0);
-    return float4(glow_blur(history, param, param_1, _28), 1.0);
+    float2 param_1 = float2(samples(_29), 0.0);
+    return float4(glow_blur(history, param, param_1, _29), 1.0);
 }
 
-fragment vice_crt_ps_glow_h_out vice_crt_ps_glow_h(constant params& _28 [[buffer(0)]], texture2d<float> history [[texture(2)]], float4 gl_FragCoord [[position]])
+fragment vice_crt_ps_glow_h_out vice_crt_ps_glow_h(constant params& _29 [[buffer(0)]], texture2d<float> history [[texture(2)]], float4 gl_FragCoord [[position]])
 {
     vice_crt_ps_glow_h_out out = {};
     float4 pos = gl_FragCoord;
     float4 param = pos;
-    out._entryPointOutput = _ps_glow_h(param, _28, history);
+    out._entryPointOutput = _ps_glow_h(param, _29, history);
     return out;
 }

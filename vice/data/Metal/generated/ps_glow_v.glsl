@@ -46,24 +46,29 @@ layout(std140) uniform params
     float view_height;
     float mask_bend;
     float edge_bow;
-    float mask_pad1;
-    float mask_pad2;
-} _28;
+    float hscale;
+    float mask_pad;
+} _29;
 
 uniform sampler2D SPIRV_Cross_CombinedparamSPIRV_Cross_DummySampler;
 
 out vec4 _entryPointOutput;
 
+float samples()
+{
+    return max(_29.hscale, 1.0);
+}
+
 vec3 glow_blur(vec2 p, vec2 dir, sampler2D SPIRV_Cross_CombinedsrcSPIRV_Cross_DummySampler)
 {
-    float sigma = _28.frame.x * 0.0199999995529651641845703125;
+    float sigma = (_29.frame.x / samples()) * 0.0199999995529651641845703125;
     vec3 sum = vec3(0.0);
     float wsum = 0.0;
     SPIRV_CROSS_LOOP
     for (int i = -24; i <= 24; i++)
     {
         float w = exp(((-0.5) * float(i * i)) / (sigma * sigma));
-        ivec2 q = clamp(ivec2(p + (dir * float(i))), ivec2(0), ivec2(_28.frame) - ivec2(1));
+        ivec2 q = clamp(ivec2(p + (dir * float(i))), ivec2(0), ivec2(_29.frame) - ivec2(1));
         sum += (texelFetch(SPIRV_Cross_CombinedsrcSPIRV_Cross_DummySampler, ivec3(q, 0).xy, ivec3(q, 0).z).xyz * w);
         wsum += w;
     }

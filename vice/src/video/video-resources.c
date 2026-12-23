@@ -126,6 +126,15 @@ static int set_double_size_enabled(int double_size, void *canvas)
         cv->videoconfig->scaley = 1;
     }
 
+#ifdef USE_GTK3UI
+    /* S-Video emulation under the GPU filter: half pixels, still one row per
+       raster line, see video_half_pixel_scale() */
+    if (!effective && cv->videoconfig->crt_shader_svideo
+        && cv->videoconfig->filter == VIDEO_FILTER_GPU
+        && cap_render->rmode == VIDEO_RENDER_PAL_NTSC_1X1) {
+        cv->videoconfig->scalex = 2;
+    }
+#endif
 
     DBG(("set_double_size_enabled sizex:%d sizey:%d scalex:%d scaley:%d rendermode:%d",
                 cap_render->sizex, cap_render->sizey, canvas->videoconfig->scalex,
@@ -737,10 +746,17 @@ static int set_crt_shader_afterglow(int val, void *canvas)
 /* GPU CRT shader: S-Video signal emulation under the shader */
 static int set_crt_shader_svideo(int val, void *canvas)
 {
+    video_canvas_t *cv = canvas;
+    int old = cv->videoconfig->crt_shader_svideo;
+
     if (val < 0 || val > 1) {
         return -1;
     }
-    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo = val;
+    cv->videoconfig->crt_shader_svideo = val;
+    /* the picture is twice as wide with it */
+    if (old != val && cv->videoconfig->cap != NULL && cv->videoconfig->cap->dsize_allowed) {
+        set_double_size_enabled(cv->videoconfig->double_size_enabled, cv);
+    }
     return 0;
 }
 
