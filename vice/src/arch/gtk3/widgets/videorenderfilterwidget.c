@@ -447,8 +447,10 @@ static void on_svideo_toggled(GtkWidget *check, gpointer palemu)
  * \param[in,out]   lay     layout
  * \param[in]       chip    video chip prefix
  * \param[in]       palemu  "VICE's CRT emulation underneath" check button
+ * \param[in,out]   row     box with \a palemu, "S-Video signal" goes next to it
  */
-static void add_svideo_controls(shader_layout_t *lay, const char *chip, GtkWidget *palemu)
+static void add_svideo_controls(shader_layout_t *lay, const char *chip, GtkWidget *palemu,
+                                GtkWidget *row)
 {
     GPtrArray *controls = g_ptr_array_new();
     GtkWidget *check;
@@ -461,8 +463,7 @@ static void add_svideo_controls(shader_layout_t *lay, const char *chip, GtkWidge
             "VICE's CRT emulation underneath. The colour settings, odd line phase and "
             "offset (Hanover bars) and the delay line type of the CRT page apply; blur "
             "does not, the bandwidth below takes its place.");
-    gtk_grid_attach(GTK_GRID(lay->grid), check, 0, lay->row, 2, 1);
-    lay->row++;
+    gtk_box_pack_start(GTK_BOX(row), check, FALSE, FALSE, 0);
 
     g_ptr_array_add(controls, add_shader_slider_range(lay, "Filter length",
             "Length of the luma and chroma bandwidth filters. Longer = softer picture "
@@ -527,6 +528,7 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
     {
         GtkWidget *palemu = vice_gtk3_resource_check_button_new_sprintf("%sCRTShaderPALEmulation",
                 "VICE's CRT emulation underneath", chip);
+        GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 16);
         int pal = strcmp(chip, "VICII") == 0 || strcmp(chip, "VIC") == 0 || strcmp(chip, "TED") == 0;
 
         gtk_widget_set_tooltip_text(palemu, pal
@@ -540,10 +542,11 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
                   "picture: blur and the colour settings of the CRT page. Its scanline "
                   "shade is left out (the shader draws the scanlines). Untick for the "
                   "plain palette colours.");
-        gtk_grid_attach(GTK_GRID(lay->grid), palemu, 0, lay->row, 2, 1);
+        gtk_box_pack_start(GTK_BOX(row), palemu, FALSE, FALSE, 0);
+        gtk_grid_attach(GTK_GRID(lay->grid), row, 0, lay->row, 2, 1);
         lay->row++;
         if (pal) {
-            add_svideo_controls(lay, chip, palemu);
+            add_svideo_controls(lay, chip, palemu, row);
         }
     }
 
