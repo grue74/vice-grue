@@ -2377,6 +2377,23 @@ the defaults), and for a milder default screen curvature.
   chip (its own undertone on the top note included), Wizball burst
   -37.8 dB. "6581R4AR 4486 Trurl" (chip 25) stays: its refit to the V13
   retake barely moved (0.243 -> 0.240).
+- **New profiles "6581R4AR 3586 codise", "6581R3 4785 codise", "8580R5 0488
+  codise" and "8580R5 3688 codise"** (2026-12-23; chips 42, 44, 43 and 45,
+  recorded by codise with SID TEST V13 in a C64E with a SIDFX, a 6581 and an
+  8580 at a time). 3586: dark, nearest chip 13; started from "6581R4AR 3488
+  grue": test error 0.352 -> 0.121, Wizball clean; chip 13's VoiceDC
+  300 fitted worse (0.131), so it is stock's. The chip
+  dips on one lead note (-37 dB), the profile does not. 4785: type and date
+  handwritten (codise reads 4185; chip 32, a 4785, has the same underside
+  code); started from "6581 2383 grue": test error 0.231 -> 0.119, Wizball
+  clean. The 8580s from the SID test only, as the others: 0488 cutoff 506,
+  resonance 760, samples -19.5 dB (level 27); 3688 cutoff 562, resonance 830,
+  samples -22.4 dB (level 34); switch DC not measured (-205). Render checks:
+  cutoff 97.5 / 97.1 % (chip 15's match 98.1 %). All three 8580s recorded on
+  a SIDFX (these and "8580R5 0689 Rixa") have a soft resonance, 0.76-0.83 of
+  chip 15's, and no other is below 0.99: probably the board, not the chips;
+  the 0689's description says so now. No tunes recorded on these chips. The
+  averages don't include them. 30 6581 and 13 8580 profiles now.
 
 ## 35. reSIDfp: crash fix, summer and mixer table indexes clamped
 
