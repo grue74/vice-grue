@@ -981,6 +981,7 @@ static void crt_screen_pass(video_canvas_t *canvas, context_t *context, float sc
 static bool crt_capture(video_canvas_t *canvas, context_t *context, float aspect,
                         unsigned int width, unsigned int height, unsigned char *rgb)
 {
+    GLint viewport[4];
     unsigned char *rows;
     float pic_w;
     float pic_h;
@@ -1013,6 +1014,7 @@ static bool crt_capture(video_canvas_t *canvas, context_t *context, float aspect
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         return false;
     }
+    glGetIntegerv(GL_VIEWPORT, viewport);
     glViewport(0, 0, (GLsizei)width, (GLsizei)height);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -1050,7 +1052,8 @@ static bool crt_capture(video_canvas_t *canvas, context_t *context, float aspect
     lib_free(rows);
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    vice_opengl_renderer_set_viewport(context);
+    /* not vice_opengl_renderer_set_viewport(): that does nothing on macOS */
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     return ok;
 }
 
