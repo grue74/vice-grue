@@ -77,6 +77,14 @@ static const char * const shader_resources[] = {
     "CRTShaderAfterglow",
     "CRTShaderAfterglowColour",
     "CRTShaderPALEmulation",
+    "CRTShaderSVideo",
+    "CRTShaderSVideoBandwidth",
+    "CRTShaderSVideoLumaRise",
+    "CRTShaderSVideoLumaFall",
+    "CRTShaderSVideoStripes",
+    "CRTShaderSVideoLumaNoise",
+    "CRTShaderSVideoChromaNoise",
+    "CRTShaderSVideoJitter",
     NULL
 };
 

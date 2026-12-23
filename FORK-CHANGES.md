@@ -2514,3 +2514,46 @@ Files: `src/lib/libresidfp/src/chip_profiles_6581.inc`
   / -50.4 dB, Wizball #4 -37.5 / -39.7 / -40.1 dB (real chips -39.2).
 - Plain profiles: VICE's defaults and the settings-file migration don't
   change.
+
+## 39. GPU CRT shader: S-Video signal emulation
+
+Files: `src/video/render1x1svideo.c`, `src/video/video-render-palntsc.c`,
+`src/video/video-resources.c`, `src/video/video-cmdline-options.c`,
+`src/video.h`, `src/arch/gtk3/widgets/videorenderfilterwidget.c`,
+`src/arch/gtk3/widgets/crtshaderwindow.c`
+
+The picture as a monitor shows it from the machine's S-Video (luma + chroma)
+output, after the `c64_svideo` shaders of the Denise emulator (by PiCiJi,
+public domain). "S-Video signal" on the GPU CRT shader page, off by default.
+While on, it replaces "VICE's CRT emulation underneath". For the chips with a
+PAL/NTSC output (VIC-II, VIC, TED).
+
+It runs on the CPU, in new C code in place of the 1x1 PAL/NTSC renderer, so
+the Metal, OpenGL and DirectX shaders are unchanged. For every raster line:
+VIC-II clock stripes in the luma, random line offset, luma rise and fall time,
+noise, band limiting filters for luma and both chroma components, then the PAL
+delay line. Denise's phase error and Hanover bars are VICE's odd line phase
+and offset, which apply here too, as do the colour settings and the delay line
+type of the CRT page. PAL blur doesn't: the filter length takes its place.
+
+| Resource                      | Range  | Default | Meaning                              |
+|-------------------------------|--------|---------|--------------------------------------|
+| `CRTShaderSVideo`             | 0/1    | 0       | S-Video signal emulation             |
+| `CRTShaderSVideoBandwidth`    | 1-21   | 9       | filter length, half pixels (odd)     |
+| `CRTShaderSVideoLumaRise`     | 10-40  | 20      | luma rise time, 1/10 pixel           |
+| `CRTShaderSVideoLumaFall`     | 10-40  | 12      | luma fall time, 1/10 pixel           |
+| `CRTShaderSVideoStripes`      | 0-250  | 105     | VIC-II PHI0/RAS/CAS stripes          |
+| `CRTShaderSVideoLumaNoise`    | 0-100 %| 0       | luma noise                           |
+| `CRTShaderSVideoChromaNoise`  | 0-100 %| 0       | chroma noise                         |
+| `CRTShaderSVideoJitter`       | 0-100  | 0       | random line offset, 100 = up to 1 % of the width |
+
+Command line options have the same names in lower case
+(`-VICIIcrtshadersvideo`, `+VICIIcrtshadersvideo`).
+
+Different from Denise:
+- One sample per pixel instead of two: the GPU CRT shader needs that. The
+  filters work at two samples per pixel and the pairs are averaged.
+- No AEC and BA stripes (about 1 % of the luma at Denise's defaults): VICE's
+  frame buffer doesn't carry those signals.
+- One strength for the PHI0, RAS and CAS stripes instead of three.
+- Lines are shifted by the real border colour, not wrapped around.

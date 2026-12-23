@@ -252,6 +252,14 @@ struct video_render_config_s {
     int crt_shader_convergence;    /* <CHIP>CRTShaderConvergence, red/blue beam offset, 0..100 % */
     int crt_shader_monitor;        /* <CHIP>CRTShaderMonitor, 0 = colour, 1 = black & white, 2 = green, 3 = amber */
     int crt_shader_pal_emulation;  /* <CHIP>CRTShaderPALEmulation, 1 = VICE's PAL/NTSC emulation under the shader */
+    int crt_shader_svideo;         /* <CHIP>CRTShaderSVideo, 1 = S-Video signal emulation under the shader */
+    int crt_shader_svideo_bandwidth;    /* <CHIP>CRTShaderSVideoBandwidth, filter length, 1..21 half pixels */
+    int crt_shader_svideo_rise;         /* <CHIP>CRTShaderSVideoLumaRise, 10..40 tenths of a pixel */
+    int crt_shader_svideo_fall;         /* <CHIP>CRTShaderSVideoLumaFall, 10..40 tenths of a pixel */
+    int crt_shader_svideo_stripes;      /* <CHIP>CRTShaderSVideoStripes, VIC-II clock lines in the luma, 0..250 */
+    int crt_shader_svideo_luma_noise;   /* <CHIP>CRTShaderSVideoLumaNoise, 0..100 % */
+    int crt_shader_svideo_chroma_noise; /* <CHIP>CRTShaderSVideoChromaNoise, 0..100 % */
+    int crt_shader_svideo_jitter;       /* <CHIP>CRTShaderSVideoJitter, random line offset, 0..100 */
     int external_palette;          /* Use an external palette?  */
     char *external_palette_name;   /* Name of the external palette.  */
     int readable;                  /* reading of frame buffer is safe and fast */
