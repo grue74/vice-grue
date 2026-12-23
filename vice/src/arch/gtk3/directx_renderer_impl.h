@@ -132,6 +132,8 @@ typedef struct vice_directx_renderer_context_s {
 
     /** \brief aspect ratio of each pixel in the current gpu bitmap */
     float pixel_aspect_ratio;
+    /** \brief samples per emulated pixel across, see video_half_pixel_scale() */
+    int hscale;
 
     /** \brief size of the next emulated frame */
     unsigned int emulated_width_next;
@@ -141,6 +143,7 @@ typedef struct vice_directx_renderer_context_s {
 
     /** \brief pixel aspect ratio of the next emulated frame */
     float pixel_aspect_ratio_next;
+    int hscale_next;
 
     /** \brief if the next render should use interlaced mode */
     bool interlaced;

@@ -950,7 +950,8 @@ static void shader_set_constants(vice_directx_renderer_context_t *context, video
     constants->mask_light = mask.light;
     constants->mask_spill = mask.spill;
     constants->mask_bend = (float)config->crt_shader_mask_bend;
-    constants->mask_pad[0] = constants->mask_pad[1] = 0.0f;
+    constants->hscale = (float)context->hscale;
+    constants->mask_pad = 0.0f;
     constants->halation = (float)config->crt_shader_halation * (0.5f / 100.0f);
     constants->vignette = (float)config->crt_shader_vignette / 100.0f;
 
@@ -1921,6 +1922,7 @@ static void build_render_bitmap(vice_directx_renderer_context_t *context, backbu
 
         context->interlaced = backbuffer->interlaced;
         context->pixel_aspect_ratio = backbuffer->pixel_aspect_ratio;
+        context->hscale = backbuffer->hscale;
 
         /* Copy the emulated screen to the Bitmap */
         D2D1_RECT_U bitmap_rect = D2D1::RectU(0, 0, backbuffer->width, backbuffer->height);
@@ -1944,6 +1946,8 @@ static void build_render_bitmap(vice_directx_renderer_context_t *context, backbu
 
 static void recalculate_layout(video_canvas_t *canvas, vice_directx_renderer_context_t *context)
 {
+    /* half pixels (S-Video): the frame has two samples per emulated pixel */
+    int hscale = context->hscale > 1 ? context->hscale : 1;
     float scale_x;
     float scale_y;
     D2D1_SIZE_U  viewport_size_ddp;
@@ -1961,7 +1965,7 @@ static void recalculate_layout(video_canvas_t *canvas, vice_directx_renderer_con
         float emulated_aspect;
 
         viewport_aspect = (float)viewport_size_ddp.width / viewport_size_ddp.height;
-        emulated_aspect = (float)bitmap_size_ddp.width   / bitmap_size_ddp.height;
+        emulated_aspect = (float)bitmap_size_ddp.width / hscale / bitmap_size_ddp.height;
 
         if (canvas->videoconfig->aspect_mode == VIDEO_ASPECT_MODE_TRUE) {
             emulated_aspect *= context->pixel_aspect_ratio;
@@ -1983,10 +1987,10 @@ static void recalculate_layout(video_canvas_t *canvas, vice_directx_renderer_con
 
     /* Calculate the minimum drawing area size to be enforced by gtk */
     if (canvas->videoconfig->aspect_mode == VIDEO_ASPECT_MODE_TRUE) {
-        context->window_min_width = ceil((float)context->bitmap_width * context->pixel_aspect_ratio);
+        context->window_min_width = ceil((float)context->bitmap_width / hscale * context->pixel_aspect_ratio);
         context->window_min_height = context->bitmap_height;
     } else {
-        context->window_min_width = context->bitmap_width;
+        context->window_min_width = context->bitmap_width / hscale;
         context->window_min_height = context->bitmap_height;
     }
 

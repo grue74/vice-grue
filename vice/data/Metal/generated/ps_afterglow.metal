@@ -39,8 +39,8 @@ struct params
     float view_height;
     float mask_bend;
     float edge_bow;
-    float mask_pad1;
-    float mask_pad2;
+    float hscale;
+    float mask_pad;
 };
 
 struct vice_crt_ps_afterglow_out

@@ -126,6 +126,15 @@ static int set_double_size_enabled(int double_size, void *canvas)
         cv->videoconfig->scaley = 1;
     }
 
+#ifdef USE_GTK3UI
+    /* S-Video emulation under the GPU filter: half pixels, still one row per
+       raster line, see video_half_pixel_scale() */
+    if (!effective && cv->videoconfig->crt_shader_svideo
+        && cv->videoconfig->filter == VIDEO_FILTER_GPU
+        && cap_render->rmode == VIDEO_RENDER_PAL_NTSC_1X1) {
+        cv->videoconfig->scalex = 2;
+    }
+#endif
 
     DBG(("set_double_size_enabled sizex:%d sizey:%d scalex:%d scaley:%d rendermode:%d",
                 cap_render->sizex, cap_render->sizey, canvas->videoconfig->scalex,
@@ -734,6 +743,93 @@ static int set_crt_shader_afterglow(int val, void *canvas)
     return 0;
 }
 
+/* GPU CRT shader: S-Video signal emulation under the shader */
+static int set_crt_shader_svideo(int val, void *canvas)
+{
+    video_canvas_t *cv = canvas;
+    int old = cv->videoconfig->crt_shader_svideo;
+
+    if (val < 0 || val > 1) {
+        return -1;
+    }
+    cv->videoconfig->crt_shader_svideo = val;
+    /* the picture is twice as wide with it */
+    if (old != val && cv->videoconfig->cap != NULL && cv->videoconfig->cap->dsize_allowed) {
+        set_double_size_enabled(cv->videoconfig->double_size_enabled, cv);
+    }
+    return 0;
+}
+
+/* GPU CRT shader: S-Video filter length in half pixels (longer = softer) */
+static int set_crt_shader_svideo_bandwidth(int val, void *canvas)
+{
+    if (val < 1 || val > 21) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo_bandwidth = val;
+    return 0;
+}
+
+/* GPU CRT shader: S-Video luma rise time (tenths of a pixel) */
+static int set_crt_shader_svideo_rise(int val, void *canvas)
+{
+    if (val < 10 || val > 40) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo_rise = val;
+    return 0;
+}
+
+/* GPU CRT shader: S-Video luma fall time (tenths of a pixel) */
+static int set_crt_shader_svideo_fall(int val, void *canvas)
+{
+    if (val < 10 || val > 40) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo_fall = val;
+    return 0;
+}
+
+/* GPU CRT shader: S-Video VIC-II clock stripes in the luma */
+static int set_crt_shader_svideo_stripes(int val, void *canvas)
+{
+    if (val < 0 || val > 250) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo_stripes = val;
+    return 0;
+}
+
+/* GPU CRT shader: S-Video luma noise (%) */
+static int set_crt_shader_svideo_luma_noise(int val, void *canvas)
+{
+    if (val < 0 || val > 100) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo_luma_noise = val;
+    return 0;
+}
+
+/* GPU CRT shader: S-Video chroma noise (%) */
+static int set_crt_shader_svideo_chroma_noise(int val, void *canvas)
+{
+    if (val < 0 || val > 100) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo_chroma_noise = val;
+    return 0;
+}
+
+/* GPU CRT shader: S-Video random line offset */
+static int set_crt_shader_svideo_jitter(int val, void *canvas)
+{
+    if (val < 0 || val > 100) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_svideo_jitter = val;
+    return 0;
+}
+
 static const char * const vname_chip_gloptions_int[] = {
     "AspectMode",
     "GLFilter",
@@ -766,6 +862,14 @@ static const char * const vname_chip_gloptions_int[] = {
     "CRTBeamSimWhen",
     "CRTShaderMaskBend",
     "CRTShaderEdgeBow",
+    "CRTShaderSVideo",
+    "CRTShaderSVideoBandwidth",
+    "CRTShaderSVideoLumaRise",
+    "CRTShaderSVideoLumaFall",
+    "CRTShaderSVideoStripes",
+    "CRTShaderSVideoLumaNoise",
+    "CRTShaderSVideoChromaNoise",
+    "CRTShaderSVideoJitter",
     NULL };
 
 /** \brief  Resource registration template for "${CHIP}AspectMode"
@@ -809,6 +913,14 @@ static resource_int_t resources_chip_gloptions_int[] =
 #endif
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_mask_bend, NULL },
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_edge_bow, NULL },
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo, NULL },
+    { NULL, 9                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_bandwidth, NULL },
+    { NULL, 20                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_rise, NULL },
+    { NULL, 12                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_fall, NULL },
+    { NULL, 105                   , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_stripes, NULL },
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_luma_noise, NULL },
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_chroma_noise, NULL },
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_jitter, NULL },
     RESOURCE_INT_LIST_END
 };
 
@@ -1469,6 +1581,14 @@ int video_resources_chip_init(const char *chipname,
         resources_chip_gloptions_int[28].value_ptr = &((*canvas)->videoconfig->crt_beam_sim_when);
         resources_chip_gloptions_int[29].value_ptr = &((*canvas)->videoconfig->crt_shader_mask_bend);
         resources_chip_gloptions_int[30].value_ptr = &((*canvas)->videoconfig->crt_shader_edge_bow);
+        resources_chip_gloptions_int[31].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo);
+        resources_chip_gloptions_int[32].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_bandwidth);
+        resources_chip_gloptions_int[33].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_rise);
+        resources_chip_gloptions_int[34].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_fall);
+        resources_chip_gloptions_int[35].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_stripes);
+        resources_chip_gloptions_int[36].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_luma_noise);
+        resources_chip_gloptions_int[37].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_chroma_noise);
+        resources_chip_gloptions_int[38].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_jitter);
 
         /* beam simulation persistence/decay: the fork's VIC-II defaults */
         resources_chip_gloptions_int[7].factory_value = 50;

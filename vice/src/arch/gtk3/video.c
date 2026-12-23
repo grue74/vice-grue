@@ -370,7 +370,8 @@ void video_canvas_resize(struct video_canvas_s *canvas, char resize_canvas)
  */
 void video_canvas_adjust_aspect_ratio(struct video_canvas_s *canvas)
 {
-    int width = canvas->draw_buffer->canvas_physical_width;
+    int width = canvas->draw_buffer->canvas_physical_width
+                / video_half_pixel_scale(canvas->videoconfig);
     int height = canvas->draw_buffer->canvas_physical_height;
     if (canvas->videoconfig->aspect_mode == VIDEO_ASPECT_MODE_CUSTOM) {
         width *= canvas->videoconfig->aspect_ratio;

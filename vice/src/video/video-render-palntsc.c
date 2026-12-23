@@ -35,6 +35,7 @@
 #include "render1x1.h"
 #include "render1x1pal.h"
 #include "render1x1ntsc.h"
+#include "render1x1svideo.h"
 #include "render1x2.h"
 #include "render2x2.h"
 #include "render2x2pal.h"
@@ -84,6 +85,14 @@ void video_render_pal_ntsc_main(video_render_config_t *config,
             break;
 
         case VIDEO_RENDER_PAL_NTSC_1X1:
+            if (config->filter == VIDEO_FILTER_GPU && config->crt_shader_svideo) {
+                /* S-Video signal emulation instead of the CRT emulation */
+                render_32_1x1_svideo(colortab, src, trg, width, height,
+                                     xs, ys, xt, yt, pitchs, pitcht,
+                                     crt_type != VIDEO_CRT_TYPE_NTSC,
+                                     video_half_pixel_scale(config), config);
+                return;
+            }
             if (crtemulation) {
                 switch (crt_type) {
                     case VIDEO_CRT_TYPE_NTSC:

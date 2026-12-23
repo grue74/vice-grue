@@ -11,7 +11,8 @@ typedef struct {
     float tint[3], view_height;
     float mask_bend;                /* mask 0 = straight, 1 = bent crisp, 2 = bent soft */
     float edge_bow;                 /* extra curvature of the picture's edge */
-    float mask_pad[2];
+    float hscale;                   /* frame samples per emulated pixel across, 2 = S-Video, 0 = 1 */
+    float mask_pad;
 } crt_shader_constants_t;
 
 #endif

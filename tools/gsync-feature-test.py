@@ -17,6 +17,9 @@ SHADER = {
     "Bloom": (0, 90), "Halation": (0, 60), "Vignette": (0, 80),
     "Convergence": (0, 60), "Afterglow": (0, 60),
     "AfterglowColour": (0, 80), "Monitor": (0, 3), "PALEmulation": (0, 1),
+    "SVideo": (0, 1), "SVideoBandwidth": (1, 21), "SVideoLumaRise": (10, 40),
+    "SVideoLumaFall": (10, 40), "SVideoStripes": (0, 250), "SVideoLumaNoise": (0, 50),
+    "SVideoChromaNoise": (0, 50), "SVideoJitter": (0, 100),
 }
 VISUAL = {
     "renderer": (["-VICIIfilter", "1"],

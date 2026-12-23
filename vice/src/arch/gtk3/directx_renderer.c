@@ -267,6 +267,7 @@ static void vice_directx_update_context(video_canvas_t *canvas, unsigned int wid
     context->emulated_width_next = width;
     context->emulated_height_next = height;
     context->pixel_aspect_ratio_next = canvas->geometry->pixel_aspect_ratio;
+    context->hscale_next = video_half_pixel_scale(canvas->videoconfig);
 
     CANVAS_UNLOCK();
 }
@@ -301,6 +302,7 @@ static void vice_directx_refresh_rect(video_canvas_t *canvas,
     backbuffer->width = context->emulated_width_next;
     backbuffer->height = context->emulated_height_next;
     backbuffer->pixel_aspect_ratio = context->pixel_aspect_ratio_next;
+    backbuffer->hscale = context->hscale_next;
     backbuffer->interlaced = canvas->videoconfig->interlaced;
     backbuffer->interlace_field = canvas->videoconfig->interlace_field;
     backbuffer->frame_tag = screenshot_frame_counter();

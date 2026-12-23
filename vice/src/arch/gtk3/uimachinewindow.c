@@ -337,23 +337,16 @@ static gboolean event_box_motion_cb(GtkWidget *widget,
 #ifdef WINDOWS_COMPILE
     vice_directx_renderer_context_t *context = (vice_directx_renderer_context_t *)canvas->renderer_context;
     double render_w = context->bitmap_width;
-    if (canvas->videoconfig->double_size_enabled) {
-        render_w /= 2.0f;
-    }
 #elif defined(MACOS_COMPILE)
     double render_w = canvas->renderer_backend == &vice_metal_backend ?
         vice_metal_frame_width(canvas) :
         ((vice_opengl_renderer_context_t *)canvas->renderer_context)->current_frame_width;
-    if (canvas->videoconfig->double_size_enabled) {
-        render_w /= 2.0f;
-    }
 #else
     vice_opengl_renderer_context_t *context = (vice_opengl_renderer_context_t *)canvas->renderer_context;
     double render_w = context->current_frame_width;
-    if (canvas->videoconfig->double_size_enabled) {
-        render_w /= 2.0f;
-    }
 #endif
+    /* double size, or the half pixels of the S-Video emulation */
+    render_w /= canvas->videoconfig->scalex;
     /* sanity check */
     if (render_w != canvas->geometry->screen_size.width) {
         static int once = 0;
@@ -774,10 +767,10 @@ static void machine_window_create(video_canvas_t *canvas)
        WARNING: terrible hacks coming up
     */
     w = (canvas->geometry->screen_size.width - canvas->geometry->gfx_position.x)
-        * canvas->videoconfig->scalex * (hstretch ? 2 : 1);
+        * canvas->videoconfig->scalex / video_half_pixel_scale(canvas->videoconfig) * (hstretch ? 2 : 1);
     if (machine_class == VICE_MACHINE_VIC20) {
         w = canvas->geometry->gfx_size.width
-            * canvas->videoconfig->scalex * (hstretch ? 2 : 1);
+            * canvas->videoconfig->scalex / video_half_pixel_scale(canvas->videoconfig) * (hstretch ? 2 : 1);
     }
 
     if (canvas->geometry->first_displayed_line < canvas->geometry->last_displayed_line) {

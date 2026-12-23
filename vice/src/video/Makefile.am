@@ -25,6 +25,8 @@ libvideo_a_SOURCES = \
 	render1x1ntsc.h \
 	render1x1pal.c \
 	render1x1pal.h \
+	render1x1svideo.c \
+	render1x1svideo.h \
 	render1x2.c \
 	render1x2.h \
 	render1x2rgbi.c \

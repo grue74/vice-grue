@@ -153,6 +153,8 @@ typedef struct vice_opengl_renderer_context_s {
     bool interlaced;
     int current_interlace_field;
     float pixel_aspect_ratio;
+    /** \brief samples per emulated pixel across, see video_half_pixel_scale() */
+    int hscale;
 
     /** \brief The texture identifier for the GPU's copy of our  machine display. */
     GLuint previous_frame_texture;
@@ -167,6 +169,7 @@ typedef struct vice_opengl_renderer_context_s {
 
     /** \brief pixel aspect ratio of the next frame to be emulated */
     float pixel_aspect_ratio_next;
+    int hscale_next;
 
     /** \brief when the last frame was rendered */
     unsigned long last_render_time;

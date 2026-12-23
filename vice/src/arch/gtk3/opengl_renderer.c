@@ -361,6 +361,12 @@ static void on_top_level_widget_resized(GtkWidget *top_level_widget, GtkAllocati
 
 /******/
 
+/** \brief  Samples per emulated pixel across in the current frame (1 before the first) */
+static int frame_hscale(const context_t *context)
+{
+    return context->hscale > 1 ? context->hscale : 1;
+}
+
 /** \brief The emulated screen size or aspect ratio has changed */
 static void vice_opengl_update_context(video_canvas_t *canvas, unsigned int width, unsigned int height)
 {
@@ -373,6 +379,7 @@ static void vice_opengl_update_context(video_canvas_t *canvas, unsigned int widt
     context->emulated_width_next = width;
     context->emulated_height_next = height;
     context->pixel_aspect_ratio_next = canvas->geometry->pixel_aspect_ratio;
+    context->hscale_next = video_half_pixel_scale(canvas->videoconfig);
 
     CANVAS_UNLOCK();
 }
@@ -408,6 +415,7 @@ static void vice_opengl_refresh_rect(video_canvas_t *canvas,
     backbuffer->width = context->emulated_width_next;
     backbuffer->height = context->emulated_height_next;
     backbuffer->pixel_aspect_ratio = context->pixel_aspect_ratio_next;
+    backbuffer->hscale = context->hscale_next;
     backbuffer->interlaced = canvas->videoconfig->interlaced;
     backbuffer->interlace_field = canvas->videoconfig->interlace_field;
     backbuffer->frame_tag = screenshot_frame_counter();
@@ -590,6 +598,7 @@ static void update_frame_textures(context_t *context, backbuffer_t *backbuffer)
     context->current_frame_height   = backbuffer->height;
     context->interlaced             = backbuffer->interlaced;
     context->pixel_aspect_ratio     = backbuffer->pixel_aspect_ratio;
+    context->hscale                 = backbuffer->hscale;
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, context->current_frame_texture);
@@ -861,6 +870,7 @@ static void crt_glow_passes(context_t *context)
     glDisable(GL_BLEND);
     constants.frame[0] = context->crt_history_width;
     constants.frame[1] = context->crt_history_height;
+    constants.hscale = (float)context->hscale;
     glBindVertexArray(context->vao);
 
     for (pass = 0; pass < 2; pass++) {
@@ -933,6 +943,7 @@ static void crt_screen_pass_rect(video_canvas_t *canvas, context_t *context, flo
                            mask_size, config->crt_shader_bloom, pic_h, &mask);
     constants.mask_type = mask.type; constants.mask_size = mask.size;
     constants.mask_dark = mask.dark; constants.mask_light = mask.light; constants.mask_spill = mask.spill;
+    constants.hscale = (float)context->hscale;
     constants.mask_bend = (float)config->crt_shader_mask_bend;
     constants.halation = config->crt_shader_halation * 0.005f;
     constants.vignette = config->crt_shader_vignette * 0.01f;
@@ -1809,7 +1820,7 @@ static void render(void *job_data, void *pool_data)
         } else {
             viewport_aspect = (float)context->native_view_width / (float)context->native_view_height;
         }
-        emulated_aspect = (float)context->current_frame_width / (float)context->current_frame_height;
+        emulated_aspect = (float)context->current_frame_width / (float)frame_hscale(context) / (float)context->current_frame_height;
 
         if (canvas->videoconfig->aspect_mode == VIDEO_ASPECT_MODE_TRUE) {
             emulated_aspect *= context->pixel_aspect_ratio;
@@ -1833,10 +1844,10 @@ static void render(void *job_data, void *pool_data)
 
     /* Calculate the minimum drawing area size to be enforced by gtk */
     if (canvas->videoconfig->aspect_mode == VIDEO_ASPECT_MODE_TRUE) {
-        context->native_view_min_width  = ceil((float)context->current_frame_width * context->pixel_aspect_ratio);
+        context->native_view_min_width  = ceil((float)context->current_frame_width / frame_hscale(context) * context->pixel_aspect_ratio);
         context->native_view_min_height = context->current_frame_height;
     } else {
-        context->native_view_min_width  = context->current_frame_width;
+        context->native_view_min_width  = context->current_frame_width / frame_hscale(context);
         context->native_view_min_height = context->current_frame_height;
     }
 

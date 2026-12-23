@@ -32,8 +32,8 @@ cbuffer params : register(b0)
     float view_height;
     float mask_bend;
     float edge_bow;
-    float mask_pad1;
-    float mask_pad2;
+    float hscale;
+    float mask_pad;
 };
 Texture2D<float4> frame0 : register(t0);
 Texture2D<float4> frame1 : register(t1);
@@ -62,11 +62,19 @@ float3 texel(int x, int y)
     return history.Load(int3(clamp(int2(x, y), int2(0, 0), int2(frame) - 1), 0)).rgb;
 }
 
+/* samples of the emulated frame per emulated pixel across: 2 with the S-Video
+   emulation (half pixels), otherwise 1 (or 0, not set) */
+float samples()
+{
+    return max(hscale, 1.0);
+}
+
 float3 line_at(float x, int y)
 {
     float fx = x - 0.5;
     float x0 = floor(fx);
-    float t = saturate((fx - x0 - 0.5) * sharpness + 0.5);
+    /* half pixels are samples of a band limited signal: no hard pixel edges */
+    float t = hscale > 1.5 ? fx - x0 : saturate((fx - x0 - 0.5) * sharpness + 0.5);
     return lerp(texel((int)x0, y), texel((int)x0 + 1, y), t);
 }
 
@@ -84,7 +92,7 @@ float3 scan_light(float2 s)
     float d = fy - y0;
     float3 l0 = line_at(s.x, int(y0));
     float3 l1 = line_at(s.x, int(y0) + 1);
-    float3 flat_lines = lerp(l0, l1, saturate((d - 0.5) * sharpness + 0.5));
+    float3 flat_lines = lerp(l0, l1, saturate((d - 0.5) * sharpness * samples() + 0.5));
     float3 lines = beam(d, l0) + beam(1.0 - d, l1);
     return lerp(flat_lines, lines, scanlines);
 }
@@ -184,7 +192,7 @@ float3 phosphor_bent(float2 p, float2 centre, float2 stretch)
 
 float3 glow_blur(Texture2D<float4> src, float2 p, float2 dir)
 {
-    float sigma = frame.x * 0.02;
+    float sigma = frame.x / samples() * 0.02;
     float3 sum = float3(0.0, 0.0, 0.0);
     float wsum = 0.0;
     [loop] for (int i = -24; i <= 24; i++) {
@@ -198,7 +206,7 @@ float3 glow_blur(Texture2D<float4> src, float2 p, float2 dir)
 
 float4 ps_glow_h(float4 pos : SV_Position) : SV_Target
 {
-    return float4(glow_blur(history, floor(pos.xy), float2(1.0, 0.0)), 1.0);
+    return float4(glow_blur(history, floor(pos.xy), float2(samples(), 0.0)), 1.0);
 }
 
 float4 ps_glow_v(float4 pos : SV_Position) : SV_Target
@@ -245,6 +253,7 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float3 lit = scan_light(s);
     if (convergence > 0.0) {
         float off = convergence * (0.3 + 0.35 * dot(c, c));
+        off *= samples();
         lit.r = scan_light(s + float2(off, 0.0)).r;
         lit.b = scan_light(s - float2(off, 0.0)).b;
     }
