@@ -392,6 +392,67 @@ static GtkWidget *chip_profile;
  */
 static GtkWidget *chip_profile_label;
 
+/** \brief  6581 profile list of each SID in the SID table */
+static GtkWidget *row_6581_list[SOUND_SIDS_MAX];
+
+/** \brief  8580 profile list of each SID in the SID table; without the table,
+ *          [0] is the one on the page
+ */
+static GtkWidget *row_8580_list[SOUND_SIDS_MAX];
+
+/** \brief  Label of the 8580 profile list (only without the SID table) */
+static GtkWidget *profile_8580_label;
+
+/** \brief  Show each SID the profile list of its model */
+static void update_profile_lists(void)
+{
+    int engine = 0;
+    int chip;
+
+    resources_get_int("SidEngine", &engine);
+    for (chip = 0; chip < SOUND_SIDS_MAX; chip++) {
+        int model = sid_get_chip_model(chip);
+        gboolean is_8580 = (model == SID_MODEL_8580 || model == SID_MODEL_8580D);
+
+        if (row_6581_list[chip] != NULL) {
+            gtk_widget_set_visible(row_6581_list[chip], !is_8580);
+        }
+        if (row_8580_list[chip] != NULL) {
+            gtk_widget_set_visible(row_8580_list[chip], is_8580
+                    && (profile_8580_label == NULL || engine == SID_ENGINE_RESIDFP));
+            gtk_widget_set_sensitive(row_8580_list[chip], engine == SID_ENGINE_RESIDFP);
+        }
+    }
+    if (profile_8580_label != NULL && row_8580_list[0] != NULL) {
+        gtk_widget_set_visible(profile_8580_label, gtk_widget_get_visible(row_8580_list[0]));
+    }
+}
+
+/** \brief  Every 8580 profile list shows the current 8580 settings */
+static void sync_8580_lists(void)
+{
+    int chip;
+
+    if (profile_8580_combo != NULL) {
+        sid_chip_profile_8580_combo_sync(profile_8580_combo);
+    }
+    for (chip = 0; chip < SOUND_SIDS_MAX; chip++) {
+        if (row_8580_list[chip] != NULL) {
+            sid_chip_profile_8580_combo_sync(row_8580_list[chip]);
+        }
+    }
+}
+
+static void on_8580_profile_applied(void);
+
+/** \brief  Make a SID's 8580 profile list (update_profile_lists() shows it) */
+static GtkWidget *create_row_8580_list(int chip)
+{
+    row_8580_list[chip] = sid_chip_profile_8580_combo_create(on_8580_profile_applied);
+    gtk_widget_set_no_show_all(row_8580_list[chip], TRUE);
+    return row_8580_list[chip];
+}
+
 /** \brief  Show the SID #1 profile list or not (when it is not in the table) */
 static void chip_profile_set_visible(gboolean visible)
 {
@@ -472,7 +533,7 @@ static void update_sid_addresses_sensitivity(int count)
                     } else if (chip == 0 && w == 2) {
                         continue;   /* SID #1's model box: sensitive by itself */
                     } else if (w == SID_ROW_PROFILE && chip > 0) {
-                        /* chip profiles are reSIDfp 6581 settings */
+                        /* chip profiles are reSIDfp settings */
                         on = active && engine == SID_ENGINE_RESIDFP;
                     }
                     gtk_widget_set_sensitive(sid_row_widgets[chip][w], on);
@@ -510,7 +571,11 @@ static GtkWidget *create_extra_profile_cell(int chip)
 #ifdef HAVE_RESIDFP
     GtkWidget *edit;
 
-    gtk_box_pack_start(GTK_BOX(cell), sid_extra_profile_combo_create(chip), TRUE, TRUE, 0);
+    /* a list for each model: update_profile_lists() shows the right one */
+    row_6581_list[chip] = sid_extra_profile_combo_create(chip);
+    gtk_widget_set_no_show_all(row_6581_list[chip], TRUE);
+    gtk_box_pack_start(GTK_BOX(cell), row_6581_list[chip], TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(cell), create_row_8580_list(chip), TRUE, TRUE, 0);
     edit = gtk_button_new_with_label("Edit...");
     gtk_widget_set_tooltip_text(edit, "This SID's own filter sliders (reSIDfp, 6581 only)");
     g_signal_connect(G_OBJECT(edit), "clicked",
@@ -551,6 +616,7 @@ static void refresh_extra_profile_lists(void)
                         left, top, 1, 1);
         gtk_widget_show_all(sid_row_widgets[chip][SID_ROW_PROFILE]);
     }
+    update_profile_lists();
     resources_get_int("SidStereo", &count);
     update_sid_addresses_sensitivity(count);
 #endif
@@ -635,6 +701,7 @@ static void update_filter_widgets(void)
     }
 #endif
 #ifdef HAVE_RESIDFP
+    update_profile_lists();
     if (residfp_6581_grid != NULL) {
         gtk_widget_set_visible(residfp_6581_grid, engine == SID_ENGINE_RESIDFP && has_6581);
         gtk_widget_set_visible(residfp_8580_grid, engine == SID_ENGINE_RESIDFP && has_8580);
@@ -933,11 +1000,14 @@ static void create_first_sid_widgets(GtkWidget *widgets[SID_ROW_WIDGETS])
     gtk_widget_set_halign(widgets[1], GTK_ALIGN_START);
     widgets[2] = sid_model_box_create(on_first_sid_model_changed);
     widgets[3] = create_sid_pan_widget(0);
-    /* profile list (reSIDfp 6581) and "Edit...": the filter window */
+    /* profile lists (reSIDfp, one shows) and "Edit...": the filter window */
     widgets[4] = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 #ifdef HAVE_RESIDFP
     chip_profile = sid_chip_profile_combo_create(on_preset_loaded);
+    gtk_widget_set_no_show_all(chip_profile, TRUE);
+    row_6581_list[0] = chip_profile;
     gtk_box_pack_start(GTK_BOX(widgets[4]), chip_profile, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(widgets[4]), create_row_8580_list(0), TRUE, TRUE, 0);
 #endif
     {
         GtkWidget *edit = gtk_button_new_with_label("Edit...");
@@ -1341,15 +1411,29 @@ static void on_preset_loaded(void)
     if (residfp_noise != NULL) {
         vice_gtk3_resource_check_button_sync(residfp_noise);
     }
-    if (profile_8580_combo != NULL) {
-        sid_chip_profile_8580_combo_sync(profile_8580_combo);
-    }
+    sync_8580_lists();
 #endif
     if (sid_filters != NULL) {
         vice_gtk3_resource_check_button_sync(sid_filters);
     }
     refresh_extra_profile_lists();
 }
+
+#ifdef HAVE_RESIDFP
+/** \brief  An 8580 profile was picked in the SID table: the 8580 sliders and
+ *          the other 8580 lists show it (the table's rows stay, since the list
+ *          that calls this may be in one)
+ */
+static void on_8580_profile_applied(void)
+{
+    int i;
+
+    for (i = 0; i < page_scale_count; i++) {
+        vice_gtk3_resource_scale_custom_sync(page_scales[i]);
+    }
+    sync_8580_lists();
+}
+#endif
 
 /** \brief  Create the "My filter settings" block (shared with VSID) */
 static GtkWidget *create_presets_block(void)
@@ -1382,6 +1466,10 @@ static void on_sid_table_destroy(GtkWidget *widget, gpointer data)
     sid_table_grid = NULL;
     memset(sid_row_widgets, 0, sizeof sid_row_widgets);
     memset(sid_edit_buttons, 0, sizeof sid_edit_buttons);
+#ifdef HAVE_RESIDFP
+    memset(row_6581_list, 0, sizeof row_6581_list);
+    memset(row_8580_list, 0, sizeof row_8580_list);
+#endif
     sid_profile_io_box = NULL;
 }
 
@@ -1412,7 +1500,7 @@ static GtkWidget *create_sid_address_widgets(void)
     gtk_grid_attach(GTK_GRID(grid), sid_panning_check, 0, 1, SID_ROW_WIDGETS, 1);
 
     /* a table, one row for each SID: SID #n, address, model, chip profile
-       (reSIDfp 6581), pan. Several SIDs can share an address ($D400 too):
+       (reSIDfp), pan. Several SIDs can share an address ($D400 too):
        all of them get the writes. */
     header = gtk_label_new("Address");
     gtk_widget_set_halign(header, GTK_ALIGN_START);
@@ -1420,7 +1508,7 @@ static GtkWidget *create_sid_address_widgets(void)
     header = gtk_label_new("Model");
     gtk_widget_set_halign(header, GTK_ALIGN_START);
     gtk_grid_attach(GTK_GRID(grid), header, 2, 2, 1, 1);
-    header = gtk_label_new("6581 profile (reSIDfp)");
+    header = gtk_label_new("Chip profile (reSIDfp)");
     gtk_widget_set_halign(header, GTK_ALIGN_START);
     gtk_grid_attach(GTK_GRID(grid), header, 3, 2, 1, 1);
     header = gtk_label_new("Pan");
@@ -1539,6 +1627,9 @@ GtkWidget *sid_sound_widget_create(void)
     chip_profile = NULL;
     chip_profile_label = NULL;
     profile_8580_combo = NULL;
+    profile_8580_label = NULL;
+    memset(row_6581_list, 0, sizeof row_6581_list);
+    memset(row_8580_list, 0, sizeof row_8580_list);
     residfp_noise = NULL;
 #endif
     filter_grid = gtk_grid_new();
@@ -1693,6 +1784,13 @@ GtkWidget *sid_sound_widget_create(void)
                            FALSE, FALSE, 0);
         gtk_grid_attach(GTK_GRID(grid), chip_profile, 1, row, 1, 1);
         gtk_widget_set_sensitive(chip_profile, current_engine == SID_ENGINE_RESIDFP);
+
+        /* and the 8580's, for an 8580 */
+        row++;
+        profile_8580_label = label_helper("reSIDfp-grue 8580 profile");
+        gtk_widget_set_no_show_all(profile_8580_label, TRUE);
+        gtk_grid_attach(GTK_GRID(grid), profile_8580_label, 0, row, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), create_row_8580_list(0), 1, row, 1, 1);
     }
 
     residfp_6581_grid = create_sliders(fp_sliders_6581, "reSIDfp-grue 6581 filter settings");

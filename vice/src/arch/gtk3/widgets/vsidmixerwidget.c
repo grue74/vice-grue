@@ -646,6 +646,10 @@ static void populate(GtkWidget *grid)
             gtk_grid_attach(GTK_GRID(grid), create_label("6581 profile"), 0, row, 1, 1);
             gtk_grid_attach(GTK_GRID(grid), sid_chip_profile_combo_create(on_profile_applied),
                             1, row++, 1, 1);
+        } else {
+            gtk_grid_attach(GTK_GRID(grid), create_label("8580 profile"), 0, row, 1, 1);
+            gtk_grid_attach(GTK_GRID(grid), sid_chip_profile_8580_combo_create(on_profile_applied),
+                            1, row++, 1, 1);
         }
         row = add_scales(grid, row, is_8580 ? fp_scales_8580 : fp_scales_6581);
 
@@ -699,7 +703,7 @@ static void populate(GtkWidget *grid)
     widget = create_label("My settings");
     gtk_widget_set_valign(widget, GTK_ALIGN_START);
     gtk_grid_attach(GTK_GRID(grid), widget, 0, row, 1, 1);
-    gtk_grid_attach(GTK_GRID(grid), sid_filter_presets_widget_create(queue_rebuild), 1, row++, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), sid_filter_presets_widget_create(on_profile_applied), 1, row++, 1, 1);
 
     if (scale_count > 0) {
         widget = gtk_button_new_with_label("Reset sliders to defaults");
@@ -980,7 +984,7 @@ static void populate_panel(GtkWidget *grid)
     gtk_widget_set_margin_top(widget, 6);
     gtk_grid_attach(GTK_GRID(grid), widget, 1, row, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), create_label("Model"), 2, row, 1, 1);
-    gtk_grid_attach(GTK_GRID(grid), create_label(is_residfp ? "6581 profile" : "Filter"),
+    gtk_grid_attach(GTK_GRID(grid), create_label(is_residfp ? "Chip profile" : "Filter"),
                     3, row, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), create_label("Pan"), 4, row++, 1, 1);
 
@@ -988,7 +992,7 @@ static void populate_panel(GtkWidget *grid)
     gtk_grid_attach(GTK_GRID(grid), create_label("$D400"), 1, row, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), sid_model_box_create(on_first_model_changed), 2, row, 1, 1);
     {
-        /* SID #1: its profile (reSIDfp 6581), "Edit...": its filter window */
+        /* SID #1: its model's profile list (reSIDfp), "Edit...": its filter window */
         GtkWidget *cell = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
 
 #ifdef HAVE_RESIDFP
@@ -996,7 +1000,7 @@ static void populate_panel(GtkWidget *grid)
             if (model == SID_MODEL_6581) {
                 widget = sid_chip_profile_combo_create(on_profile_applied);
             } else {
-                widget = create_label("(6581 only)");
+                widget = sid_chip_profile_8580_combo_create(on_profile_applied);
             }
             gtk_widget_set_hexpand(widget, TRUE);
             gtk_box_pack_start(GTK_BOX(cell), widget, TRUE, TRUE, 0);
@@ -1025,13 +1029,18 @@ static void populate_panel(GtkWidget *grid)
         }
         gtk_grid_attach(GTK_GRID(grid), widget, 1, row, 1, 1);
         widget = vice_gtk3_resource_combo_int_new_sprintf("Sid%dModel", extra_sid_models, n + 1);
+        g_signal_connect_after(G_OBJECT(widget), "changed",
+                               G_CALLBACK(on_panel_setup_changed), NULL);
         gtk_grid_attach(GTK_GRID(grid), widget, 2, row, 1, 1);
 #ifdef HAVE_RESIDFP
         if (is_residfp) {
             GtkWidget *cell = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
             GtkWidget *edit;
 
-            widget = sid_extra_profile_combo_create(n);
+            /* an 8580: the 8580 list (its settings are every 8580's) */
+            widget = sid_get_chip_model(n) == SID_MODEL_6581
+                     ? sid_extra_profile_combo_create(n)
+                     : sid_chip_profile_8580_combo_create(on_profile_applied);
             gtk_widget_set_hexpand(widget, TRUE);
             gtk_box_pack_start(GTK_BOX(cell), widget, TRUE, TRUE, 0);
             edit = gtk_button_new_with_label("Edit...");

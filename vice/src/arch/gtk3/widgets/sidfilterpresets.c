@@ -1781,6 +1781,17 @@ static gboolean profile8580_matches(const char *values)
     return TRUE;
 }
 
+/** \brief  Tooltip of the 8580 list: the profile's, and that all 8580s share it */
+static void profile8580_set_tooltip(GtkWidget *combo, int sel)
+{
+    char *text = g_strdup_printf("%s\n\nAll 8580 SIDs share these settings.",
+                                 sel >= 0 ? chip_profiles_8580[sel].tip
+                                 : "Your own 8580 settings (no profile has these values)");
+
+    gtk_widget_set_tooltip_text(combo, text);
+    g_free(text);
+}
+
 /** \brief  Select the profile the 8580 resources match (none: no selection) */
 void sid_chip_profile_8580_combo_sync(GtkWidget *combo)
 {
@@ -1797,8 +1808,7 @@ void sid_chip_profile_8580_combo_sync(GtkWidget *combo)
     g_signal_handler_block(combo, handler);
     gtk_combo_box_set_active(GTK_COMBO_BOX(combo), sel);
     g_signal_handler_unblock(combo, handler);
-    gtk_widget_set_tooltip_text(combo, sel >= 0 ? chip_profiles_8580[sel].tip
-            : "Your own 8580 settings (no profile has these values)");
+    profile8580_set_tooltip(combo, sel);
 }
 
 static void on_profile8580_changed(GtkComboBox *combo, gpointer data)
@@ -1816,7 +1826,7 @@ static void on_profile8580_changed(GtkComboBox *combo, gpointer data)
             resources_set_int(profile_resources_8580[i], value);
         }
     }
-    gtk_widget_set_tooltip_text(GTK_WIDGET(combo), chip_profiles_8580[sel].tip);
+    profile8580_set_tooltip(GTK_WIDGET(combo), sel);
     if (on_applied != NULL) {
         on_applied();
     }

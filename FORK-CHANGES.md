@@ -2239,6 +2239,17 @@ from its SID test only: cutoff 552, resonance 0.77, sample level 33) and
 "8580R5 1489 Trurl" (chip 27, SID test only: resonance 1.10, sample level 25).
 With the defaults every render is sample-identical to before (6581 and 8580).
 
+**2026-12-23, the 8580 list where people look for it** (a tester found no 8580
+profiles in the release): it was only in the settings page's "Edit..." window,
+and VSID had none; its table showed "(6581 only)" in the profile column, right
+after the model's tick box, so the row read "Digi boost (6581 only)". Now the
+SID table's column is "Chip profile" in both, and each SID's row has the list
+of its own model. VSID's filter window has the 8580 list too, and the machines
+without a SID table (Plus/4, PET, ...) have it on the page. All 8580s still
+share their settings, so every 8580 row shows the same profile (the tooltip
+says so). Files: `src/arch/gtk3/widgets/sidsoundwidget.c`,
+`vsidmixerwidget.c`, `sidfilterpresets.c`.
+
 ## 33. Default sound: the average 6581 and 8580; CRT curvature 20 %
 
 Files: `src/sid/sid-resources.c`, `sid.h`, `sid-cmdline-options.c`, `residfp.cc`,
