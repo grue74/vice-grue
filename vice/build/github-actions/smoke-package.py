@@ -29,6 +29,11 @@ def sid_reads_in_warp(directory, binaries):
             "-sounddev", "dummy", "-limitcycles", str(cycles), str(testprogs / name), cwd=directory)
 
 
+def check_license(app):
+    if not (app / "Contents/Resources/COPYING").is_file():
+        raise RuntimeError("VICE.app is missing the GPL text in Contents/Resources/COPYING")
+
+
 def check_metal_library(library, work):
     renderer = Path(__file__).resolve().parents[2] / "src/arch/gtk3"
     probe = work / "metal-library-test"
@@ -55,6 +60,7 @@ def main():
         elif asset.name.endswith(".tar.gz") and platform.system() == "Darwin":
             run("tar", "-xzf", str(asset), "-C", str(work))
             app, = work.glob("*/VICE.app")
+            check_license(app)
             run("codesign", "--verify", "--deep", "--strict", str(app))
             smoke(work, app / "Contents/Resources/bin")
         elif asset.suffix == ".dmg" and platform.system() == "Darwin":
@@ -71,6 +77,7 @@ def main():
             if not metallib.is_file() or metallib.stat().st_size == 0:
                 raise RuntimeError("package is missing its prebuilt Metal shaders")
             check_metal_library(metallib, work)
+            check_license(app)
             run("codesign", "--verify", "--deep", "--strict", str(app))
             smoke(unpacked, app / "Contents/Resources/bin")
         else:
