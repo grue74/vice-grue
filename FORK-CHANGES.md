@@ -2384,8 +2384,8 @@ the defaults), and for a milder default screen curvature.
   grue": test error 0.352 -> 0.121, Wizball clean; chip 13's VoiceDC
   300 fitted worse (0.131), so it is stock's. The chip
   dips on one lead note (-37 dB), the profile does not. 4785: type and date
-  handwritten (codise reads 4185; chip 32, a 4785, has the same underside
-  code); started from "6581 2383 grue": test error 0.231 -> 0.119, Wizball
+  handwritten underneath (chip 32, a 4785, has the same underside code);
+  started from "6581 2383 grue": test error 0.231 -> 0.119, Wizball
   clean. The 8580s from the SID test only, as the others: 0488 cutoff 506,
   resonance 760, samples -19.5 dB (level 27); 3688 cutoff 562, resonance 830,
   samples -22.4 dB (level 34); switch DC not measured (-205). Render checks:
