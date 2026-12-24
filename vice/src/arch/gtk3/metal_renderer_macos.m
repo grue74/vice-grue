@@ -573,6 +573,8 @@ static void metal_worker(void *job_data, void *pool_data)
             p->mask_type = mask.type; p->mask_size = mask.size;
             p->mask_dark = mask.dark; p->mask_light = mask.light; p->mask_spill = mask.spill;
             p->mask_bend = (float)config->crt_shader_mask_bend;
+            p->cylinder = (float)config->crt_shader_cylinder;
+            p->damper = crt_shader_damper_wires(&mask, config->crt_shader_damper_wires);
             p->halation = config->crt_shader_halation * 0.005f;
             p->vignette = config->crt_shader_vignette * 0.01f;
             p->hscale = buffer->hscale;

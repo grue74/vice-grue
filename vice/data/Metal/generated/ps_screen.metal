@@ -47,7 +47,11 @@ struct params
     float mask_bend;
     float edge_bow;
     float hscale;
-    float mask_pad;
+    float cylinder;
+    float damper;
+    float damper_pad0;
+    float damper_pad1;
+    float damper_pad2;
 };
 
 struct vice_crt_ps_screen_out
@@ -249,8 +253,9 @@ float4 _ps_screen(thread const float4& pos, texture2d<float> history, constant p
     float2 size = _79.rect.zw - _79.rect.xy;
     float2 c = (((pos.xy - _79.rect.xy) / size) * 2.0) - float2(1.0);
     bool inside = all(abs(c) <= float2(1.0));
-    float2 stretch = float2(1.0) + ((c.yx * _79.curvature) * c.yx);
-    float2 ce = select(c * stretch, c * (float2(1.0) + ((c.yx * (_79.curvature + _79.edge_bow)) * c.yx)), bool2(_79.edge_bow > 0.0));
+    float2 bend = float2((_79.cylinder > 0.5) ? 0.0 : 1.0, 1.0);
+    float2 stretch = float2(1.0) + (((bend * _79.curvature) * c.yx) * c.yx);
+    float2 ce = select(c * stretch, c * (float2(1.0) + (((bend * (_79.curvature + _79.edge_bow)) * c.yx) * c.yx)), bool2(_79.edge_bow > 0.0));
     c *= stretch;
     float r = (_79.corner * fast::min(size.x, size.y)) * 0.5;
     float2 q = (((abs(ce) - float2(1.0)) * size) * 0.5) + float2(r);
@@ -289,6 +294,12 @@ float4 _ps_screen(thread const float4& pos, texture2d<float> history, constant p
         float3 on = lit * _79.mask_light;
         float3 spill = fast::max(on - float3(1.0), float3(0.0)) * _79.mask_spill;
         lit = mix((lit * _79.mask_dark) + spill, fast::min(on, float3(1.0)), ph);
+    }
+    if (_79.damper > 0.5)
+    {
+        float wire = ((_79.damper > 1.5) ? abs(c.y) : c.y) - 0.3333333432674407958984375;
+        float w = ((wire * size.y) * 0.5) / fast::max(size.y * 0.00039999998989515006542205810546875, 0.60000002384185791015625);
+        lit *= (1.0 - (0.25 * exp(((-0.5) * w) * w)));
     }
     if (_79.halation > 0.0)
     {

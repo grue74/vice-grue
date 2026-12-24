@@ -1247,6 +1247,28 @@ it is and the corners pull in, trimming a little of the picture there.
 Curvature 30 with bow 20 gives exactly the edge of Curvature 50 (tested).
 Off with "Curved screen" off. "Edge bow" under the curvature in the GUI.
 
+**Presets, cylindrical screen, damper wires (2026-12-24):** the shader panel
+(the settings page and the controls window) has a preset list: Default,
+Commodore 1084, Sony PVM, Sony BVM, Trinitron TV, Old colour TV, Green
+monitor, Amber monitor, Black & white TV. A preset sets all the shader
+settings and turns the shader on; the CRT page's colour settings are not
+touched. "Save as..." keeps the current settings as a preset of your own
+(`crtshader-presets.txt` in the user config directory), "Delete" removes one.
+"Own settings" is shown when the settings match no preset, and brings back
+what was there before a preset was chosen (until VICE exits). Files:
+`src/arch/gtk3/widgets/crtshaderpresets.{c,h}`. The masks follow the tubes
+(1084: slot mask; Sony: aperture grille); the other values are chosen by eye.
+
+Two Trinitron details were added for them, both off by default (the output is
+then pixel-identical to before, tested headless for every mask type):
+- `<CHIP>CRTShaderCylinder` (`-/+<chip>crtshadercylinder`), "Screen shape":
+  curved from side to side only; the sides and the stripes stay straight.
+- `<CHIP>CRTShaderDamperWires` (`-<chip>crtshaderdamperwires 0-2`): the faint
+  shadows of the wires across an aperture grille, one two thirds down or two
+  at a third and two thirds. Only with the aperture grille.
+
+The controls window scrolls when the screen is too low for it.
+
 Suits Curvature about 30, Edge bow about 20 and Corner about 70 with the
 aperture grille at size 4 and full strength, from that photo: at 1440p, 4 pixels per triad on
 an RGB panel gives thin evenly spaced R, G, B stripes with dark gaps three

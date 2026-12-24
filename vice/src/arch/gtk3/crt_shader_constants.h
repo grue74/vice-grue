@@ -12,7 +12,9 @@ typedef struct {
     float mask_bend;                /* mask 0 = straight, 1 = bent crisp, 2 = bent soft */
     float edge_bow;                 /* extra curvature of the picture's edge */
     float hscale;                   /* frame samples per emulated pixel across, 2 = S-Video, 0 = 1 */
-    float mask_pad;
+    float cylinder;                 /* 1 = curved sideways only (Trinitron), 0 = both ways */
+    float damper;                   /* damper wires of an aperture grille: 0, 1 or 2 */
+    float damper_pad[3];
 } crt_shader_constants_t;
 
 #endif

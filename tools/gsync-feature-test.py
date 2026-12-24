@@ -20,6 +20,7 @@ SHADER = {
     "SVideo": (0, 1), "SVideoBandwidth": (1, 21), "SVideoLumaRise": (10, 40),
     "SVideoLumaFall": (10, 40), "SVideoStripes": (0, 250), "SVideoLumaNoise": (0, 50),
     "SVideoChromaNoise": (0, 50), "SVideoJitter": (0, 100),
+    "Cylinder": (0, 1), "DamperWires": (0, 2),
 }
 VISUAL = {
     "renderer": (["-VICIIfilter", "1"],

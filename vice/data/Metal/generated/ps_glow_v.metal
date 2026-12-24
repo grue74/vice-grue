@@ -40,7 +40,11 @@ struct params
     float mask_bend;
     float edge_bow;
     float hscale;
-    float mask_pad;
+    float cylinder;
+    float damper;
+    float damper_pad0;
+    float damper_pad1;
+    float damper_pad2;
 };
 
 struct vice_crt_ps_glow_v_out

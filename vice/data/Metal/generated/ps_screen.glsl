@@ -47,7 +47,11 @@ layout(std140) uniform params
     float mask_bend;
     float edge_bow;
     float hscale;
-    float mask_pad;
+    float cylinder;
+    float damper;
+    float damper_pad0;
+    float damper_pad1;
+    float damper_pad2;
 } _79;
 
 uniform sampler2D SPIRV_Cross_CombinedhistorySPIRV_Cross_DummySampler;
@@ -242,11 +246,12 @@ vec4 _ps_screen(inout vec4 pos)
     vec2 size = _79.rect.zw - _79.rect.xy;
     vec2 c = (((pos.xy - _79.rect.xy) / size) * 2.0) - vec2(1.0);
     bool inside = all(lessThanEqual(abs(c), vec2(1.0)));
-    vec2 stretch = vec2(1.0) + ((c.yx * _79.curvature) * c.yx);
-    vec2 _796 = c * (vec2(1.0) + ((c.yx * (_79.curvature + _79.edge_bow)) * c.yx));
-    vec2 _799 = c * stretch;
-    bvec2 _800 = bvec2(_79.edge_bow > 0.0);
-    vec2 ce = vec2(_800.x ? _796.x : _799.x, _800.y ? _796.y : _799.y);
+    vec2 bend = vec2((_79.cylinder > 0.5) ? 0.0 : 1.0, 1.0);
+    vec2 stretch = vec2(1.0) + (((bend * _79.curvature) * c.yx) * c.yx);
+    vec2 _807 = c * (vec2(1.0) + (((bend * (_79.curvature + _79.edge_bow)) * c.yx) * c.yx));
+    vec2 _810 = c * stretch;
+    bvec2 _811 = bvec2(_79.edge_bow > 0.0);
+    vec2 ce = vec2(_811.x ? _807.x : _810.x, _811.y ? _807.y : _810.y);
     c *= stretch;
     float r = (_79.corner * min(size.x, size.y)) * 0.5;
     vec2 q = (((abs(ce) - vec2(1.0)) * size) * 0.5) + vec2(r);
@@ -287,14 +292,20 @@ vec4 _ps_screen(inout vec4 pos)
         vec3 spill = max(on - vec3(1.0), vec3(0.0)) * _79.mask_spill;
         lit = mix((lit * _79.mask_dark) + spill, min(on, vec3(1.0)), ph);
     }
+    if (_79.damper > 0.5)
+    {
+        float wire = ((_79.damper > 1.5) ? abs(c.y) : c.y) - 0.3333333432674407958984375;
+        float w = ((wire * size.y) * 0.5) / max(size.y * 0.00039999998989515006542205810546875, 0.60000002384185791015625);
+        lit *= (1.0 - (0.25 * exp(((-0.5) * w) * w)));
+    }
     if (_79.halation > 0.0)
     {
         vec2 param_7 = s;
         lit = mix(lit, glow_at(param_7) * vig, vec3(_79.halation));
     }
     lit *= _79.tint;
-    bvec3 _1015 = bvec3(inside);
-    vec3 outside = vec3(_1015.x ? vec3(0.0).x : _79.bg.xyz.x, _1015.y ? vec3(0.0).y : _79.bg.xyz.y, _1015.z ? vec3(0.0).z : _79.bg.xyz.z);
+    bvec3 _1067 = bvec3(inside);
+    vec3 outside = vec3(_1067.x ? vec3(0.0).x : _79.bg.xyz.x, _1067.y ? vec3(0.0).y : _79.bg.xyz.y, _1067.z ? vec3(0.0).z : _79.bg.xyz.z);
     vec3 rgb = pow(clamp(lit, vec3(0.0), vec3(1.0)), vec3(1.0 / _79.gamma));
     return vec4(mix(outside, rgb, vec3(mask)), 1.0);
 }
@@ -303,6 +314,6 @@ void main()
 {
     vec4 pos = gl_FragCoord;
     vec4 param = pos;
-    vec4 _1047 = _ps_screen(param);
-    _entryPointOutput = _1047;
+    vec4 _1099 = _ps_screen(param);
+    _entryPointOutput = _1099;
 }

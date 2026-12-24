@@ -177,4 +177,20 @@ static inline void crt_shader_mask_params(int type, int strength_pct, int size_s
     mask->spill = (float)bloom_pct / 100.0f * f / (1.0f - f);
 }
 
+
+/** \brief  Damper wires to draw
+ *
+ * Only an aperture grille has them: thin horizontal wires that keep its
+ * stripes from vibrating, with a faint shadow on the screen.
+ *
+ * \param[in]   mask    phosphor mask in use
+ * \param[in]   wires   <CHIP>CRTShaderDamperWires, 0 .. 2
+ *
+ * \return  number of wires, 0 without an aperture grille
+ */
+static inline float crt_shader_damper_wires(const crt_shader_mask_t *mask, int wires)
+{
+    return mask->type > 0.5f && mask->type < 1.5f ? (float)wires : 0.0f;
+}
+
 #endif

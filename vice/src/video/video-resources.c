@@ -585,6 +585,23 @@ static int set_crt_shader_edge_bow(int val, void *canvas)
     return 0;
 }
 
+/* GPU CRT shader: curved sideways only, like a Trinitron */
+static int set_crt_shader_cylinder(int val, void *canvas)
+{
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_cylinder = val ? 1 : 0;
+    return 0;
+}
+
+/* GPU CRT shader: damper wires across an aperture grille (0..2) */
+static int set_crt_shader_damper_wires(int val, void *canvas)
+{
+    if (val < 0 || val > 2) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_damper_wires = val;
+    return 0;
+}
+
 /* GPU CRT shader: scanline strength (%) */
 static int set_crt_shader_scanlines(int val, void *canvas)
 {
@@ -870,6 +887,8 @@ static const char * const vname_chip_gloptions_int[] = {
     "CRTShaderSVideoLumaNoise",
     "CRTShaderSVideoChromaNoise",
     "CRTShaderSVideoJitter",
+    "CRTShaderCylinder",
+    "CRTShaderDamperWires",
     NULL };
 
 /** \brief  Resource registration template for "${CHIP}AspectMode"
@@ -921,6 +940,8 @@ static resource_int_t resources_chip_gloptions_int[] =
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_luma_noise, NULL },
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_chroma_noise, NULL },
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_jitter, NULL },
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_cylinder, NULL },
+    { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_damper_wires, NULL },
     RESOURCE_INT_LIST_END
 };
 
@@ -1589,6 +1610,8 @@ int video_resources_chip_init(const char *chipname,
         resources_chip_gloptions_int[36].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_luma_noise);
         resources_chip_gloptions_int[37].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_chroma_noise);
         resources_chip_gloptions_int[38].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_jitter);
+        resources_chip_gloptions_int[39].value_ptr = &((*canvas)->videoconfig->crt_shader_cylinder);
+        resources_chip_gloptions_int[40].value_ptr = &((*canvas)->videoconfig->crt_shader_damper_wires);
 
         /* beam simulation persistence/decay: the fork's VIC-II defaults */
         resources_chip_gloptions_int[7].factory_value = 50;

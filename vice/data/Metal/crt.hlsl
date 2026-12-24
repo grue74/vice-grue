@@ -33,7 +33,11 @@ cbuffer params : register(b0)
     float mask_bend;
     float edge_bow;
     float hscale;
-    float mask_pad;
+    float cylinder;
+    float damper;
+    float damper_pad0;
+    float damper_pad1;
+    float damper_pad2;
 };
 Texture2D<float4> frame0 : register(t0);
 Texture2D<float4> frame1 : register(t1);
@@ -239,10 +243,13 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
     float2 size = rect.zw - rect.xy;
     float2 c = (pos.xy - rect.xy) / size * 2.0 - 1.0;
     bool inside = all(abs(c) <= 1.0);
-    float2 stretch = 1.0 + curvature * c.yx * c.yx;
+    /* a cylindrical tube (Trinitron) is straight from top to bottom: only
+       the rows bend, the sides and the grille's stripes stay straight */
+    float2 bend = float2(cylinder > 0.5 ? 0.0 : 1.0, 1.0);
+    float2 stretch = 1.0 + curvature * bend * c.yx * c.yx;
     /* the edge of the lit area: like the picture, or bowed further in
        towards the corners (edge_bow); the middle of each side stays */
-    float2 ce = edge_bow > 0.0 ? c * (1.0 + (curvature + edge_bow) * c.yx * c.yx) : c * stretch;
+    float2 ce = edge_bow > 0.0 ? c * (1.0 + (curvature + edge_bow) * bend * c.yx * c.yx) : c * stretch;
     c *= stretch;
     float r = corner * min(size.x, size.y) * 0.5;
     float2 q = (abs(ce) - 1.0) * size * 0.5 + r;
@@ -270,6 +277,14 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
         float3 on = lit * mask_light;
         float3 spill = max(on - 1.0, 0.0) * mask_spill;
         lit = lerp(lit * mask_dark + spill, min(on, 1.0), ph);
+    }
+    if (damper > 0.5) {
+        /* shadow of the damper wires across an aperture grille: one wire two
+           thirds down, or two at a third and two thirds. The light scattered
+           in the glass (halation) comes on top. */
+        float wire = (damper > 1.5 ? abs(c.y) : c.y) - 1.0 / 3.0;
+        float w = wire * size.y * 0.5 / max(size.y * 0.0004, 0.6);
+        lit *= 1.0 - 0.25 * exp(-0.5 * w * w);
     }
     if (halation > 0.0) lit = lerp(lit, glow_at(s) * vig, halation);
     lit *= tint;

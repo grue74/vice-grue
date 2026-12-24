@@ -49,44 +49,12 @@
 #include "video.h"
 #include "videorenderfilterwidget.h"
 
+#include "crtshaderpresets.h"
 #include "crtshaderwindow.h"
 
 
 /** \brief  The window, NULL while closed */
 static GtkWidget *shader_window = NULL;
-
-
-/** \brief  Shader resources reset by "Reset to defaults", without the chip */
-static const char * const shader_resources[] = {
-    "CRTShaderMonitor",
-    "CRTShaderCurved",
-    "CRTShaderCurvature",
-    "CRTShaderCorner",
-    "CRTShaderEdgeBow",
-    "CRTShaderScanlines",
-    "CRTShaderBeamWidth",
-    "CRTShaderBeamGrow",
-    "CRTShaderMaskType",
-    "CRTShaderMask",
-    "CRTShaderMaskSize",
-    "CRTShaderMaskBend",
-    "CRTShaderBloom",
-    "CRTShaderHalation",
-    "CRTShaderVignette",
-    "CRTShaderConvergence",
-    "CRTShaderAfterglow",
-    "CRTShaderAfterglowColour",
-    "CRTShaderPALEmulation",
-    "CRTShaderSVideo",
-    "CRTShaderSVideoBandwidth",
-    "CRTShaderSVideoLumaRise",
-    "CRTShaderSVideoLumaFall",
-    "CRTShaderSVideoStripes",
-    "CRTShaderSVideoLumaNoise",
-    "CRTShaderSVideoChromaNoise",
-    "CRTShaderSVideoJitter",
-    NULL
-};
 
 
 /** \brief  Video chip of a panel
@@ -117,6 +85,47 @@ static void sync_enable_check(GtkWidget *panel)
 }
 
 
+/** \brief  Handler for a changed control: show the preset it now is, if any
+ *
+ * \param[in]   control     control
+ * \param[in]   panel       panel
+ */
+static void on_control_changed(GtkWidget *control, gpointer panel)
+{
+    GtkWidget *presets = g_object_get_data(G_OBJECT(panel), "Presets");
+
+    if (presets != NULL) {
+        crt_shader_presets_sync(presets);
+    }
+}
+
+
+/** \brief  Watch a control, or all controls in a container, for changes
+ *
+ * Runs after the control's own handler has set its resource.
+ *
+ * \param[in]   widget      control or container
+ * \param[in]   panel       panel
+ */
+static void watch_controls(GtkWidget *widget, gpointer panel)
+{
+    const char *event = NULL;
+
+    if (GTK_IS_RANGE(widget)) {
+        event = "value-changed";
+    } else if (GTK_IS_COMBO_BOX(widget)) {
+        event = "changed";
+    } else if (GTK_IS_TOGGLE_BUTTON(widget)) {
+        event = "toggled";
+    }
+    if (event != NULL) {
+        g_signal_connect_after(widget, event, G_CALLBACK(on_control_changed), panel);
+    } else if (GTK_IS_CONTAINER(widget)) {
+        gtk_container_foreach(GTK_CONTAINER(widget), watch_controls, panel);
+    }
+}
+
+
 /** \brief  (Re)create the controls of a panel
  *
  * \param[in]   panel   panel
@@ -126,14 +135,29 @@ static void build_controls(GtkWidget *panel)
     GtkWidget *box = g_object_get_data(G_OBJECT(panel), "ControlsBox");
     GList *children = gtk_container_get_children(GTK_CONTAINER(box));
     GList *child;
+    GtkWidget *controls;
 
     for (child = children; child != NULL; child = child->next) {
         gtk_widget_destroy(GTK_WIDGET(child->data));
     }
     g_list_free(children);
 
-    gtk_box_pack_start(GTK_BOX(box), video_crt_shader_controls_create(panel_chip(panel)),
-                       TRUE, TRUE, 0);
+    controls = video_crt_shader_controls_create(panel_chip(panel));
+    watch_controls(controls, panel);
+    gtk_box_pack_start(GTK_BOX(box), controls, TRUE, TRUE, 0);
+    on_control_changed(NULL, panel);
+}
+
+
+/** \brief  A preset was applied: show its settings
+ *
+ * \param[in]   panel   panel
+ */
+static void on_preset_applied(GtkWidget *panel)
+{
+    sync_enable_check(panel);
+    /* the controls read their resources when created */
+    build_controls(panel);
 }
 
 
@@ -167,16 +191,8 @@ static void on_enable_toggled(GtkWidget *check, gpointer panel)
 static void on_reset_clicked(GtkWidget *button, gpointer panel)
 {
     const char *chip = panel_chip(GTK_WIDGET(panel));
-    char name[64];
-    int value;
-    int i;
 
-    for (i = 0; shader_resources[i] != NULL; i++) {
-        snprintf(name, sizeof name, "%s%s", chip, shader_resources[i]);
-        if (resources_get_default_value(name, &value) == 0) {
-            resources_set_int(name, value);
-        }
-    }
+    crt_shader_presets_reset(chip);
     /* the controls read their resources when created */
     build_controls(GTK_WIDGET(panel));
 }
@@ -192,12 +208,13 @@ static void on_reset_clicked(GtkWidget *button, gpointer panel)
 static void on_panel_map(GtkWidget *panel, gpointer data)
 {
     sync_enable_check(panel);
+    on_control_changed(NULL, panel);
 }
 
 
 /** \brief  Create the GPU CRT shader panel for one video chip
  *
- * "GPU CRT shader on", "Reset to defaults" and all the shader settings.
+ * "GPU CRT shader on", "Reset to defaults", the presets and all the shader settings.
  *
  * \param[in]   chip    video chip prefix
  *
@@ -210,6 +227,7 @@ GtkWidget *crt_shader_panel_create(const char *chip)
     GtkWidget *check;
     GtkWidget *reset;
     GtkWidget *box;
+    GtkWidget *presets;
 
     panel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     g_object_set_data_full(G_OBJECT(panel), "Chip", g_strdup(chip), g_free);
@@ -228,6 +246,10 @@ GtkWidget *crt_shader_panel_create(const char *chip)
     g_signal_connect(reset, "clicked", G_CALLBACK(on_reset_clicked), panel);
     gtk_box_pack_end(GTK_BOX(top), reset, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(panel), top, FALSE, FALSE, 0);
+
+    presets = crt_shader_presets_create(chip, on_preset_applied, panel);
+    g_object_set_data(G_OBJECT(panel), "Presets", presets);
+    gtk_box_pack_start(GTK_BOX(panel), presets, FALSE, FALSE, 0);
 
     gtk_box_pack_start(GTK_BOX(panel), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL),
                        FALSE, FALSE, 0);
@@ -276,6 +298,33 @@ static void on_destroy(GtkWidget *window, gpointer data)
 }
 
 
+/** \brief  Highest panel that fits on the emulator window's monitor
+ *
+ * \param[in]   parent  emulator window or NULL
+ *
+ * \return  height, leaving room for the title bar and the note
+ */
+static int max_panel_height(GtkWindow *parent)
+{
+    GdkDisplay *display = gdk_display_get_default();
+    GdkWindow *window = parent != NULL ? gtk_widget_get_window(GTK_WIDGET(parent)) : NULL;
+    GdkMonitor *monitor = NULL;
+    GdkRectangle area;
+
+    if (window != NULL) {
+        monitor = gdk_display_get_monitor_at_window(display, window);
+    }
+    if (monitor == NULL) {
+        monitor = gdk_display_get_monitor(display, 0);
+    }
+    if (monitor == NULL) {
+        return 800;
+    }
+    gdk_monitor_get_workarea(monitor, &area);
+    return area.height > 420 ? area.height - 120 : 300;
+}
+
+
 /** \brief  Show the GPU CRT shader window, or bring it to the front
  *
  * Controls the video chip of the emulator window that is active now.
@@ -285,6 +334,7 @@ void crt_shader_window_show(void)
     GtkWidget *vbox;
     GtkWidget *panel;
     GtkWidget *note;
+    GtkWidget *scroll;
     GtkWindow *parent;
     const char *chip;
     char title[64];
@@ -311,7 +361,14 @@ void crt_shader_window_show(void)
     gtk_container_add(GTK_CONTAINER(shader_window), vbox);
 
     panel = crt_shader_panel_create(chip);
-    gtk_box_pack_start(GTK_BOX(vbox), panel, TRUE, TRUE, 0);
+    /* as tall as the settings, but scrolling when the screen is too low */
+    scroll = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(scroll), FALSE);
+    gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(scroll), TRUE);
+    gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scroll), max_panel_height(parent));
+    gtk_container_add(GTK_CONTAINER(scroll), panel);
+    gtk_box_pack_start(GTK_BOX(vbox), scroll, TRUE, TRUE, 0);
     g_signal_connect(shader_window, "focus-in-event", G_CALLBACK(on_focus_in), panel);
 
     note = gtk_label_new("Changes show at once. Keep them with Settings \u2192 Save settings.");

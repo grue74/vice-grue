@@ -65,6 +65,16 @@
  * $VICERES VDCCRTShaderEdgeBow      x128
  * $VICERES VICCRTShaderEdgeBow      xvic
  * $VICERES VICIICRTShaderEdgeBow    x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
+ * $VICERES CrtcCRTShaderCylinder           xpet xcbm2
+ * $VICERES TEDCRTShaderCylinder            xplus4
+ * $VICERES VDCCRTShaderCylinder            x128
+ * $VICERES VICCRTShaderCylinder            xvic
+ * $VICERES VICIICRTShaderCylinder          x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
+ * $VICERES CrtcCRTShaderDamperWires        xpet xcbm2
+ * $VICERES TEDCRTShaderDamperWires         xplus4
+ * $VICERES VDCCRTShaderDamperWires         x128
+ * $VICERES VICCRTShaderDamperWires         xvic
+ * $VICERES VICIICRTShaderDamperWires       x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
  * $VICERES CrtcCRTShaderBloom       xpet xcbm2
  * $VICERES TEDCRTShaderBloom        xplus4
  * $VICERES VDCCRTShaderBloom        x128
@@ -291,6 +301,23 @@ static const vice_gtk3_combo_entry_int_t mask_sizes[] = {
 };
 
 
+/** \brief  Shapes of the curved screen */
+static const vice_gtk3_combo_entry_int_t screen_shapes[] = {
+    { "Curved both ways",                    0 },
+    { "Curved sideways only (Trinitron)",    1 },
+    VICE_GTK3_COMBO_ENTRY_INT_LIST_END
+};
+
+
+/** \brief  Damper wires of an aperture grille */
+static const vice_gtk3_combo_entry_int_t damper_wires[] = {
+    { "None",                       0 },
+    { "One (small tubes)",          1 },
+    { "Two (larger tubes)",         2 },
+    VICE_GTK3_COMBO_ENTRY_INT_LIST_END
+};
+
+
 /** \brief  Phosphor mask bent with the curvature */
 static const vice_gtk3_combo_entry_int_t mask_bends[] = {
     { "Straight",                 0 },
@@ -355,6 +382,7 @@ static void update_sensitivity(GtkWidget *grid)
 {
     GtkWidget *monitor = g_object_get_data(G_OBJECT(grid), "MonitorCombo");
     GtkWidget *mask_type = g_object_get_data(G_OBJECT(grid), "MaskTypeCombo");
+    GtkWidget *damper = g_object_get_data(G_OBJECT(grid), "DamperCombo");
     GPtrArray *mask_controls = g_object_get_data(G_OBJECT(grid), "MaskControls");
     GPtrArray *colour_controls = g_object_get_data(G_OBJECT(grid), "ColourControls");
     gboolean colour;
@@ -371,6 +399,8 @@ static void update_sensitivity(GtkWidget *grid)
     for (i = 0; i < mask_controls->len; i++) {
         set_row_sensitive(g_ptr_array_index(mask_controls, i), colour && mask_on);
     }
+    /* only an aperture grille has damper wires */
+    set_row_sensitive(damper, colour && gtk_combo_box_get_active(GTK_COMBO_BOX(mask_type)) == 1);
     for (i = 0; i < colour_controls->len; i++) {
         set_row_sensitive(g_ptr_array_index(colour_controls, i), colour);
     }
@@ -511,6 +541,8 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
     GtkWidget *curved;
     GtkWidget *curvature;
     GtkWidget *edge_bow;
+    GtkWidget *shape;
+    GtkWidget *damper;
     GtkWidget *monitor;
     GtkWidget *mask_type;
     GtkWidget *afterglow;
@@ -564,6 +596,14 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
                                   "%sCRTShaderCurvature", chip);
     g_signal_connect(curved, "toggled", G_CALLBACK(on_curved_toggled), curvature);
     on_curved_toggled(curved, curvature);
+
+    shape = add_shader_combo(lay, "Screen shape",
+            "Most tubes curve both ways. Sony's Trinitron tubes (PVM, BVM, many TVs and "
+            "monitors) are part of a cylinder: curved from side to side, straight from "
+            "top to bottom.",
+            "%sCRTShaderCylinder", screen_shapes, chip);
+    g_signal_connect(curved, "toggled", G_CALLBACK(on_curved_toggled), shape);
+    on_curved_toggled(curved, shape);
 
     edge_bow = add_shader_slider(lay, "Edge bow (%)",
                                  "Bends the edge of the picture further than the picture itself: "
@@ -622,6 +662,12 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
             "that light over the gaps, so highlights stay bright and the mask fades in "
             "them, as on a real tube. 0 = the mask darkens highlights.",
             "%sCRTShaderBloom", chip));
+    damper = add_shader_combo(lay, "Damper wires",
+            "The aperture grille's stripes are held still by one or two very thin "
+            "horizontal wires, seen as faint dark lines on a bright picture: one about "
+            "two thirds down on small tubes, two on larger ones.",
+            "%sCRTShaderDamperWires", damper_wires, chip);
+    g_object_set_data(G_OBJECT(lay->grid), "DamperCombo", damper);
     g_object_set_data_full(G_OBJECT(lay->grid), "MaskControls", mask_controls,
                            (GDestroyNotify)g_ptr_array_unref);
     g_signal_connect(mask_type, "changed", G_CALLBACK(on_mask_type_changed), lay->grid);

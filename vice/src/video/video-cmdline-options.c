@@ -269,6 +269,9 @@ static const char * const cname_chip_gloptions[] =
     "-", "crtshadersvideolumanoise", "CRTShaderSVideoLumaNoise",
     "-", "crtshadersvideochromanoise", "CRTShaderSVideoChromaNoise",
     "-", "crtshadersvideojitter", "CRTShaderSVideoJitter",
+    "-", "crtshadercylinder", "CRTShaderCylinder",
+    "+", "crtshadercylinder", "CRTShaderCylinder",
+    "-", "crtshaderdamperwires", "CRTShaderDamperWires",
     NULL
 };
 #endif
@@ -423,6 +426,15 @@ static cmdline_option_t cmdline_options_chip_gloptions[] =
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
       "<0-100>", "GPU CRT shader: S-Video random line offset" },
+    { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+      NULL, NULL, NULL, (resource_value_t)1,
+      NULL, "GPU CRT shader: screen curved sideways only (cylindrical, like a Trinitron)" },
+    { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+      NULL, NULL, NULL, (resource_value_t)0,
+      NULL, "GPU CRT shader: screen curved both ways" },
+    { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, NULL, NULL,
+      "<0-2>", "GPU CRT shader: damper wires across the aperture grille" },
     CMDLINE_LIST_END
 };
 #endif
