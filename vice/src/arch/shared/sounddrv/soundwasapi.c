@@ -2,7 +2,7 @@
  * soundwasapi.c - Implementation of the WASAPI sound device (Windows).
  *
  * Written by
- *  vice-gsync contributors
+ *  vice-grue contributors
  *
  * This file is part of VICE, the Versatile Commodore Emulator.
  * See README for copyright notice.

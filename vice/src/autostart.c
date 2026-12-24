@@ -2096,7 +2096,7 @@ int autostart_tape(const char *file_name, const char *program_name,
         log_message(autostart_log,
                     "Attached file `%s' as a tape image on unit #%u.", file_name, tapeunit);
 
-        /* vice-gsync: a T64 with several files is only mounted when no
+        /* vice-grue: a T64 with several files is only mounted when no
            program was asked for, so the user picks one with LOAD"NAME" (or
            LOAD for the first one). Attaching a T64 already turned the tape
            traps on and pressed PLAY (tape.c). A T64 with one file is

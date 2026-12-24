@@ -1,4 +1,4 @@
-# vice-gsync WebAssembly
+# vice-grue WebAssembly
 
 Opt-in browser builds of the cycle-exact `x64sc` and fast `x64` C64 emulators.
 Requires macOS or Linux (arm64/x64), Python 3.10+, Git, curl, tar, shasum, make, Autoconf,

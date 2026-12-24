@@ -176,7 +176,7 @@ static void on_start(GMarkupParseContext *ctx, const char *element,
         if (st->p->level > st->build_level) {
             set_error(error, "this profile needs a newer VICE%s%s (profile level %d, "
                       "this VICE reads up to level %d)",
-                      st->p->release != NULL ? ": vice-gsync " : "",
+                      st->p->release != NULL ? ": vice-grue " : "",
                       st->p->release != NULL ? st->p->release : "",
                       st->p->level, st->build_level);
             return;
@@ -300,7 +300,7 @@ void sid_profile_file_free(sid_profile_file_t *profile)
 char *sid_profile_file_to_xml(const sid_profile_file_t *profile)
 {
     GString *s = g_string_new("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                              "<!-- VICE (vice-gsync) reSIDfp 6581 chip profile: Settings > Audio > SID\n"
+                              "<!-- VICE (vice-grue) reSIDfp 6581 chip profile: Settings > Audio > SID\n"
                               "     (or the VSID SID panel), \"6581 profile\", Import... -->\n");
     gchar **pairs;
     char *t;

@@ -847,7 +847,7 @@ if test x"$is_win32" = "xyes" -o x"$is_win32_gtk3" = "xyes"; then
   fi
 
   dnl HardSID on Windows: the "HardSID USB" engine (--enable-hardsidusb, below);
-  dnl the old driver through the vendor's hardsid.dll was removed (vice-gsync).
+  dnl the old driver through the vendor's hardsid.dll was removed (vice-grue).
   if test x"$enable_parsid" = "xyes"; then
     AC_DEFINE(HAVE_PARSID,,[Support for ParSID.])
     AM_CONDITIONAL(HAVE_PARSID, true)

@@ -1,7 +1,7 @@
-# vice-gsync: changes to VICE in this fork
+# vice-grue: changes to VICE in this fork
 
-This fork (`grue74/vice-gsync`) is upstream VICE (`VICE-Team/svn-mirror`,
-`main`) plus the changes below. Each section says **what** was changed and
+This fork (`grue74/vice-grue`, called `vice-gsync` up to v3.10-gsync-33) is
+upstream VICE (`VICE-Team/svn-mirror`, `main`) plus the changes below. Each section says **what** was changed and
 **why**. `main` is kept as upstream `main` with these branches merged in (later
 work, such as the x64 CPU turbo, is committed on `main` directly):
 
@@ -16,7 +16,7 @@ To update from upstream: `git fetch upstream && git merge upstream/main`.
 ### Topic sets in `muhmi/vice-gsync`
 
 `muhmi/vice-gsync` `main` contains these topic commits in addition to
-`grue74/vice-gsync` `main`. Topic names identify the recorded commits after their
+`grue74/vice-grue` `main`. Topic names identify the recorded commits after their
 merged branches are removed.
 `python3 tools/check-fork-topics.py` (run in CI) verifies that every recorded
 commit is an ancestor of the checked commit and each topic has one row. Any
@@ -1931,7 +1931,7 @@ folder that never appears gives five retries 1..5 s apart and then the old
 (`C:\msys64` or `MSYS2_ROOT`) and runs `vice/build/windows/build.sh` in its
 MINGW64 shell: `--deps` installs the MSYS2 packages (pacman), then the same
 autogen / configure (the release options) / build steps in `vice\out\windows`,
-and `make bindist` to a ready-to-run folder `GTK3VICE-3.10-local-win64`
+and `make bindist` to a ready-to-run folder `GTK3VICE-3.11-local-win64`
 (`--name`, `--no-dist`, `--clean`). README: "Build on Windows".
 A committed `.gitattributes` now keeps every clone LF, whatever
 `core.autocrlf` says: Git for Windows checks out CRLF by default, and VICE's

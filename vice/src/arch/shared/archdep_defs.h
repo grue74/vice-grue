@@ -142,7 +142,7 @@
 # define ARCHDEP_USE_SDL
 #endif
 
-/* vice-gsync: the fork keeps its settings in its own file (vice-grue.ini,
+/* vice-grue: the fork keeps its settings in its own file (vice-grue.ini,
  * vice-gruerc ...), so it never writes its settings into upstream VICE's.
  * ARCHDEP_VICERC_UPSTREAM_NAME is upstream's name: when the fork's own file
  * doesn't exist yet, resources_load() reads upstream's once (see resources.c).

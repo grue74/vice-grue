@@ -132,6 +132,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--install-deps", action="store_true")
     parser.add_argument("--jobs", type=int, default=2)
+    # vice-gsync: the name muhmi/vice-gsync's releases and Homebrew tap use
+    parser.add_argument("--project", default="vice-gsync", help="first part of the package name")
     args = parser.parse_args()
     system = platform.system()
     arch = {"arm64": "arm64", "aarch64": "arm64", "x86_64": "amd64"}[platform.machine()]
@@ -150,7 +152,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     sha = subprocess.check_output(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, text=True).strip()
-    name = f"vice-gsync-{version()}-{'macos' if system == 'Darwin' else 'linux'}-{arch}-{sha}"
+    name = f"{args.project}-{version()}-{'macos' if system == 'Darwin' else 'linux'}-{arch}-{sha}"
     asset = (macos if system == "Darwin" else linux)(output, name, args.jobs)
     run(sys.executable, str(Path(__file__).with_name("smoke-package.py")), str(asset))
     if system == "Darwin":

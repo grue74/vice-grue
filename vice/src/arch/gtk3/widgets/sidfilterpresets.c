@@ -1376,7 +1376,7 @@ static void on_export_clicked(GtkWidget *button, gpointer data)
     {
         GtkWidget *note = gtk_label_new(
                 "Saves the reSIDfp 6581 filter settings of a SID as a profile file that\n"
-                "others can import (vice-gsync " SID_PROFILE_RELEASE " or newer).");
+                "others can import (vice-grue, or vice-gsync " SID_PROFILE_RELEASE " or newer).");
 
         gtk_label_set_xalign(GTK_LABEL(note), 0.0f);
         gtk_grid_attach(GTK_GRID(grid), note, 0, 0, 2, 1);

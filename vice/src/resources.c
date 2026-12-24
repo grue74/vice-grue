@@ -1362,7 +1362,7 @@ static int load_resource_file(const char *fname)
     return err ? RESERR_FILE_INVALID : 0;
 }
 
-/* vice-gsync: upstream VICE's settings file name in the same directory as
+/* vice-grue: upstream VICE's settings file name in the same directory as
    `fname' (the fork's own name, ARCHDEP_VICERC_NAME, at its end), or NULL.
    Heap-allocated, free with lib_free().  */
 static char *upstream_resource_file_name(const char *fname)
@@ -1414,7 +1414,7 @@ int resources_load(const char *fname)
     if (fname == NULL) {
         if (vice_config_file == NULL) {
             default_name = default_resource_file_name();
-            /* vice-gsync: no settings of the fork's own yet: start from
+            /* vice-grue: no settings of the fork's own yet: start from
                upstream VICE's (read only; saving writes the fork's file) */
             if (archdep_access(default_name, ARCHDEP_ACCESS_R_OK) != 0) {
                 char *upstream = upstream_resource_file_name(default_name);

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to build and attach to (e.g. v3.10-gsync-18)
+        description: Existing release tag to build and attach to (e.g. v3.11-grue-34)
         required: true
         type: string
 
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   package:
-    if: github.repository == 'grue74/vice-gsync'
+    if: github.repository == 'grue74/vice-grue'
     name: ${{ matrix.name }} package
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -44,7 +44,7 @@ jobs:
           ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
           fetch-depth: 0
       - name: Build the package
-        run: python3 vice/build/github-actions/package-gtk3.py dist --install-deps --jobs 4
+        run: python3 vice/build/github-actions/package-gtk3.py dist --project vice-grue --install-deps --jobs 4
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}

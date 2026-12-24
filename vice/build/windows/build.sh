@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# build.sh - build the GTK3 VICE of vice-gsync on Windows (MSYS2 MINGW64)
+# build.sh - build the GTK3 VICE of vice-grue on Windows (MSYS2 MINGW64)
 #
 # Normally started by build.cmd next to it, which opens the MSYS2 MINGW64
 # shell. Run it after cloning and again after every `git pull`: it runs
@@ -13,11 +13,11 @@
 #   --deps          install the MSYS2 build packages first (pacman)
 #   --no-dist       build only (no ready-to-run folder)
 #   --clean         start from an empty build folder (reconfigure everything)
-#   --name NAME     folder name suffix: GTK3VICE-3.10-NAME-win64 (default: local)
+#   --name NAME     folder name suffix: GTK3VICE-VERSION-NAME-win64 (default: local)
 #   --jobs N        parallel compile jobs (default: number of CPUs)
 #   -h, --help      this text
 #
-# The result: vice/out/windows/GTK3VICE-3.10-local-win64/bin/x64sc.exe
+# The result: vice/out/windows/GTK3VICE-3.11-local-win64/bin/x64sc.exe
 # (the folder is made again on every build: don't run VICE from it while
 # building; copy it elsewhere to keep a build).
 
@@ -135,7 +135,7 @@ if [ "$clean" = yes ] && [ -d "$builddir" ]; then
     rm -rf "$builddir"
 fi
 mkdir -p "$builddir"
-# the options of the vice-gsync releases (FORK-CHANGES section 7)
+# the options of the vice-grue releases (FORK-CHANGES section 7)
 opts="--enable-gtk3ui --enable-x64 --disable-html-docs --disable-arch --with-libcurl"
 opts="$opts --with-flac --with-vorbis --enable-midi --enable-ethernet --with-gif"
 opts="$opts --with-mpg123 --with-fastsid"
@@ -164,9 +164,12 @@ make -C "$builddir" -j"$jobs"
 # --- 6. ready-to-run folder ------------------------------------------------------
 
 if [ "$dist" = yes ]; then
-    folder="GTK3VICE-3.10-$name-win64"
+    major=$(sed -n 's/^m4_define(vice_version_major, \([0-9]*\)).*/\1/p' "$vice/configure.ac")
+    minor=$(sed -n 's/^m4_define(vice_version_minor, \([0-9]*\)).*/\1/p' "$vice/configure.ac")
+    version="$major.$minor-$name"
+    folder="GTK3VICE-$version-win64"
     step "Making $folder (VICE with its DLLs and data)"
-    make -C "$builddir" bindist VICE_VERSION="3.10-$name"
+    make -C "$builddir" bindist VICE_VERSION="$version"
     step "Done"
     echo "Run:  $(cygpath -w "$builddir/$folder/bin/x64sc.exe")"
 else

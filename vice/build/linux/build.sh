@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# build.sh - build (and install) the GTK3 VICE of vice-gsync on Linux
+# build.sh - build (and install) the GTK3 VICE of vice-grue on Linux
 #
 # Run it after cloning and again after every `git pull`: it runs autogen.sh
 # when the generated build files are missing or older than their sources,

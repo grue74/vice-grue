@@ -229,7 +229,7 @@ def main():
     args = parser.parse_args()
     if (args.step or args.dry_run) and not args.visual:
         parser.error("--step and --dry-run require --visual")
-    output = args.output.resolve() if args.output else Path(tempfile.mkdtemp(prefix="vice-gsync-test-"))
+    output = args.output.resolve() if args.output else Path(tempfile.mkdtemp(prefix="vice-grue-test-"))
     output.mkdir(parents=True, exist_ok=True)
     print(f"Evidence: {output}", flush=True)
     if args.stats:

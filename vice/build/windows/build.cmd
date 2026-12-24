@@ -1,5 +1,5 @@
 @echo off
-rem build.cmd - build the GTK3 VICE of vice-gsync on Windows
+rem build.cmd - build the GTK3 VICE of vice-grue on Windows
 rem
 rem Needs MSYS2 (https://www.msys2.org), installed in C:\msys64 or set
 rem MSYS2_ROOT to its folder. Runs build.sh next to this file in the MSYS2
@@ -9,7 +9,7 @@ rem   build.cmd --deps      first time: install the MSYS2 build packages too
 rem   build.cmd             later, e.g. after git pull
 rem   build.cmd --help      all options
 rem
-rem The result: vice\out\windows\GTK3VICE-3.10-local-win64\bin\x64sc.exe
+rem The result: vice\out\windows\GTK3VICE-3.11-local-win64\bin\x64sc.exe
 
 setlocal
 if "%MSYS2_ROOT%"=="" set "MSYS2_ROOT=C:\msys64"

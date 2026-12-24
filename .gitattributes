@@ -1,4 +1,4 @@
-# vice-gsync: line endings for every clone, whatever core.autocrlf says.
+# vice-grue: line endings for every clone, whatever core.autocrlf says.
 # VICE's autotools build needs LF: Git for Windows checks files out with CRLF
 # by default, and then e.g. the infocontrib.h generator fails on vice.texi.
 * text=auto eol=lf

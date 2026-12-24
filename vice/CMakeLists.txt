@@ -15,7 +15,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-project(vice VERSION 3.10.0 LANGUAGES C CXX)
+project(vice VERSION 3.11.0 LANGUAGES C CXX)
 
 if(NOT MSVC)
     message(FATAL_ERROR "This CMake build is meant for MSVC. Use autotools (./autogen.sh && ./configure) elsewhere.")

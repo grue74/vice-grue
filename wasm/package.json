@@ -1,5 +1,5 @@
 {
-  "name": "vice-gsync-wasm",
+  "name": "vice-grue-wasm",
   "private": true,
   "type": "module",
   "devDependencies": {

@@ -50,7 +50,7 @@
  */
 #define SID_PROFILE_LEVEL 3
 
-/** \brief  First vice-gsync release with this level (written into exported
+/** \brief  First vice-grue release with this level (written into exported
  *          files, shown by older builds that refuse them): keep in step with
  *          SID_PROFILE_LEVEL */
 #define SID_PROFILE_RELEASE "3.10-gsync-28"

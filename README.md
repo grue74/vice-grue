@@ -1,11 +1,10 @@
-# vice-gsync: a personal fork of VICE
+# vice-grue: a personal fork of VICE
 
-## About this fork (vice-gsync)
+## About this fork (vice-grue)
 
-> **No G-Sync needed.** The name comes from the fork's first change, but
-> vice-gsync works on any display: a normal fixed-refresh monitor is fine, and
-> no G-Sync or FreeSync screen is required. The audio changes and the added
-> features work the same everywhere.
+> **Formerly vice-gsync.** Same fork, new name since VICE 3.11: it does much
+> more than G-Sync by now. It works on any display: a normal fixed-refresh
+> monitor is fine, and no G-Sync or FreeSync screen is required.
 
 This fork is upstream VICE with three kinds of changes:
 
@@ -18,7 +17,7 @@ This fork is upstream VICE with three kinds of changes:
 
 Details, reasons and settings for each change are in
 [FORK-CHANGES.md](FORK-CHANGES.md). Windows, macOS and Linux builds are on the
-[releases page](https://github.com/grue74/vice-gsync/releases). The fork keeps
+[releases page](https://github.com/grue74/vice-grue/releases). The fork keeps
 its settings in its own `vice-grue.ini` (`vice-gruerc` on Linux and macOS), so a
 stock VICE on the same computer keeps its `vice.ini`; on the first start the
 fork reads your existing `vice.ini` once.
@@ -109,15 +108,15 @@ to its folder) and [Git](https://git-scm.com), then in a Command Prompt or
 PowerShell:
 
 ```bat
-git clone https://github.com/grue74/vice-gsync.git
-cd vice-gsync
+git clone https://github.com/grue74/vice-grue.git
+cd vice-grue
 vice\build\windows\build.cmd --deps   & rem first time: installs the MSYS2 packages
 vice\build\windows\build.cmd          & rem later, e.g. after git pull
 ```
 
 It runs `autogen.sh` when needed, configures with the options of the releases
 in `vice\out\windows` and makes a ready-to-run folder with all DLLs:
-`vice\out\windows\GTK3VICE-3.10-local-win64\bin\x64sc.exe`. The folder is
+`vice\out\windows\GTK3VICE-3.11-local-win64\bin\x64sc.exe`. The folder is
 made again on every build, so copy it elsewhere to keep one. `--no-dist`
 only builds, `--clean` starts from an empty build folder, `--name NAME`
 changes the folder name; extra configure options go after `--`.
@@ -127,8 +126,8 @@ changes the folder name; extra configure options go after `--`.
 One script does it all, after cloning and again after every `git pull`:
 
 ```sh
-git clone https://github.com/grue74/vice-gsync.git
-cd vice-gsync
+git clone https://github.com/grue74/vice-grue.git
+cd vice-grue
 vice/build/linux/build.sh --deps    # first time on Debian/Ubuntu/Mint
 vice/build/linux/build.sh           # later, e.g. after git pull
 x64sc                               # installed in ~/.local/bin
@@ -152,7 +151,8 @@ the script runs that whenever it is missing or out of date. It builds in
 ### Build on macOS (GTK3)
 
 Prebuilt Apple Silicon releases are available through the
-[Homebrew tap](https://github.com/muhmi/homebrew-vice-gsync):
+[Homebrew tap](https://github.com/muhmi/homebrew-vice-gsync) of muhmi's fork, which
+keeps the old name:
 
 ```sh
 brew tap muhmi/vice-gsync

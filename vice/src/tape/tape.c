@@ -80,7 +80,7 @@ static int tape_is_initialized = 0;
 /* Tape traps to be installed.  */
 static const trap_t *tape_traps;
 
-/* vice-gsync: set when attaching a T64 turned the unit's traps on, so the
+/* vice-grue: set when attaching a T64 turned the unit's traps on, so the
    detach can turn them off again. */
 static int t64_traps_turned_on[TAPEPORT_MAX_PORTS];
 
@@ -595,7 +595,7 @@ static int tape_image_attach_internal(unsigned int unit, const char *name)
     switch (tape_image_dev[unit - 1]->type) {
         case TAPE_TYPE_T64:
             log_message(tape_log, "T64 image '%s' attached.", name);
-            /* vice-gsync: T64 only loads through the tape traps, so make it
+            /* vice-grue: T64 only loads through the tape traps, so make it
                usable right away: turn the traps on for this unit and press
                PLAY, then a plain LOAD (or LOAD"NAME") works. */
             {
