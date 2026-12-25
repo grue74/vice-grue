@@ -230,6 +230,9 @@ static gfxoutputdrv_format_t output_formats_to_test[] =
 #define AUDIO_BUFFER_SAMPLES        0x400
 #define AUDIO_BUFFER_MAX_CHANNELS   2
 
+/* recordings are always stereo: mono sound goes to both channels */
+#define AUDIO_FILE_CHANNELS         2
+
 typedef struct {
     uint8_t *data;
     int linesize;
@@ -801,7 +804,7 @@ static int mkv_write_header(void)
         mkv_string(&track, 0x86, "A_PCM/INT/LIT");
         memset(&sub, 0, sizeof(sub));
         mkv_float(&sub, 0xb5, (double)audio_input_sample_rate);     /* SamplingFrequency */
-        mkv_uint(&sub, 0x9f, (uint64_t)audio_input_channels);       /* Channels */
+        mkv_uint(&sub, 0x9f, AUDIO_FILE_CHANNELS);   /* Channels */
         mkv_uint(&sub, 0x6264, 16);                                 /* BitDepth */
         mkv_element(&track, 0xe1, &sub);            /* Audio */
         mkv_element(&el, 0xae, &track);
@@ -1016,7 +1019,7 @@ static int start_ffmpeg_executable(void)
     log_message(ffmpeg_log, "recording %dx%d video, %d Hz %d channel audio to '%s'",
                 video_enabled ? video_width : 0, video_enabled ? video_height : 0,
                 audio_enabled ? audio_input_sample_rate : 0,
-                audio_enabled ? audio_input_channels : 0, outfilename);
+                audio_enabled ? AUDIO_FILE_CHANNELS : 0, outfilename);
     return 0;
 }
 
@@ -1087,10 +1090,11 @@ static int ffmpegexe_soundmovie_encode(soundmovie_buffer_t *audio_in)
 {
     int frames;
     int64_t ts;
+    int i;
     const void *data = audio_in->buffer;
+    static int16_t stereo[AUDIO_BUFFER_SAMPLES * AUDIO_FILE_CHANNELS];
 #ifdef WORDS_BIGENDIAN
     static int16_t swapped[AUDIO_BUFFER_SAMPLES * AUDIO_BUFFER_MAX_CHANNELS];
-    int i;
 #endif
 
     if (!ffmpeg_running || ffmpeg_failed || !audio_enabled || audio_in->used <= 0) {
@@ -1106,9 +1110,18 @@ static int ffmpegexe_soundmovie_encode(soundmovie_buffer_t *audio_in)
     }
     data = swapped;
 #endif
+    if (audio_input_channels == 1) {
+        const int16_t *mono = data;
+
+        for (i = 0; i < frames; i++) {
+            stereo[i * 2] = mono[i];
+            stereo[i * 2 + 1] = mono[i];
+        }
+        data = stereo;
+    }
     ts = (int64_t)((audio_samples_written * MKV_TICKS_PER_SECOND + (uint64_t)audio_input_sample_rate / 2)
                    / (uint64_t)audio_input_sample_rate);
-    if (mkv_write_block(MKV_TRACK_AUDIO, ts, data, (size_t)frames * audio_input_channels * sizeof(int16_t)) < 0) {
+    if (mkv_write_block(MKV_TRACK_AUDIO, ts, data, (size_t)frames * AUDIO_FILE_CHANNELS * sizeof(int16_t)) < 0) {
         audio_in->used = 0;
         return -1;
     }

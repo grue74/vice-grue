@@ -1849,6 +1849,10 @@ zips: with ffmpeg, and plain. Its source archives go on the release page.
 The matroska format is called mkv in the list, and its files are `.mkv` (the
 file name used the format's name); "matroska" in a settings file still works.
 
+Sound of ffmpeg recordings: always stereo. Mono sound (one SID, or Settings >
+Audio output mode mono) goes to left and right at the same level. The default
+bit rate is 192 kbit/s (was 64).
+
 Video resolution (the ffmpeg driver):
 - "Resolution" on the video page of the recording dialog, resource
   `VideoRecordSize` (`-videorecordsize <0-8>`): 0 automatic (as before), 4:3
