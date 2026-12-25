@@ -35,9 +35,9 @@ cbuffer params : register(b0)
     float hscale;
     float cylinder;
     float damper;
+    float damper_strength;
     float damper_pad0;
     float damper_pad1;
-    float damper_pad2;
 };
 Texture2D<float4> frame0 : register(t0);
 Texture2D<float4> frame1 : register(t1);
@@ -284,7 +284,7 @@ float4 ps_screen(float4 pos : SV_Position) : SV_Target
            in the glass (halation) comes on top. */
         float wire = (damper > 1.5 ? abs(c.y) : c.y) - 1.0 / 3.0;
         float w = wire * size.y * 0.5 / max(size.y * 0.0004, 0.6);
-        lit *= 1.0 - 0.25 * exp(-0.5 * w * w);
+        lit *= 1.0 - damper_strength * exp(-0.5 * w * w);
     }
     if (halation > 0.0) lit = lerp(lit, glow_at(s) * vig, halation);
     lit *= tint;

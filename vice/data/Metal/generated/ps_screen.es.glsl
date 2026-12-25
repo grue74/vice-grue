@@ -39,9 +39,9 @@ layout(std140) uniform params
     highp float hscale;
     highp float cylinder;
     highp float damper;
+    highp float damper_strength;
     highp float damper_pad0;
     highp float damper_pad1;
-    highp float damper_pad2;
 } _79;
 
 uniform highp sampler2D SPIRV_Cross_CombinedhistorySPIRV_Cross_DummySampler;
@@ -282,7 +282,7 @@ highp vec4 _ps_screen(inout highp vec4 pos)
     {
         highp float wire = ((_79.damper > 1.5) ? abs(c.y) : c.y) - 0.3333333432674407958984375;
         highp float w = ((wire * size.y) * 0.5) / max(size.y * 0.00039999998989515006542205810546875, 0.60000002384185791015625);
-        lit *= (1.0 - (0.25 * exp(((-0.5) * w) * w)));
+        lit *= (1.0 - (_79.damper_strength * exp(((-0.5) * w) * w)));
     }
     if (_79.halation > 0.0)
     {
@@ -290,8 +290,8 @@ highp vec4 _ps_screen(inout highp vec4 pos)
         lit = mix(lit, glow_at(param_7) * vig, vec3(_79.halation));
     }
     lit *= _79.tint;
-    bvec3 _1067 = bvec3(inside);
-    highp vec3 outside = vec3(_1067.x ? vec3(0.0).x : _79.bg.xyz.x, _1067.y ? vec3(0.0).y : _79.bg.xyz.y, _1067.z ? vec3(0.0).z : _79.bg.xyz.z);
+    bvec3 _1069 = bvec3(inside);
+    highp vec3 outside = vec3(_1069.x ? vec3(0.0).x : _79.bg.xyz.x, _1069.y ? vec3(0.0).y : _79.bg.xyz.y, _1069.z ? vec3(0.0).z : _79.bg.xyz.z);
     highp vec3 rgb = pow(clamp(lit, vec3(0.0), vec3(1.0)), vec3(1.0 / _79.gamma));
     return vec4(mix(outside, rgb, vec3(mask)), 1.0);
 }
@@ -300,6 +300,6 @@ void main()
 {
     highp vec4 pos = gl_FragCoord;
     highp vec4 param = pos;
-    highp vec4 _1099 = _ps_screen(param);
-    _entryPointOutput = _1099;
+    highp vec4 _1101 = _ps_screen(param);
+    _entryPointOutput = _1101;
 }

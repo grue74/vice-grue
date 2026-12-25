@@ -575,6 +575,7 @@ static void metal_worker(void *job_data, void *pool_data)
             p->mask_bend = (float)config->crt_shader_mask_bend;
             p->cylinder = (float)config->crt_shader_cylinder;
             p->damper = crt_shader_damper_wires(&mask, config->crt_shader_damper_wires);
+            p->damper_strength = (float)config->crt_shader_damper_strength / 100.0f;
             p->halation = config->crt_shader_halation * 0.005f;
             p->vignette = config->crt_shader_vignette * 0.01f;
             p->hscale = buffer->hscale;

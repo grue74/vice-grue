@@ -49,9 +49,9 @@ struct params
     float hscale;
     float cylinder;
     float damper;
+    float damper_strength;
     float damper_pad0;
     float damper_pad1;
-    float damper_pad2;
 };
 
 struct vice_crt_ps_screen_out
@@ -299,7 +299,7 @@ float4 _ps_screen(thread const float4& pos, texture2d<float> history, constant p
     {
         float wire = ((_79.damper > 1.5) ? abs(c.y) : c.y) - 0.3333333432674407958984375;
         float w = ((wire * size.y) * 0.5) / fast::max(size.y * 0.00039999998989515006542205810546875, 0.60000002384185791015625);
-        lit *= (1.0 - (0.25 * exp(((-0.5) * w) * w)));
+        lit *= (1.0 - (_79.damper_strength * exp(((-0.5) * w) * w)));
     }
     if (_79.halation > 0.0)
     {

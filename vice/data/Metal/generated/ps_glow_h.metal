@@ -42,9 +42,9 @@ struct params
     float hscale;
     float cylinder;
     float damper;
+    float damper_strength;
     float damper_pad0;
     float damper_pad1;
-    float damper_pad2;
 };
 
 struct vice_crt_ps_glow_h_out

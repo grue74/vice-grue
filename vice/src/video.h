@@ -239,6 +239,7 @@ struct video_render_config_s {
     int crt_shader_edge_bow;       /* <CHIP>CRTShaderEdgeBow, 0..100 %: extra curvature of the edge */
     int crt_shader_cylinder;       /* <CHIP>CRTShaderCylinder, 1 = curved sideways only (Trinitron) */
     int crt_shader_damper_wires;   /* <CHIP>CRTShaderDamperWires, wires across an aperture grille, 0..2 */
+    int crt_shader_damper_strength;    /* <CHIP>CRTShaderDamperStrength, how dark they are, 0..100 % */
     int crt_shader_scanlines;      /* <CHIP>CRTShaderScanlines, 0..100 % */
     int crt_shader_beam_width;     /* <CHIP>CRTShaderBeamWidth, scanline thickness, 0..100 % */
     int crt_shader_beam_grow;      /* <CHIP>CRTShaderBeamGrow, widening of bright lines, 0..100 % */

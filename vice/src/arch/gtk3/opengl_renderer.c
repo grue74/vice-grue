@@ -947,6 +947,7 @@ static void crt_screen_pass_rect(video_canvas_t *canvas, context_t *context, flo
     constants.mask_bend = (float)config->crt_shader_mask_bend;
     constants.cylinder = (float)config->crt_shader_cylinder;
     constants.damper = crt_shader_damper_wires(&mask, config->crt_shader_damper_wires);
+    constants.damper_strength = (float)config->crt_shader_damper_strength / 100.0f;
     constants.halation = config->crt_shader_halation * 0.005f;
     constants.vignette = config->crt_shader_vignette * 0.01f;
     constants.convergence = mono ? 0 : config->crt_shader_convergence * 0.01f;

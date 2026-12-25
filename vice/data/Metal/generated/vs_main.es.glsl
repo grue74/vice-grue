@@ -37,9 +37,9 @@ layout(std140) uniform params
     float hscale;
     float cylinder;
     float damper;
+    float damper_strength;
     float damper_pad0;
     float damper_pad1;
-    float damper_pad2;
 } _55;
 
 vec4 _vs_main(uint id)

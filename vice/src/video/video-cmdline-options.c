@@ -272,6 +272,7 @@ static const char * const cname_chip_gloptions[] =
     "-", "crtshadercylinder", "CRTShaderCylinder",
     "+", "crtshadercylinder", "CRTShaderCylinder",
     "-", "crtshaderdamperwires", "CRTShaderDamperWires",
+    "-", "crtshaderdamperstrength", "CRTShaderDamperStrength",
     NULL
 };
 #endif
@@ -435,6 +436,9 @@ static cmdline_option_t cmdline_options_chip_gloptions[] =
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
       "<0-2>", "GPU CRT shader: damper wires across the aperture grille" },
+    { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, NULL, NULL,
+      "<0-100>", "GPU CRT shader: how dark the damper wires are (%)" },
     CMDLINE_LIST_END
 };
 #endif

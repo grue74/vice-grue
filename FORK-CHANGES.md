@@ -1268,6 +1268,8 @@ then pixel-identical to before, tested headless for every mask type):
 - `<CHIP>CRTShaderDamperWires` (`-<chip>crtshaderdamperwires 0-2`): the faint
   shadows of the wires across an aperture grille, one two thirds down or two
   at a third and two thirds. Only with the aperture grille.
+- `<CHIP>CRTShaderDamperStrength` (`-<chip>crtshaderdamperstrength 0-100`,
+  default 25): how dark they are, in per cent.
 
 The controls window scrolls when the screen is too low for it.
 

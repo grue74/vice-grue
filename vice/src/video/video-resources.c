@@ -602,6 +602,16 @@ static int set_crt_shader_damper_wires(int val, void *canvas)
     return 0;
 }
 
+/* GPU CRT shader: how dark the damper wires are (%) */
+static int set_crt_shader_damper_strength(int val, void *canvas)
+{
+    if (val < 0 || val > 100) {
+        return -1;
+    }
+    ((video_canvas_t *)canvas)->videoconfig->crt_shader_damper_strength = val;
+    return 0;
+}
+
 /* GPU CRT shader: scanline strength (%) */
 static int set_crt_shader_scanlines(int val, void *canvas)
 {
@@ -889,6 +899,7 @@ static const char * const vname_chip_gloptions_int[] = {
     "CRTShaderSVideoJitter",
     "CRTShaderCylinder",
     "CRTShaderDamperWires",
+    "CRTShaderDamperStrength",
     NULL };
 
 /** \brief  Resource registration template for "${CHIP}AspectMode"
@@ -942,6 +953,7 @@ static resource_int_t resources_chip_gloptions_int[] =
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_svideo_jitter, NULL },
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_cylinder, NULL },
     { NULL, 0                     , RES_EVENT_NO, NULL, NULL, set_crt_shader_damper_wires, NULL },
+    { NULL, 25                    , RES_EVENT_NO, NULL, NULL, set_crt_shader_damper_strength, NULL },
     RESOURCE_INT_LIST_END
 };
 
@@ -1612,6 +1624,7 @@ int video_resources_chip_init(const char *chipname,
         resources_chip_gloptions_int[38].value_ptr = &((*canvas)->videoconfig->crt_shader_svideo_jitter);
         resources_chip_gloptions_int[39].value_ptr = &((*canvas)->videoconfig->crt_shader_cylinder);
         resources_chip_gloptions_int[40].value_ptr = &((*canvas)->videoconfig->crt_shader_damper_wires);
+        resources_chip_gloptions_int[41].value_ptr = &((*canvas)->videoconfig->crt_shader_damper_strength);
 
         /* beam simulation persistence/decay: the fork's VIC-II defaults */
         resources_chip_gloptions_int[7].factory_value = 50;

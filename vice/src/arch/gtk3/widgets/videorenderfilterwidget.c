@@ -75,6 +75,11 @@
  * $VICERES VDCCRTShaderDamperWires         x128
  * $VICERES VICCRTShaderDamperWires         xvic
  * $VICERES VICIICRTShaderDamperWires       x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
+ * $VICERES CrtcCRTShaderDamperStrength      xpet xcbm2
+ * $VICERES TEDCRTShaderDamperStrength       xplus4
+ * $VICERES VDCCRTShaderDamperStrength       x128
+ * $VICERES VICCRTShaderDamperStrength       xvic
+ * $VICERES VICIICRTShaderDamperStrength     x64 x64sc xscpu64 xdtv64 x128 xcbm5x0
  * $VICERES CrtcCRTShaderBloom       xpet xcbm2
  * $VICERES TEDCRTShaderBloom        xplus4
  * $VICERES VDCCRTShaderBloom        x128
@@ -385,8 +390,10 @@ static void update_sensitivity(GtkWidget *grid)
     GtkWidget *damper = g_object_get_data(G_OBJECT(grid), "DamperCombo");
     GPtrArray *mask_controls = g_object_get_data(G_OBJECT(grid), "MaskControls");
     GPtrArray *colour_controls = g_object_get_data(G_OBJECT(grid), "ColourControls");
+    GtkWidget *damper_strength = g_object_get_data(G_OBJECT(grid), "DamperStrength");
     gboolean colour;
     gboolean mask_on;
+    gboolean grille;
     guint i;
 
     if (monitor == NULL || mask_type == NULL || mask_controls == NULL || colour_controls == NULL) {
@@ -400,14 +407,16 @@ static void update_sensitivity(GtkWidget *grid)
         set_row_sensitive(g_ptr_array_index(mask_controls, i), colour && mask_on);
     }
     /* only an aperture grille has damper wires */
-    set_row_sensitive(damper, colour && gtk_combo_box_get_active(GTK_COMBO_BOX(mask_type)) == 1);
+    grille = colour && gtk_combo_box_get_active(GTK_COMBO_BOX(mask_type)) == 1;
+    set_row_sensitive(damper, grille);
+    set_row_sensitive(damper_strength, grille && gtk_combo_box_get_active(GTK_COMBO_BOX(damper)) > 0);
     for (i = 0; i < colour_controls->len; i++) {
         set_row_sensitive(g_ptr_array_index(colour_controls, i), colour);
     }
 }
 
 
-/** \brief  Handler for the 'changed' event of the phosphor mask type combo box
+/** \brief  Handler for the 'changed' event of the mask type and damper wires combo boxes
  *
  * \param[in]   combo   combo box
  * \param[in]   grid    controls grid
@@ -666,9 +675,14 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
     damper = add_shader_combo(lay, "Damper wires",
             "The aperture grille's stripes are held still by one or two very thin "
             "horizontal wires, seen as faint dark lines on a bright picture: one about "
-            "two thirds down on small tubes, two on larger ones.",
+            "two thirds down on small tubes, two on larger ones. None hides them.",
             "%sCRTShaderDamperWires", damper_wires, chip);
     g_object_set_data(G_OBJECT(lay->grid), "DamperCombo", damper);
+    g_object_set_data(G_OBJECT(lay->grid), "DamperStrength",
+            add_shader_slider(lay, "Damper wire strength (%)",
+            "How dark the damper wires are. 0 = invisible, 25 = faint, 100 = darkest.",
+            "%sCRTShaderDamperStrength", chip));
+    g_signal_connect(damper, "changed", G_CALLBACK(on_mask_type_changed), lay->grid);
     g_object_set_data_full(G_OBJECT(lay->grid), "MaskControls", mask_controls,
                            (GDestroyNotify)g_ptr_array_unref);
     g_signal_connect(mask_type, "changed", G_CALLBACK(on_mask_type_changed), lay->grid);

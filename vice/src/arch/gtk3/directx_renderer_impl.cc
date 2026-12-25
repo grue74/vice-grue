@@ -953,7 +953,8 @@ static void shader_set_constants(vice_directx_renderer_context_t *context, video
     constants->hscale = (float)context->hscale;
     constants->cylinder = (float)config->crt_shader_cylinder;
     constants->damper = crt_shader_damper_wires(&mask, config->crt_shader_damper_wires);
-    constants->damper_pad[0] = constants->damper_pad[1] = constants->damper_pad[2] = 0.0f;
+    constants->damper_strength = (float)config->crt_shader_damper_strength / 100.0f;
+    constants->damper_pad[0] = constants->damper_pad[1] = 0.0f;
     constants->halation = (float)config->crt_shader_halation * (0.5f / 100.0f);
     constants->vignette = (float)config->crt_shader_vignette / 100.0f;
 

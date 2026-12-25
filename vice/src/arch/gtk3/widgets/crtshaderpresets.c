@@ -62,6 +62,7 @@ static const char * const shader_resources[] = {
     "MaskSize",
     "MaskBend",
     "DamperWires",
+    "DamperStrength",
     "Bloom",
     "Halation",
     "Vignette",

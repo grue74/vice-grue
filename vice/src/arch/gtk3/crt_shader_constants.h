@@ -14,7 +14,8 @@ typedef struct {
     float hscale;                   /* frame samples per emulated pixel across, 2 = S-Video, 0 = 1 */
     float cylinder;                 /* 1 = curved sideways only (Trinitron), 0 = both ways */
     float damper;                   /* damper wires of an aperture grille: 0, 1 or 2 */
-    float damper_pad[3];
+    float damper_strength;          /* how dark their shadow is, 0..1 */
+    float damper_pad[2];
 } crt_shader_constants_t;
 
 #endif
