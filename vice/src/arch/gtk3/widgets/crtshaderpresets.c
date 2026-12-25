@@ -94,7 +94,10 @@ typedef struct preset_s {
  * The masks follow the tubes: the 1084 has a slot mask with 0.42 mm pitch
  * (about 640 triads across), the Sony monitors an aperture grille. Mask size
  * 3 gives 960 triads across a full height 4:3 picture on a 4K screen (about
- * 720 TV lines), size 2 gives 1440. The other values are chosen by eye.
+ * 720 TV lines), size 2 gives 1440. The Panasonic BT-H1450Y has a 14" shadow
+ * mask tube (M34JEF037X/E) with 0.31 mm dot pitch and 750 TV lines (service
+ * manual): about 3.4 pixels on that screen, so size 3. The other values are
+ * chosen by eye.
  */
 static const preset_t builtin_presets[] = {
     { "Default", "" },
@@ -110,6 +113,10 @@ static const preset_t builtin_presets[] = {
       "MaskType=1;Mask=50;MaskSize=2;Bloom=80;Curvature=6;Cylinder=1;Corner=6;"
       "DamperWires=2;Scanlines=95;BeamWidth=12;BeamGrow=60;Halation=2;"
       "Afterglow=12;AfterglowColour=50;SVideo=1;SVideoBandwidth=3" },
+    { "Panasonic BT-H1450Y",
+      "MaskType=3;Mask=55;MaskSize=3;MaskBend=2;Bloom=80;Curvature=18;EdgeBow=6;"
+      "Corner=15;Scanlines=80;BeamWidth=28;BeamGrow=65;Halation=5;Vignette=5;"
+      "Convergence=10;Afterglow=12;AfterglowColour=50;SVideo=1;SVideoBandwidth=5" },
     { "Trinitron TV",
       "MaskType=1;Mask=60;Curvature=25;Cylinder=1;Corner=20;DamperWires=2;"
       "Scanlines=55;BeamWidth=50;BeamGrow=80;Halation=10;Vignette=12;"
