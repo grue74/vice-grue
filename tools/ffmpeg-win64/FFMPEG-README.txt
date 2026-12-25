@@ -4,7 +4,7 @@ ffmpeg.exe in the vice-grue Windows package
 VICE runs this program to record video and sound (Snapshot > Record media,
 driver FFMPEG). It is a small build of FFmpeg with only the formats VICE uses:
 
-  mp4, matroska   H.264, H.265; AAC, MP3, AC3
+  mp4, mkv        H.264, H.265; AAC, MP3, AC3
   avi             MPEG-4, MPEG-1, FFV1, H.264, Theora; MP2, MP3, FLAC, PCM
   ogg             Theora; FLAC
   wav, mp3, mp2   sound only

@@ -187,6 +187,13 @@ static vice_gtk3_combo_entry_int_t undersize_modes[] = {
     { NULL,         -1 }
 };
 
+/** \brief  Encoding of a video recording (FFMPEGVideoQuality) */
+static const vice_gtk3_combo_entry_int_t video_qualities[] = {
+    { "Fast",                                   0 },
+    { "Quality (needs a fast computer)",        1 },
+    { NULL,                                    -1 }
+};
+
 /** \brief  Sizes of a video recording (VideoRecordSize) */
 static const vice_gtk3_combo_entry_int_t video_record_sizes[] = {
     { "Automatic",                                  0 },
@@ -1085,6 +1092,7 @@ static GtkWidget *create_video_widget(void)
     GtkWidget *shader_check;
     GtkWidget *size_grid;
     GtkWidget *size_combo;
+    GtkWidget *quality_combo;
 
     grid = vice_gtk3_grid_new_spaced(16, 8);
 
@@ -1128,8 +1136,22 @@ static GtkWidget *create_video_widget(void)
             "With the GPU CRT shader use Automatic or a 2160 line size: in the"
             " smaller ones a fine phosphor mask loses about half of its colour,"
             " because video stores colour at half the resolution.");
-    gtk_grid_attach(GTK_GRID(size_grid), gtk_label_new("Resolution"), 0, 0, 1, 1);
+    label = gtk_label_new("Resolution");
+    gtk_widget_set_halign(label, GTK_ALIGN_START);
+    gtk_grid_attach(GTK_GRID(size_grid), label, 0, 0, 1, 1);
     gtk_grid_attach(GTK_GRID(size_grid), size_combo, 1, 0, 1, 1);
+    quality_combo = vice_gtk3_resource_combo_int_new("FFMPEGVideoQuality", video_qualities);
+    gtk_widget_set_hexpand(quality_combo, TRUE);
+    gtk_widget_set_tooltip_text(quality_combo,
+            "How H264 and H265 videos are encoded.\n\n"
+            "Fast: for most computers.\n\n"
+            "Quality: a slightly better picture at the same bit rate, but in the"
+            " large resolutions it needs a computer with many cores.\n\n"
+            "If the computer is too slow, VICE slows down while recording.");
+    label = gtk_label_new("Encoding");
+    gtk_widget_set_halign(label, GTK_ALIGN_START);
+    gtk_grid_attach(GTK_GRID(size_grid), label, 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(size_grid), quality_combo, 1, 1, 1, 1);
     gtk_widget_set_sensitive(size_grid,
             g_strcmp0(gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo)), "FFMPEG") == 0);
 

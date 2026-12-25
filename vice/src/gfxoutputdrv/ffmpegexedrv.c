@@ -199,7 +199,7 @@ static gfxoutputdrv_format_t output_formats_to_test[] =
     { "mp4",        mp4_audio_codeclist, mp4_video_codeclist, VIDEO_OPTIONS },
     { "ogg",        ogg_audio_codeclist, ogg_video_codeclist, VIDEO_OPTIONS },
     { "avi",        avi_audio_codeclist, avi_video_codeclist, VIDEO_OPTIONS },
-    { "matroska",   mp4_audio_codeclist, mp4_video_codeclist, VIDEO_OPTIONS },
+    { "mkv",        mp4_audio_codeclist, mp4_video_codeclist, VIDEO_OPTIONS },
     { "wav",        avi_audio_codeclist, NULL,                AUDIO_OPTIONS },
     { "mp3",        mp3_audio_codeclist, NULL,                AUDIO_OPTIONS },
     { "mp2",        mp2_audio_codeclist, NULL,                AUDIO_OPTIONS },
@@ -287,6 +287,11 @@ static int video_codec;
 static int audio_bitrate;
 static int video_bitrate;
 static int video_halve_framerate;
+static int video_quality;       /* FFMPEGVideoQuality: 0 fast, 1 quality */
+
+/* what the ffmpeg program was built with (test_ffmpeg_executable) */
+static int have_libx264 = 0;
+static int have_libx265 = 0;
 
 static int set_container_format(const char *val, void *param)
 {
@@ -295,6 +300,11 @@ static int set_container_format(const char *val, void *param)
     /* kludge to prevent crash at startup when using --help on the commandline */
     if (ffmpegexedrv_formatlist == NULL) {
         return 0;
+    }
+
+    /* the name in older settings files */
+    if (strcmp(val, "matroska") == 0) {
+        val = "mkv";
     }
 
     format_index = -1;
@@ -366,6 +376,12 @@ static int set_video_halve_framerate(int value, void *param)
     return 0;
 }
 
+static int set_video_quality(int val, void *param)
+{
+    video_quality = val ? 1 : 0;    /* used when a recording starts */
+    return 0;
+}
+
 /*---------- Resources ------------------------------------------------*/
 
 static const resource_string_t resources_string[] = {
@@ -389,6 +405,8 @@ static const resource_int_t resources_int[] = {
       &video_codec, set_video_codec, NULL },
     { "FFMPEGVideoHalveFramerate", 0, RES_EVENT_NO, NULL,
       &video_halve_framerate, set_video_halve_framerate, NULL },
+    { "FFMPEGVideoQuality", 0, RES_EVENT_NO, NULL,
+      &video_quality, set_video_quality, NULL },
     RESOURCE_INT_LIST_END
 };
 
@@ -415,6 +433,9 @@ static const cmdline_option_t cmdline_options[] =
     { "-ffmpegvideobitrate", SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, "FFMPEGVideoBitrate", NULL,
       "<value>", "Set bitrate for video stream in media file" },
+    { "-ffmpegvideoquality", SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, "FFMPEGVideoQuality", NULL,
+      "<0-1>", "H.264 and H.265 encoding of video recordings (0: fast, 1: quality, needs a fast computer)" },
     CMDLINE_LIST_END
 };
 
@@ -553,7 +574,7 @@ static int test_ffmpeg_executable(void)
     int fd_wr = -1;
     int fd_rd = -1;
     vice_pid_t pid = VICE_PID_INVALID;
-    char output[0x100];
+    static char output[0x4000];     /* the version and all configure options */
     size_t got = 0;
     char *name = ffmpeg_command_name();
     char *command = util_concat(name, " -hide_banner -version"
@@ -585,6 +606,8 @@ static int test_ffmpeg_executable(void)
     }
     if (strstr(output, "ffmpeg version") != NULL) {
         res = 0;
+        have_libx264 = strstr(output, "--enable-libx264") != NULL;
+        have_libx265 = strstr(output, "--enable-libx265") != NULL;
     } else {
         char *nl = strchr(output, '\n');
         if (nl != NULL) {
@@ -837,7 +860,25 @@ static int video_file_bitrate(void)
     } else {
         lowest = shader_video ? 60000000 : 35000000;
     }
+    if (video_codec == AV_CODEC_ID_H265) {
+        /* as good with about two thirds of H.264's */
+        lowest = lowest / 3 * 2;
+    }
     return video_bitrate < lowest ? lowest : video_bitrate;
+}
+
+/* ffmpeg's options for the video codec. The speed can only be chosen for x264
+   and x265: without them ffmpeg takes another H.264 / H.265 encoder, with other
+   settings, if it has one. */
+static const char *video_codec_options(void)
+{
+    if (video_codec == AV_CODEC_ID_H264 && have_libx264) {
+        return video_quality ? "libx264 -preset medium" : "libx264 -preset veryfast";
+    }
+    if (video_codec == AV_CODEC_ID_H265 && have_libx265) {
+        return video_quality ? "libx265 -preset medium" : "libx265 -preset superfast";
+    }
+    return av_codec_get_option(video_codec);
 }
 
 /* ffmpeg's options for the size and the colours of the video. Heap string. */
@@ -919,7 +960,7 @@ static int start_ffmpeg_executable(void)
         char *filter = video_filter_options();
 
         video_opts = lib_msprintf("-c:v %s -b:v %d -r %ld/%ld %s",
-                                  av_codec_get_option(video_codec), video_file_bitrate(),
+                                  video_codec_options(), video_file_bitrate(),
                                   cycles_per_second, den, filter);
         lib_free(filter);
     }
@@ -943,7 +984,10 @@ static int start_ffmpeg_executable(void)
 #ifndef WINDOWS_COMPILE
                            " 2>&1"
 #endif
-                           , name, ffmpegexe_format, video_opts != NULL ? video_opts : "", audio_opts, quoted);
+                           , name,
+                           /* the names are file extensions, ffmpeg calls this one matroska */
+                           strcmp(ffmpegexe_format, "mkv") == 0 ? "matroska" : ffmpegexe_format,
+                           video_opts != NULL ? video_opts : "", audio_opts, quoted);
     lib_free(video_opts);
     lib_free(name);
     lib_free(quoted);

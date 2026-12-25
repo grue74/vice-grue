@@ -1846,6 +1846,9 @@ with only what VICE records, `add-to-package.py` puts it into a copy of the
 Windows zip (bin/ffmpeg.exe, licences in doc/ffmpeg). There are two Windows
 zips: with ffmpeg, and plain. Its source archives go on the release page.
 
+The matroska format is called mkv in the list, and its files are `.mkv` (the
+file name used the format's name); "matroska" in a settings file still works.
+
 Video resolution (the ffmpeg driver):
 - "Resolution" on the video page of the recording dialog, resource
   `VideoRecordSize` (`-videorecordsize <0-8>`): 0 automatic (as before), 4:3
@@ -1864,7 +1867,12 @@ Video resolution (the ffmpeg driver):
 - Videos of 720 lines and more are converted and tagged as BT.709, which players
   assume for HD (they were BT.601 without a tag: colours slightly off). Also
   the automatic shader video.
-- Lowest bit rate by size: 5 / 10 / 16 / 35 Mbit/s for 720 / 1080 / 1440 / 2160
+- "Encoding", resource `FFMPEGVideoQuality` (`-ffmpegvideoquality <0-1>`): 0 fast
+  (default; x264 veryfast, x265 superfast), 1 quality (medium for both, as
+  before). Used if ffmpeg's `-version` lists libx264 / libx265; else ffmpeg picks
+  its own encoder. 3840x2160 with 8 threads of a Threadripper 7960X: x264 78 / 41
+  frames per second, x265 66 / 28.
+- Lowest bit rate by size (two thirds of it for H.265): 5 / 10 / 16 / 35 Mbit/s for 720 / 1080 / 1440 / 2160
   lines, 12 / 25 / 35 / 60 with the shader. A higher setting is kept.
 - Fixed on the way (OpenGL): with Mesa's software renderer the shader capture
   was upside down and shifted, from a needless `glClear()` before the draw.
