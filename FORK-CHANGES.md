@@ -1835,7 +1835,18 @@ program (`vice/out/fitwork/avsync/flashbeep.asm`, `analyze.py`): 2000 frames
 picture, drift 0.3 ms/min. A plain recording gives the same (-1.7 ms), so
 the old path is unchanged. DirectX builds, not seen yet.
 
-Video resolution (ffmpeg driver only; ZMBV keeps the exact pixels):
+No ZMBV (2026-12-25): the outdated ZMBV recorder is not registered any more
+(`gfxoutput.c`), ffmpeg is the only video driver and the dialog has no driver
+list. Lossless recordings: format avi, codec FFV1. The `ZMBV...` settings in an
+old settings file are skipped. `zmbvdrv.c` stays in the tree, unused, to keep
+upstream merges easy.
+
+ffmpeg for Windows: `tools/ffmpeg-win64/build.sh` builds a small GPL ffmpeg.exe
+with only what VICE records, `add-to-package.py` puts it into a copy of the
+Windows zip (bin/ffmpeg.exe, licences in doc/ffmpeg). There are two Windows
+zips: with ffmpeg, and plain. Its source archives go on the release page.
+
+Video resolution (the ffmpeg driver):
 - "Resolution" on the video page of the recording dialog, resource
   `VideoRecordSize` (`-videorecordsize <0-8>`): 0 automatic (as before), 4:3
   1 = 960x720, 2 = 1440x1080, 3 = 1920x1440, 4 = 2880x2160, and 16:9 with black

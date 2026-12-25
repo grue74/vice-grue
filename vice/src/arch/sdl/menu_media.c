@@ -122,13 +122,12 @@ static UI_MENU_CALLBACK(SoundRecord_dynmenu_callback)
 
 /** \brief  Generic media menu */
 
-#define MAX_VIDEO_DRIVERS   2
+#define MAX_VIDEO_DRIVERS   1
 
 /* FIXME: the list of drivers and -menu items should be generated at runtime,
           using the list of registered video drivers */
 static int video_driver_index = 0;
 static const char *video_driver_names[MAX_VIDEO_DRIVERS] = {
-    "ZMBV",
     "FFMPEG",
 };
 
@@ -178,11 +177,6 @@ ui_menu_entry_t media_menu[] = {
     SDL_MENU_ITEM_SEPARATOR,
 
     SDL_MENU_ITEM_TITLE("Video driver"),
-    {   .string   = "ZMBV (Library)",
-        .type     = MENU_ENTRY_RESOURCE_RADIO,
-        .callback = custom_video_driver_callback,
-        .data     = (ui_callback_data_t)"ZMBV"
-    },
     {   .string   = "FFMPEG (Executable)",
         .type     = MENU_ENTRY_RESOURCE_RADIO,
         .callback = custom_video_driver_callback,

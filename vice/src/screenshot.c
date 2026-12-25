@@ -619,7 +619,7 @@ int screenshot_save(const char *drvname, const char *filename,
     screenshot.pixel_aspect = 1.0;
 
     if (drv->record != NULL) {
-        /* only ffmpeg can scale; ZMBV keeps the exact pixels */
+        /* only the ffmpeg driver can scale */
         int size = strcmp(drv->name, "FFMPEG") == 0 ? video_record_size : 0;
 
         recording_driver = drv;

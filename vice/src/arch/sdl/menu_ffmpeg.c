@@ -98,7 +98,7 @@ static const char* get_video_driver(void)
         return video_driver;
     }
     /* if none set, use a default */
-    return "ZMBV";
+    return "FFMPEG";
 }
 
 static UI_MENU_CALLBACK(save_movie_callback)

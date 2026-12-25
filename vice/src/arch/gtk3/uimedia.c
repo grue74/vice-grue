@@ -1151,6 +1151,11 @@ static GtkWidget *create_video_widget(void)
     gtk_widget_show_all(selection_grid);
 
     gtk_grid_attach(GTK_GRID(grid), selection_grid, 0, 0, 1, 1);
+    if (gtk_tree_model_iter_n_children(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)), NULL) < 2) {
+        /* nothing to choose */
+        gtk_widget_set_no_show_all(selection_grid, TRUE);
+        gtk_widget_hide(selection_grid);
+    }
 
     /* grid around ffmpeg */
     options_grid = vice_gtk3_grid_new_spaced_with_label(

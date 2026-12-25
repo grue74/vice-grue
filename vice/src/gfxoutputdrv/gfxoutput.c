@@ -48,7 +48,6 @@
 #endif
 
 #include "ffmpegexedrv.h"
-#include "zmbvdrv.h"
 
 /*#define DEBUG_GFXOUTPUT*/
 
@@ -118,7 +117,7 @@ int gfxoutput_early_init(int help)
     gfxoutput_init_ppm(help);
 
     /* video related */
-    gfxoutput_init_zmbv(help);
+    /* vice-grue: no ZMBV (zmbvdrv.c), ffmpeg does it all; lossless is FFV1 */
     gfxoutput_init_ffmpegexe(help);
 
     /* C64 formats */
