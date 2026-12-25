@@ -270,6 +270,14 @@ static const ui_action_info_private_t action_info_list[] = {
     { ACTION_SHOW_STATUSBAR_TOGGLE,             "show-statusbar-toggle",            "Show status bar",                          VICE_MACHINE_ALL^VICE_MACHINE_VSID },
     { ACTION_SHOW_STATUSBAR_SECONDARY_TOGGLE,   "show-statusbar-secondary-toggle",  "Show secondary status bar",                VICE_MACHINE_C128 },
     { ACTION_RESTORE_DISPLAY,                   "restore-display",                  "Resize window to fit content",             VICE_MACHINE_ALL^VICE_MACHINE_VSID },
+    /* window size presets, 100% = one emulated pixel per screen pixel (GTK3) */
+    { ACTION_WINDOW_SIZE_50,                    "window-size-50",                  "Set window size to 50%",                   VICE_MACHINE_ALL^VICE_MACHINE_VSID },
+    { ACTION_WINDOW_SIZE_100,                   "window-size-100",                 "Set window size to 100%",                  VICE_MACHINE_ALL^VICE_MACHINE_VSID },
+    { ACTION_WINDOW_SIZE_200,                   "window-size-200",                 "Set window size to 200%",                  VICE_MACHINE_ALL^VICE_MACHINE_VSID },
+    { ACTION_WINDOW_SIZE_300,                   "window-size-300",                 "Set window size to 300%",                  VICE_MACHINE_ALL^VICE_MACHINE_VSID },
+    { ACTION_WINDOW_SIZE_400,                   "window-size-400",                 "Set window size to 400%",                  VICE_MACHINE_ALL^VICE_MACHINE_VSID },
+    { ACTION_WINDOW_SIZE_500,                   "window-size-500",                 "Set window size to 500%",                  VICE_MACHINE_ALL^VICE_MACHINE_VSID },
+    { ACTION_WINDOW_SIZE_600,                   "window-size-600",                 "Set window size to 600%",                  VICE_MACHINE_ALL^VICE_MACHINE_VSID },
 
     /* joystick, mouse etc */
     { ACTION_SWAP_CONTROLPORT_TOGGLE,   "swap-controlport-toggle",  "Swap controlport joysticks",   (VICE_MACHINE_C64|VICE_MACHINE_C64SC|VICE_MACHINE_C64DTV|VICE_MACHINE_SCPU64|

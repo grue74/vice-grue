@@ -689,6 +689,51 @@ static const ui_menu_item_t speed_submenu[] = {
 };
 /* }}} */
 
+/* {{{ window_size_submenu[] */
+/** \brief  Preferences -> Window size submenu
+ *
+ * 100% is one emulated pixel per screen pixel.
+ */
+static const ui_menu_item_t window_size_submenu[] = {
+    {   .label    = "50%",
+        .type     = UI_MENU_TYPE_ITEM_ACTION,
+        .action   = ACTION_WINDOW_SIZE_50,
+        .unlocked = true
+    },
+    {   .label    = "100% (1:1)",
+        .type     = UI_MENU_TYPE_ITEM_ACTION,
+        .action   = ACTION_WINDOW_SIZE_100,
+        .unlocked = true
+    },
+    {   .label    = "200%",
+        .type     = UI_MENU_TYPE_ITEM_ACTION,
+        .action   = ACTION_WINDOW_SIZE_200,
+        .unlocked = true
+    },
+    {   .label    = "300%",
+        .type     = UI_MENU_TYPE_ITEM_ACTION,
+        .action   = ACTION_WINDOW_SIZE_300,
+        .unlocked = true
+    },
+    {   .label    = "400%",
+        .type     = UI_MENU_TYPE_ITEM_ACTION,
+        .action   = ACTION_WINDOW_SIZE_400,
+        .unlocked = true
+    },
+    {   .label    = "500%",
+        .type     = UI_MENU_TYPE_ITEM_ACTION,
+        .action   = ACTION_WINDOW_SIZE_500,
+        .unlocked = true
+    },
+    {   .label    = "600%",
+        .type     = UI_MENU_TYPE_ITEM_ACTION,
+        .action   = ACTION_WINDOW_SIZE_600,
+        .unlocked = true
+    },
+    UI_MENU_TERMINATOR
+};
+/* }}} */
+
 /* {{{ settings_menu_head[] */
 /** \brief  Settings menu - head section */
 static const ui_menu_item_t settings_menu_head[] = {
@@ -701,6 +746,10 @@ static const ui_menu_item_t settings_menu_head[] = {
         .type     = UI_MENU_TYPE_ITEM_ACTION,
         .action   = ACTION_RESTORE_DISPLAY,
         .unlocked = true
+    },
+    {   .label    = "Window size",
+        .type     = UI_MENU_TYPE_SUBMENU,
+        .submenu  = window_size_submenu
     },
     {   .label    = "Show menu/status in fullscreen",
         .type     = UI_MENU_TYPE_ITEM_CHECK,

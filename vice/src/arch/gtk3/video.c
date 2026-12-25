@@ -370,14 +370,16 @@ void video_canvas_resize(struct video_canvas_s *canvas, char resize_canvas)
  */
 void video_canvas_adjust_aspect_ratio(struct video_canvas_s *canvas)
 {
-    int width = canvas->draw_buffer->canvas_physical_width
+    unsigned int width = canvas->draw_buffer->canvas_physical_width
                 / video_half_pixel_scale(canvas->videoconfig);
-    int height = canvas->draw_buffer->canvas_physical_height;
+    unsigned int height = canvas->draw_buffer->canvas_physical_height;
     if (canvas->videoconfig->aspect_mode == VIDEO_ASPECT_MODE_CUSTOM) {
         width *= canvas->videoconfig->aspect_ratio;
     } else if (canvas->videoconfig->aspect_mode == VIDEO_ASPECT_MODE_TRUE) {
         width *= canvas->geometry->pixel_aspect_ratio;
     }
+
+    ui_limit_min_size(canvas, &width, &height);
 
     /* Finally alter our minimum size so the GUI may respect the new minima/maxima */
     gtk_widget_set_size_request(canvas->event_box, width, height);

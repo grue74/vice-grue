@@ -511,13 +511,18 @@ static void macos_set_host_mouse_visibility(GtkWindow *gtk_window)
 static void vice_opengl_on_ui_frame_clock(GdkFrameClock *clock, video_canvas_t *canvas)
 {
     context_t *context = canvas->renderer_context;
+    unsigned int min_width;
+    unsigned int min_height;
 
     ui_update_statusbars();
 
     CANVAS_LOCK();
 
     /* TODO we really shouldn't be setting this every frame! */
-    gtk_widget_set_size_request(canvas->event_box, context->native_view_min_width, context->native_view_min_height);
+    min_width = context->native_view_min_width;
+    min_height = context->native_view_min_height;
+    ui_limit_min_size(canvas, &min_width, &min_height);
+    gtk_widget_set_size_request(canvas->event_box, min_width, min_height);
 
     /*
      * Sometimes the OS wants to redraw part of the window. Haven't been able to

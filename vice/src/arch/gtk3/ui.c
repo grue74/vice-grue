@@ -19,10 +19,12 @@
  * $VICERES MonitorWidth            all
  * $VICERES MonitorHeight           all
  * $VICERES Window0Height           -vsid
+ * $VICERES Window0Scale            -vsid
  * $VICERES Window0Width            -vsid
  * $VICERES Window0Xpos             -vsid
  * $VICERES Window0Ypos             -vsid
  * $VICERES Window1Height           x128
+ * $VICERES Window1Scale            x128
  * $VICERES Window1Width            x128
  * $VICERES Window1Xpos             x128
  * $VICERES Window1Ypos             x128
@@ -57,6 +59,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <limits.h>
+#include <math.h>
 #ifdef UNIX_COMPILE
 # include <unistd.h>
 #endif
@@ -156,6 +159,7 @@ static int set_save_resources_on_exit(gboolean save_on_exit, void *unused);
 static int set_confirm_on_exit(gboolean confirm_on_exit, void *unused);
 static int set_window_height(gint height, void *window_index);
 static int set_window_width(gint width, void *window_index);
+static int set_window_scale(int percent, void *window_index);
 static int set_window_xpos(gint xpos, void *window_index);
 static int set_window_ypos(gint ypos, void *window_index);
 static int set_start_minimized(int start_minimized, void *unused);
@@ -224,6 +228,7 @@ typedef struct ui_resources_s {
     int window_height[NUM_WINDOWS];         /**< window heights */
     int window_xpos[NUM_WINDOWS];           /**< window x positions */
     int window_ypos[NUM_WINDOWS];           /**< window y positions */
+    int window_scale[NUM_WINDOWS];          /**< last size preset (%), 0 = none */
 
 } ui_resource_t;
 
@@ -364,6 +369,9 @@ static const resource_int_t resources_int_primary_window[] = {
     { "Window0Ypos", INT_MIN, RES_EVENT_NO, NULL,
         &(ui_resources.window_ypos[PRIMARY_WINDOW]), set_window_ypos,
         (void*)PRIMARY_WINDOW },
+    { "Window0Scale", 0, RES_EVENT_NO, NULL,
+        &(ui_resources.window_scale[PRIMARY_WINDOW]), set_window_scale,
+        (void*)PRIMARY_WINDOW },
 
     RESOURCE_INT_LIST_END
 };
@@ -387,6 +395,9 @@ static const resource_int_t resources_int_secondary_window[] = {
         (void*)SECONDARY_WINDOW },
     { "Window1Ypos", 0, RES_EVENT_NO, NULL,
         &(ui_resources.window_ypos[SECONDARY_WINDOW]), set_window_ypos,
+        (void*)SECONDARY_WINDOW },
+    { "Window1Scale", 0, RES_EVENT_NO, NULL,
+        &(ui_resources.window_scale[SECONDARY_WINDOW]), set_window_scale,
         (void*)SECONDARY_WINDOW },
 
     RESOURCE_INT_LIST_END
@@ -1907,6 +1918,325 @@ static gboolean on_vsid_key_press_event(GtkWidget *window, GdkEventKey *event, g
 }
 
 
+/** \brief  Setter for the "Window[0-1]Scale" resources
+ *
+ * The last size chosen in the "Window size" menu. It only lowers the smallest
+ * size the window can have, the size itself is in Window[0-1]Width/Height.
+ *
+ * \param[in]   percent         size in percent, 0 = none chosen
+ * \param[in]   window_index    window index
+ *
+ * \return  0 on success, -1 on failure
+ */
+static int set_window_scale(int percent, void *window_index)
+{
+    if (percent < 0 || percent > 1000) {
+        return -1;
+    }
+    ui_resources.window_scale[vice_ptr_to_int(window_index)] = percent;
+    return 0;
+}
+
+
+/** \brief  Size of a canvas' picture at a scale
+ *
+ * 100% is one emulated pixel per screen pixel, with or without double size.
+ * (The 80 column chips show each raster line twice, and the aspect ratio
+ * setting applies to the width.)
+ *
+ * \param[in]   canvas  video canvas
+ * \param[in]   percent scale in percent
+ * \param[out]  width   width in GTK's units
+ * \param[out]  height  height in GTK's units
+ *
+ * \return  FALSE if the size isn't known yet
+ */
+static gboolean scaled_canvas_size(video_canvas_t *canvas, int percent, int *width, int *height)
+{
+    const video_render_config_t *config = canvas->videoconfig;
+    double w;
+    double h;
+    double scale;
+
+    if (canvas->event_box == NULL || canvas->draw_buffer == NULL || canvas->geometry == NULL
+            || config == NULL || config->cap == NULL || config->scalex < 1 || config->scaley < 1
+            || canvas->draw_buffer->canvas_physical_width < 1
+            || canvas->draw_buffer->canvas_physical_height < 1) {
+        return FALSE;
+    }
+    w = (double)canvas->draw_buffer->canvas_physical_width / config->scalex;
+    h = (double)canvas->draw_buffer->canvas_physical_height / config->scaley;
+    if (config->cap->single_mode.sizex > 1) {
+        w *= config->cap->single_mode.sizex;
+    }
+    if (config->cap->single_mode.sizey > 1) {
+        h *= config->cap->single_mode.sizey;
+    }
+    if (config->aspect_mode == VIDEO_ASPECT_MODE_CUSTOM) {
+        w *= config->aspect_ratio;
+    } else if (config->aspect_mode == VIDEO_ASPECT_MODE_TRUE) {
+        w *= canvas->geometry->pixel_aspect_ratio;
+    }
+    scale = percent / 100.0 / gtk_widget_get_scale_factor(canvas->event_box);
+    *width = (int)ceil(w * scale);
+    *height = (int)ceil(h * scale);
+    return TRUE;
+}
+
+
+/** \brief  Let a window be as small as its chosen size preset
+ *
+ * \param[in]       canvas  video canvas
+ * \param[in,out]   width   smallest width of the canvas
+ * \param[in,out]   height  smallest height of the canvas
+ */
+void ui_limit_min_size(video_canvas_t *canvas, unsigned int *width, unsigned int *height)
+{
+    int index;
+
+    for (index = PRIMARY_WINDOW; index <= SECONDARY_WINDOW; index++) {
+        int w;
+        int h;
+
+        if (ui_resources.canvas[index] == canvas
+                && ui_resources.window_scale[index] > 0
+                && scaled_canvas_size(canvas, ui_resources.window_scale[index], &w, &h)) {
+            *width = MIN(*width, (unsigned int)w);
+            *height = MIN(*height, (unsigned int)h);
+        }
+    }
+}
+
+
+/** \brief  Lower the smallest size of a window's canvas to its size preset
+ *
+ * The renderers do the same for every frame, this is for resizing at once.
+ *
+ * \param[in]   index   window index
+ */
+static void request_min_size(int index)
+{
+    video_canvas_t *canvas = ui_resources.canvas[index];
+    int w;
+    int h;
+
+    if (canvas == NULL || canvas->event_box == NULL || ui_resources.window_scale[index] <= 0) {
+        return;
+    }
+    if (!scaled_canvas_size(canvas, MIN(ui_resources.window_scale[index], 100), &w, &h)) {
+        /* starting up: the renderer sets the smallest size with the first
+           frames, until then allow any saved window size */
+        w = 1;
+        h = 1;
+    }
+    gtk_widget_set_size_request(canvas->event_box, w, h);
+}
+
+
+/** \brief  Get the screen area and the outer size of a window
+ *
+ * \param[in]   window  main window
+ * \param[out]  area    usable area of the window's monitor
+ * \param[out]  frame   window with its title bar and borders
+ *
+ * \return  FALSE if the window isn't on the screen or can't be resized
+ *          (maximized, fullscreen)
+ */
+static gboolean get_window_room(GtkWidget *window, GdkRectangle *area, GdkRectangle *frame)
+{
+    GdkWindow *gdk_window = gtk_widget_get_window(window);
+    GdkMonitor *monitor;
+
+    if (gdk_window == NULL || !gtk_widget_get_mapped(window)
+            || (gdk_window_get_state(gdk_window)
+                & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)) != 0) {
+        return FALSE;
+    }
+    monitor = gdk_display_get_monitor_at_window(gdk_window_get_display(gdk_window), gdk_window);
+    if (monitor == NULL) {
+        return FALSE;
+    }
+    gdk_monitor_get_workarea(monitor, area);
+    gdk_window_get_frame_extents(gdk_window, frame);
+    return TRUE;
+}
+
+
+/** \brief  Show or hide a row of a main window without resizing the picture
+ *
+ * The window gets taller by the height of the row, as far as there is room
+ * below it on the screen, and gets its old size back when the row is hidden.
+ *
+ * \param[in]   window  main window
+ * \param[in]   row     widget in the window's grid
+ * \param[in]   visible show the row
+ */
+static void set_row_visible(GtkWidget *window, GtkWidget *row, gboolean visible)
+{
+    GtkWidget *grid = gtk_bin_get_child(GTK_BIN(window));
+    GdkRectangle area;
+    GdkRectangle frame;
+    int min_width;
+    int before;
+    int after;
+    int width;
+    int height;
+
+    if (gtk_widget_get_visible(row) == visible) {
+        return;
+    }
+    gtk_widget_get_preferred_width(grid, &min_width, NULL);
+    gtk_widget_get_preferred_height(grid, &before, NULL);
+    gtk_widget_set_visible(row, visible);
+    gtk_widget_get_preferred_height(grid, &after, NULL);
+    gtk_window_get_size(GTK_WINDOW(window), &width, &height);
+
+    if (!get_window_room(window, &area, &frame)) {
+        g_object_set_data(G_OBJECT(row), "RowGrown", NULL);
+        return;
+    }
+    if (visible) {
+        int room = area.y + area.height - (frame.y + frame.height);
+        int grown = CLAMP(after - before, 0, MAX(room, 0));
+
+        /* + 1: NULL is "not known" */
+        g_object_set_data(G_OBJECT(row), "RowGrown", GINT_TO_POINTER(grown + 1));
+        g_object_set_data(G_OBJECT(row), "RowOldWidth", GINT_TO_POINTER(width));
+        height += grown;
+    } else {
+        int grown = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "RowGrown"));
+        int old_width = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "RowOldWidth"));
+
+        height -= grown > 0 ? grown - 1 : before - after;
+        if (grown > 0 && width == min_width && old_width < width) {
+            width = old_width;      /* the row had made it wider */
+        }
+        g_object_set_data(G_OBJECT(row), "RowGrown", NULL);
+    }
+    gtk_window_resize(GTK_WINDOW(window), MAX(width, 1), MAX(height, 1));
+}
+
+
+/** \brief  Show or hide the status bar of a main window
+ *
+ * \param[in]   window  main window
+ * \param[in]   visible show the status bar
+ */
+void ui_show_statusbar(GtkWidget *window, gboolean visible)
+{
+    GtkWidget *grid = gtk_bin_get_child(GTK_BIN(window));
+    GtkWidget *row = gtk_grid_get_child_at(GTK_GRID(grid), 0, ROW_STATUS_BAR);
+
+    if (row != NULL && !(visible && ui_is_fullscreen() && !ui_fullscreen_has_decorations())) {
+        set_row_visible(window, row, visible);
+    }
+}
+
+
+/** \brief  Resize a main window for its chosen size preset
+ *
+ * \param[in]   data    window index
+ *
+ * \return  G_SOURCE_REMOVE
+ */
+static gboolean apply_window_scale(gpointer data)
+{
+    int index = GPOINTER_TO_INT(data);
+    GtkWidget *window = ui_resources.window_widget[index];
+    video_canvas_t *canvas = ui_resources.canvas[index];
+    GtkWidget *grid;
+    GdkRectangle area;
+    GdkRectangle frame;
+    GList *rows;
+    GList *row;
+    int width;
+    int height;
+    int grid_height;
+    int canvas_height;
+
+    if (window == NULL || canvas == NULL
+            || !scaled_canvas_size(canvas, ui_resources.window_scale[index], &width, &height)) {
+        return G_SOURCE_REMOVE;
+    }
+    request_min_size(index);
+
+    /* add the menu, status bar and so on */
+    grid = gtk_bin_get_child(GTK_BIN(window));
+    gtk_widget_get_preferred_height(grid, &grid_height, NULL);
+    gtk_widget_get_preferred_height(canvas->event_box, &canvas_height, NULL);
+    height += grid_height - canvas_height;
+
+    /* the rows' old sizes don't count any more */
+    rows = gtk_container_get_children(GTK_CONTAINER(grid));
+    for (row = rows; row != NULL; row = row->next) {
+        g_object_set_data(G_OBJECT(row->data), "RowGrown", NULL);
+    }
+    g_list_free(rows);
+
+    if (get_window_room(window, &area, &frame)) {
+        int old_width;
+        int old_height;
+        int x;
+        int y;
+        int over_x;
+        int over_y;
+
+        /* not larger than the screen, and not over its edge */
+        gtk_window_get_size(GTK_WINDOW(window), &old_width, &old_height);
+        gtk_window_get_position(GTK_WINDOW(window), &x, &y);
+        width = MIN(width, area.width - (frame.width - old_width));
+        height = MIN(height, area.height - (frame.height - old_height));
+        over_x = frame.x + frame.width - old_width + width - (area.x + area.width);
+        over_y = frame.y + frame.height - old_height + height - (area.y + area.height);
+        if (over_x > 0 || over_y > 0) {
+            gtk_window_move(GTK_WINDOW(window), x - MAX(over_x, 0), y - MAX(over_y, 0));
+        }
+    }
+    gtk_window_resize(GTK_WINDOW(window), MAX(width, 1), MAX(height, 1));
+    return G_SOURCE_REMOVE;
+}
+
+
+/** \brief  Set the size of a main window's picture
+ *
+ * \param[in]   index   window index
+ * \param[in]   percent size in percent, 100 = one emulated pixel per screen pixel
+ * \param[in]   settled FALSE if the window is just leaving the fullscreen or
+ *                      maximized state, which takes a moment
+ */
+void ui_set_window_scale(int index, int percent, gboolean settled)
+{
+    if (index != PRIMARY_WINDOW && index != SECONDARY_WINDOW) {
+        return;
+    }
+    resources_set_int_sprintf("Window%dScale", percent, index);
+    if (settled) {
+        apply_window_scale(GINT_TO_POINTER(index));
+    } else {
+        g_timeout_add(200, apply_window_scale, GINT_TO_POINTER(index));
+    }
+}
+
+
+/** \brief  Forget the size preset of a main window
+ *
+ * \param[in]   index   window index
+ */
+void ui_reset_window_scale(int index)
+{
+    video_canvas_t *canvas;
+
+    if (index != PRIMARY_WINDOW && index != SECONDARY_WINDOW) {
+        return;
+    }
+    resources_set_int_sprintf("Window%dScale", 0, index);
+    canvas = ui_resources.canvas[index];
+    if (canvas != NULL) {
+        video_canvas_adjust_aspect_ratio(canvas);   /* the usual smallest size */
+    }
+}
+
+
 /** \brief  Set window geomeotry of a window by index from resources
  *
  * \param[in]   index   window index (\c PRIMARY_WINDOW or \c SECONDARY_WINDOW)
@@ -1936,6 +2266,7 @@ static bool set_window_geometry_from_resources(int index)
             restored = true;
         }
         if (width > 0 && height > 0) {
+            request_min_size(index);
             gtk_window_resize(GTK_WINDOW(window), width, height);
             restored = true;
         }
@@ -3135,18 +3466,7 @@ void ui_enable_crt_controls(int enabled)
     grid = gtk_bin_get_child(GTK_BIN(window));
     crt = gtk_grid_get_child_at(GTK_GRID(grid), 0, ROW_CRT_CONTROLS);
 
-    if (enabled) {
-        gtk_widget_show(crt);
-    } else {
-        gtk_widget_hide(crt);
-        /*
-         * This is completely counter-intuitive, but it works, unlike all other
-         * size_request()/set_size_hint() stuff.
-         * Appearently setting a size of 1x1 pixels forces Gtk3 to render the
-         * window to the appropriate (minimum) size,
-         */
-        gtk_window_resize(GTK_WINDOW(window), 1, 1);
-    }
+    set_row_visible(window, crt, enabled ? TRUE : FALSE);
 }
 
 
@@ -3169,18 +3489,7 @@ void ui_enable_mixer_controls(int enabled)
     grid = gtk_bin_get_child(GTK_BIN(window));
     mixer = gtk_grid_get_child_at(GTK_GRID(grid), 0, ROW_MIXER_CONTROLS);
 
-    if (enabled) {
-        gtk_widget_show(mixer);
-    } else {
-        gtk_widget_hide(mixer);
-        /*
-         * This is completely counter-intuitive, but it works, unlike all other
-         * size_request()/set_size_hint() stuff.
-         * Appearently setting a size of 1x1 pixels forces Gtk3 to render the
-         * window to the appropriate (minimum) size,
-         */
-        gtk_window_resize(GTK_WINDOW(window), 1, 1);
-    }
+    set_row_visible(window, mixer, enabled ? TRUE : FALSE);
 }
 
 

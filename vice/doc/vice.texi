@@ -3505,6 +3505,20 @@ system/window manager. Mappings using @code{<Alt>} or
 @tab Activate virtual keyboard
 @item @code{warp-mode-toggle}
 @tab Toggle Warp Mode
+@item @code{window-size-50}
+@tab Set window size to 50% (100% = one emulated pixel per screen pixel)
+@item @code{window-size-100}
+@tab Set window size to 100% (100% = one emulated pixel per screen pixel)
+@item @code{window-size-200}
+@tab Set window size to 200% (100% = one emulated pixel per screen pixel)
+@item @code{window-size-300}
+@tab Set window size to 300% (100% = one emulated pixel per screen pixel)
+@item @code{window-size-400}
+@tab Set window size to 400% (100% = one emulated pixel per screen pixel)
+@item @code{window-size-500}
+@tab Set window size to 500% (100% = one emulated pixel per screen pixel)
+@item @code{window-size-600}
+@tab Set window size to 600% (100% = one emulated pixel per screen pixel)
 @end multitable
 
 To see which emulators support which actions please look at

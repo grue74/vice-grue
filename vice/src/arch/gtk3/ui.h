@@ -137,6 +137,10 @@ void ui_pause_toggle(void);
 gboolean ui_action_toggle_show_statusbar(void);
 
 void ui_update_lightpen(void);
+void ui_show_statusbar(GtkWidget *window, gboolean visible);
+void ui_set_window_scale(int index, int percent, gboolean settled);
+void ui_reset_window_scale(int index);
+void ui_limit_min_size(video_canvas_t *canvas, unsigned int *width, unsigned int *height);
 void ui_enable_crt_controls(int enabled);
 void ui_enable_mixer_controls(int enabled);
 

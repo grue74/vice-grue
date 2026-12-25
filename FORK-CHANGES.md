@@ -2588,3 +2588,23 @@ Different from Denise:
   frame buffer doesn't carry those signals.
 - One strength for the PHI0, RAS and CAS stripes instead of three.
 - Lines are shifted by the real border colour, not wrapped around.
+
+## 40. GTK3: window size presets, picture size kept with the status bar's controls
+
+Files: `src/arch/gtk3/ui.c`, `src/arch/gtk3/actions-display.c`,
+`src/arch/gtk3/uimachinemenu.c`, `src/arch/gtk3/directx_renderer.c`,
+`src/arch/gtk3/opengl_renderer.c`, `src/arch/shared/uiactions.{c,h}`
+
+- "Window size" in the Preferences menu: 50, 100, 200, 300, 400, 500 and 600 %.
+  100 % is one emulated pixel per screen pixel, also with double size or the
+  GPU CRT shader on; the aspect ratio setting applies to the width. The window
+  leaves fullscreen or maximized first and is never made larger than the
+  screen. Actions for hotkeys: `window-size-50` ... `window-size-600` (no
+  default keys).
+- VICE's natural size is the smallest a window can have. A smaller preset
+  lowers that; the preset is kept in `Window0Scale` / `Window1Scale` (0 = none)
+  for the next start. "Restore display state" sets it back to 0.
+- Fixed: hiding the CRT or mixer controls (tick boxes in the status bar) or the
+  status bar shrank the window to its smallest size. Now the window grows by
+  the height of the controls, as far as there is room below it, and gets its
+  old size back when they are hidden.

@@ -113,12 +113,40 @@ static void restore_display_action(ui_action_map_t *self)
         }
         /* unmaximize */
         gtk_window_unmaximize(window);
+        /* forget the size chosen with "Window size" */
+        ui_reset_window_scale(ui_get_main_window_index());
         /* requesting a 1x1 window forces the window to resize to its natural
          * size, ie the minimal size required to display the window's
          * decorations and contents without wasting space
          */
         gtk_window_resize(window, 1, 1);
     }
+}
+
+/** \brief  Set the active window's size to a percentage
+ *
+ * The \c data member of \a self contains the percentage, 100 is one emulated
+ * pixel per screen pixel.
+ *
+ * \param[in]   self    action map
+ */
+static void window_size_action(ui_action_map_t *self)
+{
+    GtkWindow *window = ui_get_active_window();
+    gboolean   settled = TRUE;
+
+    if (window == NULL) {
+        return;
+    }
+    if (ui_is_fullscreen()) {
+        ui_action_trigger(ACTION_FULLSCREEN_TOGGLE);
+        settled = FALSE;
+    }
+    if (gtk_window_is_maximized(window)) {
+        gtk_window_unmaximize(window);
+        settled = FALSE;
+    }
+    ui_set_window_scale(ui_get_main_window_index(), vice_ptr_to_int(self->data), settled);
 }
 
 /** \brief  Toggle status bar visibility for the primary window action
@@ -139,12 +167,11 @@ static void show_statusbar_toggle_action(ui_action_map_t *self)
         resources_set_int_sprintf("%sShowStatusbar", show, chip_name);
         debug_gtk3("%sShowStatusbar => %s.", chip_name, show ? "True" : "False");
 
-        ui_statusbar_set_visible_for_window(window, show);
+        ui_show_statusbar(window, show);
         /* update menu item's toggled state */
         vhk_gtk_set_check_item_blocked_by_action_for_window(ACTION_SHOW_STATUSBAR_TOGGLE,
                                                             PRIMARY_WINDOW,
                                                             show);
-        gtk_window_resize(GTK_WINDOW(window), 1, 1);
     }
 }
 
@@ -168,11 +195,10 @@ static void show_statusbar_secondary_toggle_action(ui_action_map_t *self)
     resources_get_int("VDCShowStatusbar", &show);
     show = !show;
     resources_set_int("VDCShowStatusbar", show);
-    ui_statusbar_set_visible_for_window(window, show);
+    ui_show_statusbar(window, show);
     vhk_gtk_set_check_item_blocked_by_action_for_window(ACTION_SHOW_STATUSBAR_SECONDARY_TOGGLE,
                                                         SECONDARY_WINDOW,
                                                         show);
-    gtk_window_resize(GTK_WINDOW(window), 1, 1);
 }
 
 /** \brief  Set border mode action
@@ -205,6 +231,41 @@ static const ui_action_map_t display_actions[] = {
     },
     {   .action   = ACTION_RESTORE_DISPLAY,
         .handler  = restore_display_action,
+        .uithread = true
+    },
+    {   .action   = ACTION_WINDOW_SIZE_50,
+        .handler  = window_size_action,
+        .data     = vice_int_to_ptr(50),
+        .uithread = true
+    },
+    {   .action   = ACTION_WINDOW_SIZE_100,
+        .handler  = window_size_action,
+        .data     = vice_int_to_ptr(100),
+        .uithread = true
+    },
+    {   .action   = ACTION_WINDOW_SIZE_200,
+        .handler  = window_size_action,
+        .data     = vice_int_to_ptr(200),
+        .uithread = true
+    },
+    {   .action   = ACTION_WINDOW_SIZE_300,
+        .handler  = window_size_action,
+        .data     = vice_int_to_ptr(300),
+        .uithread = true
+    },
+    {   .action   = ACTION_WINDOW_SIZE_400,
+        .handler  = window_size_action,
+        .data     = vice_int_to_ptr(400),
+        .uithread = true
+    },
+    {   .action   = ACTION_WINDOW_SIZE_500,
+        .handler  = window_size_action,
+        .data     = vice_int_to_ptr(500),
+        .uithread = true
+    },
+    {   .action   = ACTION_WINDOW_SIZE_600,
+        .handler  = window_size_action,
+        .data     = vice_int_to_ptr(600),
         .uithread = true
     },
     {   .action   = ACTION_SHOW_STATUSBAR_TOGGLE,
