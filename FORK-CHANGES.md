@@ -2539,7 +2539,7 @@ Files: `src/lib/libresidfp/src/chip_profiles_6581.inc`
 - Plain profiles: VICE's defaults and the settings-file migration don't
   change.
 
-## 39. GPU CRT shader: S-Video signal emulation
+## 39. GPU CRT shader: S-Video signal emulation (experimental)
 
 Files: `src/video/render1x1svideo.c`, `src/video/video-render-palntsc.c`,
 `src/video/video-resources.c`, `src/video/video-cmdline-options.c`,
@@ -2548,7 +2548,8 @@ Files: `src/video/render1x1svideo.c`, `src/video/video-render-palntsc.c`,
 
 The picture as a monitor shows it from the machine's S-Video (luma + chroma)
 output, after the `c64_svideo` shaders of the Denise emulator (by PiCiJi,
-public domain). "S-Video signal" on the GPU CRT shader page, off by default.
+public domain). "S-Video signal (experimental)" on the GPU CRT shader page, off
+by default. Experimental: the PAL decoding is not right yet.
 While on, it replaces "VICE's CRT emulation underneath". For the chips with a
 PAL/NTSC output (VIC-II, VIC, TED).
 

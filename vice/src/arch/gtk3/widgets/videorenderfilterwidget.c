@@ -486,8 +486,9 @@ static void add_svideo_controls(shader_layout_t *lay, const char *chip, GtkWidge
     GtkWidget *check;
 
     check = vice_gtk3_resource_check_button_new_sprintf("%sCRTShaderSVideo",
-                                                        "S-Video signal", chip);
+                                                        "S-Video signal (experimental)", chip);
     gtk_widget_set_tooltip_text(check,
+            "Experimental: the PAL decoding is not right yet. "
             "The picture as a monitor shows it from the S-Video (luma + chroma) "
             "output, like the S-Video shader of the Denise emulator. Used instead of "
             "VICE's CRT emulation underneath. The colour settings, odd line phase and "

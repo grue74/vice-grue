@@ -253,7 +253,7 @@ beside the emulator so every change shows while it runs. Each setting is also a
 command line option (below for the C64; other machines use their chip name
 instead of `VICII`). All settings: [FORK-CHANGES.md](FORK-CHANGES.md), section 13.
 
-**S-Video signal** (off by default, `-VICIIcrtshadersvideo`; C64, C128, VIC-20,
+**S-Video signal** (experimental, its PAL decoding is not right yet; off by default, `-VICIIcrtshadersvideo`; C64, C128, VIC-20,
 Plus/4) shows the picture as a monitor does from the machine's luma + chroma
 output, after the S-Video shaders of the Denise emulator: softer edges, colour
 bleeding, the VIC-II's faint vertical stripes, and noise and line jitter if

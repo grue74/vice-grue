@@ -401,7 +401,7 @@ static cmdline_option_t cmdline_options_chip_gloptions[] =
       "<0-100>", "GPU CRT shader: extra curvature of the picture's edge, on top of the screen curvature (%)" },
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NONE,
       NULL, NULL, NULL, (resource_value_t)1,
-      NULL, "GPU CRT shader (filter 3): S-Video signal emulation under the shader, instead of VICE's CRT emulation" },
+      NULL, "GPU CRT shader (filter 3): S-Video signal emulation under the shader, instead of VICE's CRT emulation (experimental)" },
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NONE,
       NULL, NULL, NULL, (resource_value_t)0,
       NULL, "GPU CRT shader (filter 3): no S-Video signal emulation" },
