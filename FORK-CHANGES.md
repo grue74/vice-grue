@@ -1258,6 +1258,8 @@ touched. "Save as..." keeps the current settings as a preset of your own
 what was there before a preset was chosen (until VICE exits). Files:
 `src/arch/gtk3/widgets/crtshaderpresets.{c,h}`. The masks follow the tubes
 (1084 and CM8833: slot mask, 0.42 mm; Sony: aperture grille; Panasonic: dot mask, 0.31 mm); the other values are chosen by eye.
+No preset uses the S-Video signal emulation (section 39), whose PAL decoding is
+wrong; choosing one turns it off and VICE's own PAL emulation on.
 
 Two Trinitron details were added for them, both off by default (the output is
 then pixel-identical to before, tested headless for every mask type):

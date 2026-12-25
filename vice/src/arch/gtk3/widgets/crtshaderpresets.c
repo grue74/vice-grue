@@ -99,29 +99,32 @@ typedef struct preset_s {
  * mask tube (M34JEF037X/E) with 0.31 mm dot pitch and 750 TV lines (service
  * manual): about 3.4 pixels on that screen, so size 3. The other values are
  * chosen by eye.
+ *
+ * None of them uses the S-Video signal emulation (CRTShaderSVideo): its PAL
+ * decoding is wrong. They have VICE's own PAL emulation underneath.
  */
 static const preset_t builtin_presets[] = {
     { "Default", "" },
     { "Commodore 1084",
       "MaskType=2;Mask=55;MaskBend=2;Curvature=25;EdgeBow=10;Corner=30;"
       "Scanlines=65;BeamWidth=40;BeamGrow=80;Halation=8;Vignette=10;"
-      "Convergence=15;Afterglow=15;AfterglowColour=50;SVideo=1" },
+      "Convergence=15;Afterglow=15;AfterglowColour=50" },
     { "Philips CM8833",
       "MaskType=2;Mask=55;MaskBend=2;Curvature=22;EdgeBow=10;Corner=25;"
       "Scanlines=65;BeamWidth=38;BeamGrow=80;Halation=8;Vignette=10;"
-      "Convergence=15;Afterglow=15;AfterglowColour=50;SVideo=1" },
+      "Convergence=15;Afterglow=15;AfterglowColour=50" },
     { "Sony PVM",
       "MaskType=1;Mask=60;MaskSize=3;Bloom=80;Curvature=10;Cylinder=1;Corner=10;"
       "DamperWires=1;Scanlines=85;BeamWidth=25;BeamGrow=65;Halation=4;"
-      "Afterglow=12;AfterglowColour=50;SVideo=1;SVideoBandwidth=5" },
+      "Afterglow=12;AfterglowColour=50" },
     { "Sony BVM",
       "MaskType=1;Mask=50;MaskSize=2;Bloom=80;Curvature=6;Cylinder=1;Corner=6;"
       "DamperWires=2;Scanlines=95;BeamWidth=12;BeamGrow=60;Halation=2;"
-      "Afterglow=12;AfterglowColour=50;SVideo=1;SVideoBandwidth=3" },
+      "Afterglow=12;AfterglowColour=50" },
     { "Panasonic BT-H1450Y",
       "MaskType=3;Mask=55;MaskSize=3;MaskBend=2;Bloom=80;Curvature=18;EdgeBow=6;"
       "Corner=15;Scanlines=80;BeamWidth=28;BeamGrow=65;Halation=5;Vignette=5;"
-      "Convergence=10;Afterglow=12;AfterglowColour=50;SVideo=1;SVideoBandwidth=5" },
+      "Convergence=10;Afterglow=12;AfterglowColour=50" },
     { "Trinitron TV",
       "MaskType=1;Mask=60;Curvature=25;Cylinder=1;Corner=20;DamperWires=2;"
       "Scanlines=55;BeamWidth=50;BeamGrow=80;Halation=10;Vignette=12;"
@@ -129,8 +132,7 @@ static const preset_t builtin_presets[] = {
     { "Old colour TV",
       "MaskType=2;Mask=60;MaskBend=2;Curvature=35;EdgeBow=20;Corner=70;"
       "Scanlines=40;BeamWidth=60;BeamGrow=90;Halation=20;Vignette=25;"
-      "Convergence=40;Afterglow=20;AfterglowColour=80;SVideo=1;"
-      "SVideoBandwidth=13;SVideoLumaNoise=5;SVideoChromaNoise=8;SVideoJitter=3" },
+      "Convergence=40;Afterglow=20;AfterglowColour=80" },
     { "Green monitor",
       "Monitor=2;Curvature=20;Corner=30;Scanlines=65;BeamWidth=35;BeamGrow=70;"
       "Halation=8;Vignette=10;Afterglow=40" },
