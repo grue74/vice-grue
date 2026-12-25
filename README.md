@@ -195,6 +195,7 @@ Video:
 - Swap chain retry instead of rebuilding the device every frame.
 - Same pacing in the Linux/X11 OpenGL renderer (new, so far tested only under WSL).
 - GPU CRT shader render filter: curvature, scanline beams, phosphor mask, glow, afterglow (see below).
+- GPU CRT shader presets: Commodore 1084, Philips CM8833, Sony PVM and BVM, Panasonic BT-H1450Y and more, and your own.
 - Monochrome monitors in the GPU CRT shader: black & white, green or amber phosphor (`-VICIIcrtshadermonitor 1|2|3`).
 
 Audio (reSIDfp):
@@ -221,6 +222,7 @@ Features:
 - WASAPI sound driver on Windows.
 - Status bar mixer: C1/C2 and the other filter sliders.
 - Larger settings dialog; pages that don't fit scroll.
+- Window size presets, 50-600 % (Preferences > Window size; 100 % = one C64 pixel per screen pixel). The window keeps its size when the CRT or mixer controls under the screen are closed.
 - Refresh rate shown with two decimals.
 - CMake / Visual Studio (MSVC + vcpkg) build.
 - Remote monitor works with telnet clients such as PuTTY.
@@ -252,6 +254,13 @@ Alt-Shift-G elsewhere), a small window that stays open
 beside the emulator so every change shows while it runs. Each setting is also a
 command line option (below for the C64; other machines use their chip name
 instead of `VICII`). All settings: [FORK-CHANGES.md](FORK-CHANGES.md), section 13.
+
+**Presets** at the top of the controls set the whole look at once: Commodore
+1084, Philips CM8833, Sony PVM, Sony BVM, Panasonic BT-H1450Y, Trinitron TV, old
+colour TV, green and amber monitor, black & white TV. The masks follow the real
+tubes, the other values are chosen by eye. "Save as..." keeps your own settings
+as a preset. The Sony presets use a screen curved sideways only and the faint
+damper wires of an aperture grille, both adjustable.
 
 **S-Video signal** (experimental, its PAL decoding is not right yet; off by default, `-VICIIcrtshadersvideo`; C64, C128, VIC-20,
 Plus/4) shows the picture as a monitor does from the machine's luma + chroma
