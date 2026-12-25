@@ -1024,8 +1024,10 @@ static bool crt_capture(video_canvas_t *canvas, context_t *context, float aspect
     }
     glGetIntegerv(GL_VIEWPORT, viewport);
     glViewport(0, 0, (GLsizei)width, (GLsizei)height);
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
+    /* No glClear() here: the screen pass paints every pixel, and with Mesa's
+       software renderer a clear between binding the framebuffer and drawing
+       left gl_FragCoord flipped for the window: the picture came out upside
+       down and shifted. */
 
     /* the picture as large as fits, centred */
     if (aspect > (float)width / (float)height) {
@@ -1071,16 +1073,18 @@ static void crt_stream_capture(video_canvas_t *canvas, context_t *context, float
     float aspect = ((float)context->gl_backing_layer_width * scale_x)
                    / ((float)context->gl_backing_layer_height * scale_y);
     uint8_t *slot;
+    unsigned int width;
+    unsigned int height;
 
     if (!screenshot_shader_stream_active()) {
         return;
     }
-    slot = screenshot_shader_stream_slot();
+    slot = screenshot_shader_stream_slot(&width, &height);
     if (slot == NULL) {
         return;
     }
     if (crt_capture(canvas, context, aspect > 0.0f ? aspect : 4.0f / 3.0f,
-                    SCREENSHOT_SHADER_WIDTH, SCREENSHOT_SHADER_HEIGHT, slot)) {
+                    width, height, slot)) {
         screenshot_shader_stream_commit(slot, context->current_frame_tag);
     } else {
         screenshot_shader_stream_cancel(slot);

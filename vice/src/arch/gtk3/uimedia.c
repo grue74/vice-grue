@@ -187,6 +187,20 @@ static vice_gtk3_combo_entry_int_t undersize_modes[] = {
     { NULL,         -1 }
 };
 
+/** \brief  Sizes of a video recording (VideoRecordSize) */
+static const vice_gtk3_combo_entry_int_t video_record_sizes[] = {
+    { "Automatic",                                  0 },
+    { "960x720",                                    1 },
+    { "1440x1080",                                  2 },
+    { "1920x1440",                                  3 },
+    { "2880x2160",                                  4 },
+    { "1280x720 (16:9)",                            5 },
+    { "1920x1080 (16:9)",                           6 },
+    { "2560x1440 (16:9)",                           7 },
+    { "3840x2160 (16:9, 4K, best for YouTube)",     8 },
+    { NULL,                                        -1 }
+};
+
 /** \brief  List of multi color modes for some screenshot output drivers
  */
 static const vice_gtk3_combo_entry_int_t multicolor_modes[] = {
@@ -417,9 +431,13 @@ static void on_audio_driver_toggled(GtkWidget *widget, gpointer data)
  */
 static void on_video_driver_toggled(GtkWidget *widget, gpointer data)
 {
+    GtkWidget *size_grid = data;
+
     video_driver = (char*)gtk_combo_box_get_active_id(GTK_COMBO_BOX(widget));
 
     update_video_driver_options_grid(ffmpeg_widget_create(video_driver));
+    /* only ffmpeg can scale the picture */
+    gtk_widget_set_sensitive(size_grid, g_strcmp0(video_driver, "FFMPEG") == 0);
 }
 
 /*****************************************************************************
@@ -1065,6 +1083,8 @@ static GtkWidget *create_video_widget(void)
     GtkWidget *selection_grid;
     GtkWidget *options_grid;
     GtkWidget *shader_check;
+    GtkWidget *size_grid;
+    GtkWidget *size_combo;
 
     grid = vice_gtk3_grid_new_spaced(16, 8);
 
@@ -1092,10 +1112,31 @@ static GtkWidget *create_video_widget(void)
     gtk_widget_set_hexpand(combo, TRUE);
     gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
 
+    /* size of the video file */
+    size_grid = vice_gtk3_grid_new_spaced(16, 8);
+    gtk_widget_set_margin_start(size_grid, 16);
+    gtk_widget_set_margin_end(size_grid, 16);
+    size_combo = vice_gtk3_resource_combo_int_new("VideoRecordSize", video_record_sizes);
+    gtk_widget_set_hexpand(size_combo, TRUE);
+    gtk_widget_set_tooltip_text(size_grid,
+            "Size of the video file.\n\n"
+            "Automatic: the picture doubled, 768x544 for a PAL C64, or 2880x2160"
+            " with the GPU CRT shader.\n\n"
+            "The other sizes show the picture as large as fits, with the pixel"
+            " shape of the real machine. The 16:9 sizes have black bars at the"
+            " sides. For YouTube, 3840x2160 gives the best picture.\n\n"
+            "With the GPU CRT shader use Automatic or a 2160 line size: in the"
+            " smaller ones a fine phosphor mask loses about half of its colour,"
+            " because video stores colour at half the resolution.");
+    gtk_grid_attach(GTK_GRID(size_grid), gtk_label_new("Resolution"), 0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(size_grid), size_combo, 1, 0, 1, 1);
+    gtk_widget_set_sensitive(size_grid,
+            g_strcmp0(gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo)), "FFMPEG") == 0);
+
     g_signal_connect_unlocked(G_OBJECT(combo),
                               "changed",
                               G_CALLBACK(on_video_driver_toggled),
-                              NULL);
+                              size_grid);
     video_driver = (char*)gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo));
 
     selection_grid = vice_gtk3_grid_new_spaced_with_label(
@@ -1127,14 +1168,14 @@ static GtkWidget *create_video_widget(void)
 
     /* GPU CRT shader picture instead of the plain emulator picture */
     shader_check = vice_gtk3_resource_check_button_new("RecordShaderVideo",
-            "Record the GPU CRT shader picture (1440x1080)");
+            "Record the GPU CRT shader picture");
     gtk_widget_set_tooltip_text(shader_check,
             "The video shows the picture as the GPU CRT shader draws it"
-            " (scanlines, mask, curvature, afterglow), 1440x1080, doubled to"
-            " 2880x2160 for H.264 so the mask keeps its colours. Needs Settings"
+            " (scanlines, mask, curvature, afterglow). Needs Settings"
             " > Video > Render filter \"GPU CRT shader\"; uses a high bit rate.");
     gtk_widget_set_margin_start(shader_check, 16);
-    gtk_grid_attach(GTK_GRID(grid), shader_check, 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), size_grid, 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), shader_check, 0, 3, 1, 1);
 
     gtk_widget_show_all(grid);
     return grid;

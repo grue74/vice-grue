@@ -111,6 +111,11 @@ typedef struct screenshot_s {
        (0 = not a shader stream frame) */
     const uint8_t *rgb24;
     uint64_t frame_tag;
+    /* video recording: size of the video file, 0 = the driver's own choice */
+    unsigned int video_width;
+    unsigned int video_height;
+    /* shape of a pixel on the monitor: width / height */
+    double pixel_aspect;
 
     /* Line data convert function.  */
     void (*convert_line)(struct screenshot_s *screenshot, uint8_t *data,
@@ -166,7 +171,8 @@ int screenshot_cmdline_options_init(void);
 void screenshot_ui_auto_screenshot(void);
 int screenshot_save_csdb(const char *filename, struct video_canvas_s *canvas);
 
-/* GPU CRT shader capture: fixed size of shader screenshots and videos */
+/* GPU CRT shader capture: size of shader screenshots, and of shader videos
+   unless VideoRecordSize asks for another one */
 #define SCREENSHOT_SHADER_WIDTH     1440
 #define SCREENSHOT_SHADER_HEIGHT    1080
 
@@ -186,11 +192,11 @@ void screenshot_ui_shader_screenshot(void);
 uint64_t screenshot_frame_counter(void);
 
 /* GPU shader video: while a recording with RecordShaderVideo runs, the
-   renderer draws every new frame once more at SCREENSHOT_SHADER_WIDTH x
-   SCREENSHOT_SHADER_HEIGHT into a buffer from the stream (render thread);
+   renderer draws every new frame once more into a buffer from the stream, at
+   the size that comes with the buffer (render thread);
    screenshot_record() hands them to the video driver in order. */
 int screenshot_shader_stream_active(void);
-uint8_t *screenshot_shader_stream_slot(void);
+uint8_t *screenshot_shader_stream_slot(unsigned int *width, unsigned int *height);
 void screenshot_shader_stream_commit(uint8_t *slot, uint64_t frame);
 void screenshot_shader_stream_cancel(uint8_t *slot);
 void screenshot_ui_csdb_screenshot(void);

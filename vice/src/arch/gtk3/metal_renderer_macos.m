@@ -614,9 +614,10 @@ static void metal_worker(void *job_data, void *pool_data)
         }
         pthread_mutex_unlock(&context->capture_lock);
         if (is_new && frame.crt && screenshot_shader_stream_active()) {
-            uint8_t *slot = screenshot_shader_stream_slot();
+            unsigned int width, height;
+            uint8_t *slot = screenshot_shader_stream_slot(&width, &height);
             if (slot) {
-                if (metal_capture_frame(context, frame, SCREENSHOT_SHADER_WIDTH, SCREENSHOT_SHADER_HEIGHT, slot))
+                if (metal_capture_frame(context, frame, width, height, slot))
                     screenshot_shader_stream_commit(slot, buffer->frame_tag);
                 else screenshot_shader_stream_cancel(slot);
             }

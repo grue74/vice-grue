@@ -1800,11 +1800,11 @@ GPU CRT shader screenshot (DirectX on Windows, OpenGL on Linux/macOS):
 - Needs render filter "GPU CRT shader"; else VICE says so.
 
 GPU CRT shader video (ffmpeg driver):
-- "Record the GPU CRT shader picture (1440x1080)" on the video page of the
+- "Record the GPU CRT shader picture" on the video page of the
   recording dialog, resource `RecordShaderVideo` (`-recordshadervideo`).
   With render filter "GPU CRT shader" the video shows the shader picture.
 - While recording, the render thread draws every new emulated frame once more
-  at 1440x1080 into a ring of 8 buffers, tagged with its emulated frame number
+  at 1440x1080 (or the size below) into a ring of 8 buffers, tagged with its emulated frame number
   (`screenshot_frame_counter()`, set on the frame when the emulator hands it
   to the renderer). `screenshot_record()` gives the finished frames to the
   driver in order. The emulator never waits for the GPU.
@@ -1834,6 +1834,34 @@ program (`vice/out/fitwork/avsync/flashbeep.asm`, `analyze.py`): 2000 frames
 (40 s), none missing, 2880x2160 at 50.125 fps; sound 1.7 ms before the
 picture, drift 0.3 ms/min. A plain recording gives the same (-1.7 ms), so
 the old path is unchanged. DirectX builds, not seen yet.
+
+Video resolution (ffmpeg driver only; ZMBV keeps the exact pixels):
+- "Resolution" on the video page of the recording dialog, resource
+  `VideoRecordSize` (`-videorecordsize <0-8>`): 0 automatic (as before), 4:3
+  1 = 960x720, 2 = 1440x1080, 3 = 1920x1440, 4 = 2880x2160, and 16:9 with black
+  bars at the sides 5 = 1280x720, 6 = 1920x1080, 7 = 2560x1440, 8 = 3840x2160
+  (best for YouTube). The size is read when a recording starts.
+- The emulator picture is enlarged a whole number of times with sharp pixels,
+  then scaled down to as large as fits, with the pixel shape of the real
+  machine (`pixel_aspect` in `screenshot_t`; PAL 1.322:1, NTSC 1.167:1).
+  Automatic keeps square pixels as before.
+- The shader picture is drawn at the height of the file (4:3, ffmpeg adds the
+  bars); for 2160 lines at 1440x1080 and doubled, as in automatic. Measured with
+  a 3 pixel aperture grille on white, H.264: 2160 lines keep all of the mask's
+  colour, 1080 and 1440 lines about half (4:2:0). A wider triad helps only
+  from 6 pixels on, so "auto" stays 3 pixels in a capture.
+- Videos of 720 lines and more are converted and tagged as BT.709, which players
+  assume for HD (they were BT.601 without a tag: colours slightly off). Also
+  the automatic shader video.
+- Lowest bit rate by size: 5 / 10 / 16 / 35 Mbit/s for 720 / 1080 / 1440 / 2160
+  lines, 12 / 25 / 35 / 60 with the shader. A higher setting is kept.
+- Fixed on the way (OpenGL): with Mesa's software renderer the shader capture
+  was upside down and shifted, from a needless `glClear()` before the draw.
+
+Tested on Linux (Xvfb, software OpenGL): file size and picture shape for every
+size, C64 PAL and NTSC, C128, PET, FFV1; `analyze.py`: sound -1.5 ms, no drift at
+1440 and 2160 lines; two recordings in a row with different sizes, a shader
+screenshot during a recording. Metal: not compiled or tested here.
 
 ## 19b. Sound: silent at once on exit
 

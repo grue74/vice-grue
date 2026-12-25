@@ -238,6 +238,9 @@ typedef struct {
 static VIDEOFrame *video_st_frame = NULL;
 static int video_width = -1;
 static int video_height = -1;
+static int file_width = 0;              /* chosen size of the video file, 0: automatic */
+static int file_height = 0;
+static double picture_aspect = 1.0;     /* shape of the picture: width / height */
 static int video_enabled = 0;           /* the format has video and a codec is set */
 static uint64_t video_frames_seen = 0;  /* frames offered by screenshot_record() */
 static uint64_t video_frames_written = 0;
@@ -815,12 +818,97 @@ static int mkv_write_block(int track, int64_t ts, const void *data, size_t len)
 
 /******************************************************************************/
 
+/* The lowest bit rate for a video: the default (800 kbit/s) is for a plain
+   picture in the automatic size. The scanlines and the mask of the shader
+   picture need far more. */
+static int video_file_bitrate(void)
+{
+    int lowest;
+
+    if (file_height == 0) {
+        return shader_video && video_bitrate < 20000000 ? 30000000 : video_bitrate;
+    }
+    if (file_height <= 720) {
+        lowest = shader_video ? 12000000 : 5000000;
+    } else if (file_height <= 1080) {
+        lowest = shader_video ? 25000000 : 10000000;
+    } else if (file_height <= 1440) {
+        lowest = shader_video ? 35000000 : 16000000;
+    } else {
+        lowest = shader_video ? 60000000 : 35000000;
+    }
+    return video_bitrate < lowest ? lowest : video_bitrate;
+}
+
+/* ffmpeg's options for the size and the colours of the video. Heap string. */
+static char *video_filter_options(void)
+{
+    int lossless = video_codec == AV_CODEC_ID_FFV1;
+    int hd = (file_height ? file_height : video_height * 2) >= 720;
+    /* 4:2:0 is what every player decodes (from RGB input x264 would pick
+       4:4:4, which e.g. browsers and the Windows player can not play). FFV1
+       stays lossless RGB. Players take the colours of a HD video as BT.709. */
+    const char *matrix = !lossless && hd ? ":out_color_matrix=bt709:out_range=tv" : "";
+    const char *format = lossless ? "format=rgb24" : "format=yuv420p";
+    const char *tags = !lossless && hd
+        ? ",setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv"
+          " -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv "
+        : " ";
+    char *scale;
+    char *options;
+    int w = file_width;
+    int h = file_height;
+
+    if (file_height == 0) {
+        /* Automatic. 4:2:0 halves the colour resolution, so the picture is
+           doubled first (sharp pixels): the colour then keeps the full C64
+           resolution. */
+        if (lossless) {
+            return lib_strdup("");
+        }
+        return lib_msprintf("-vf scale=iw*2:ih*2:flags=neighbor%s,%s%s", matrix, format, tags);
+    }
+
+    if (shader_video) {
+        /* drawn at the height of the file, or at half of it: doubled */
+        int factor = file_height / video_height;
+
+        w = video_width * factor;
+        h = video_height * factor;
+        scale = lib_msprintf("scale=%d:%d:flags=%s%s", w, h,
+                             factor > 1 ? "neighbor" : "area+full_chroma_inp+accurate_rnd", matrix);
+    } else {
+        int factor;
+
+        /* as large as fits, with the shape it has on the monitor */
+        if (picture_aspect * file_height > file_width) {
+            h = (int)(file_width / picture_aspect / 2.0 + 0.5) * 2;
+        } else {
+            w = (int)(file_height * picture_aspect / 2.0 + 0.5) * 2;
+        }
+        /* a whole number of times larger with sharp pixels, then down to the
+           size: all pixels look the same and the edges stay sharp */
+        factor = (h + video_height - 1) / video_height;
+        if (factor < (w + video_width - 1) / video_width) {
+            factor = (w + video_width - 1) / video_width;
+        }
+        scale = lib_msprintf("scale=%d:%d:flags=neighbor,format=rgb24,"
+                             "scale=%d:%d:flags=area+full_chroma_inp+accurate_rnd%s",
+                             video_width * factor, video_height * factor, w, h, matrix);
+    }
+    options = lib_msprintf("-vf %s,%s,pad=%d:%d:%d:%d:black,setsar=1%s", scale, format,
+                           file_width, file_height,
+                           (file_width - w) / 4 * 2, (file_height - h) / 4 * 2, tags);
+    lib_free(scale);
+    return options;
+}
+
 static int start_ffmpeg_executable(void)
 {
     char *name;
     char *quoted;
     char *command;
-    char video_opts[0x100] = "";
+    char *video_opts = NULL;
     char audio_opts[0x100] = "";
 
     wait_for_finishing_ffmpeg(FFMPEG_FINISH_WAIT_EXIT);
@@ -828,20 +916,12 @@ static int start_ffmpeg_executable(void)
     if (video_enabled) {
         long den = cycles_per_frame * (video_halve_framerate ? 2 : 1);
         /* exact frame rate as a fraction, e.g. 985248/19656 for a PAL C64 */
-        /* the shader picture (scanlines, mask) needs far more than the
-           default rate for a plain C64 picture */
-        sprintf(video_opts, "-c:v %s -b:v %d -r %ld/%ld ",
-                av_codec_get_option(video_codec),
-                shader_video && video_bitrate < 20000000 ? 30000000 : video_bitrate,
-                cycles_per_second, den);
-        if (video_codec != AV_CODEC_ID_FFV1) {
-            /* Standard 4:2:0, which every player decodes (from RGB input
-               x264 would pick 4:4:4, which e.g. browsers and the Windows
-               player can not play). 4:2:0 halves the colour resolution, so
-               the picture is doubled first (sharp pixels): the colour then
-               keeps the full C64 resolution. FFV1 stays lossless RGB. */
-            strcat(video_opts, "-vf scale=iw*2:ih*2:flags=neighbor -pix_fmt yuv420p ");
-        }
+        char *filter = video_filter_options();
+
+        video_opts = lib_msprintf("-c:v %s -b:v %d -r %ld/%ld %s",
+                                  av_codec_get_option(video_codec), video_file_bitrate(),
+                                  cycles_per_second, den, filter);
+        lib_free(filter);
     }
     if (audio_enabled) {
         int out_rate = 0;
@@ -863,7 +943,8 @@ static int start_ffmpeg_executable(void)
 #ifndef WINDOWS_COMPILE
                            " 2>&1"
 #endif
-                           , name, ffmpegexe_format, video_opts, audio_opts, quoted);
+                           , name, ffmpegexe_format, video_opts != NULL ? video_opts : "", audio_opts, quoted);
+    lib_free(video_opts);
     lib_free(name);
     lib_free(quoted);
 
@@ -1146,7 +1227,14 @@ static int ffmpegexedrv_save(screenshot_t *screenshot, const char *filename)
     shader_video = screenshot->rgb24 != NULL;
     stream_gaps = 0;
     stream_last_index = 0;
-    if (shader_video) {
+    file_width = (int)screenshot->video_width;
+    file_height = (int)screenshot->video_height;
+    if (!shader_video && file_height != 0) {
+        /* scaled: the whole picture */
+        video_width = screenshot->width;
+        video_height = screenshot->height;
+        picture_aspect = screenshot->pixel_aspect * video_width / video_height;
+    } else if (shader_video) {
         /* GPU shader picture: keep its size (even, for 4:2:0) */
         video_width = screenshot->width & ~1;
         video_height = screenshot->height & ~1;
