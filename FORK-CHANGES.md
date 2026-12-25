@@ -1249,7 +1249,7 @@ Off with "Curved screen" off. "Edge bow" under the curvature in the GUI.
 
 **Presets, cylindrical screen, damper wires (2026-12-24):** the shader panel
 (the settings page and the controls window) has a preset list: Default,
-Commodore 1084, Sony PVM, Sony BVM, Panasonic BT-H1450Y, Trinitron TV, Old colour TV, Green
+Commodore 1084, Philips CM8833, Sony PVM, Sony BVM, Panasonic BT-H1450Y, Trinitron TV, Old colour TV, Green
 monitor, Amber monitor, Black & white TV. A preset sets all the shader
 settings and turns the shader on; the CRT page's colour settings are not
 touched. "Save as..." keeps the current settings as a preset of your own
@@ -1257,7 +1257,7 @@ touched. "Save as..." keeps the current settings as a preset of your own
 "Own settings" is shown when the settings match no preset, and brings back
 what was there before a preset was chosen (until VICE exits). Files:
 `src/arch/gtk3/widgets/crtshaderpresets.{c,h}`. The masks follow the tubes
-(1084: slot mask; Sony: aperture grille; Panasonic: dot mask, 0.31 mm); the other values are chosen by eye.
+(1084 and CM8833: slot mask, 0.42 mm; Sony: aperture grille; Panasonic: dot mask, 0.31 mm); the other values are chosen by eye.
 
 Two Trinitron details were added for them, both off by default (the output is
 then pixel-identical to before, tested headless for every mask type):

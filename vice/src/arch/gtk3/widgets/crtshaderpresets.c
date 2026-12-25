@@ -92,7 +92,8 @@ typedef struct preset_s {
 /** \brief  Built-in presets
  *
  * The masks follow the tubes: the 1084 has a slot mask with 0.42 mm pitch
- * (about 640 triads across), the Sony monitors an aperture grille. Mask size
+ * (about 640 triads across), as has the Philips CM8833 and CM8833-II (tube
+ * M34EAQ10X in both, service manuals), the Sony monitors an aperture grille. Mask size
  * 3 gives 960 triads across a full height 4:3 picture on a 4K screen (about
  * 720 TV lines), size 2 gives 1440. The Panasonic BT-H1450Y has a 14" shadow
  * mask tube (M34JEF037X/E) with 0.31 mm dot pitch and 750 TV lines (service
@@ -104,6 +105,10 @@ static const preset_t builtin_presets[] = {
     { "Commodore 1084",
       "MaskType=2;Mask=55;MaskBend=2;Curvature=25;EdgeBow=10;Corner=30;"
       "Scanlines=65;BeamWidth=40;BeamGrow=80;Halation=8;Vignette=10;"
+      "Convergence=15;Afterglow=15;AfterglowColour=50;SVideo=1" },
+    { "Philips CM8833",
+      "MaskType=2;Mask=55;MaskBend=2;Curvature=22;EdgeBow=10;Corner=25;"
+      "Scanlines=65;BeamWidth=38;BeamGrow=80;Halation=8;Vignette=10;"
       "Convergence=15;Afterglow=15;AfterglowColour=50;SVideo=1" },
     { "Sony PVM",
       "MaskType=1;Mask=60;MaskSize=3;Bloom=80;Curvature=10;Cylinder=1;Corner=10;"
