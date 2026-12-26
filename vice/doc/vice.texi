@@ -340,6 +340,31 @@ the internal MMU (@dfn{Memory Management Unit}), 80 column VDC screen, fast
 IEC bus emulation, 2 MHz mode, Z80 emulation plus all the features of the
 C64 emulation.
 
+This fork also has @samp{x128sc}, a cycle exact C128 emulator. It uses the
+cycle-based and pixel-accurate VIC-II emulation of @samp{x64sc}, extended to
+the VIC-IIe of the C128:
+
+@itemize @bullet
+@item
+C64 mode is as accurate as @samp{x64sc}.
+@item
+At 2 MHz the 8502 waits for I/O accesses and refresh cycles as on a real C128,
+and the VIC-IIe shows the bytes that it finds on the CPU's bus.
+@item
+The test bit in $D030, with which programs change the number of raster lines.
+@item
+The Z80 runs in its own machine cycles, waits for the VIC-IIe and gets its
+interrupts at the right time. The handover between the two CPUs is exact.
+@item
+REU transfers at 1 and 2 MHz.
+@end itemize
+
+The timing was measured on a PAL C128. @samp{x128sc} needs a faster computer
+than @samp{x128}. It takes the same options and ROMs, but it has its own
+section in the settings file (@samp{C128SC}), and the two can't load each
+other's snapshots. The 80 column VDC is the same in both; its timing is not
+cycle exact.
+
 
 @node VIC20 emulator features, PET emulator features, C128 emulator features, Preface
 @subsection VIC20 emulator features
@@ -1153,6 +1178,9 @@ The names of the available emulators are:
 
 @item
 @code{x128}, the C128 emulator
+
+@item
+@code{x128sc}, the cycle exact C128 emulator
 
 @item
 @code{xvic}, the VIC20 emulator
@@ -20308,6 +20336,9 @@ The modules in the x128 emulator are:
 @item C128MEM
 @tab Memory
 @tab Holds the RAM contents of the C64.  Also the CPU I/O register contents are saved here.
+@item C128EXTRA
+@tab MMU, CPU port, Z80
+@tab What C128MEM lacks: the MMU registers as written, the CPU port, the Z80 and in x128sc more of the 8502 and the VIC-IIe
 @item C128ROM
 @tab ROM images
 @tab Dump of the system ROMs

@@ -85,7 +85,7 @@ fi
 mkdir $BUILD_DIR
 
 # define emulators and command line tools
-EMULATORS="xscpu64 x64dtv x64sc x128 xcbm2 xcbm5x0 xpet xplus4 xvic vsid"
+EMULATORS="xscpu64 x64dtv x64sc x128 x128sc xcbm2 xcbm5x0 xpet xplus4 xvic vsid"
 if [ -x src/x64 ]; then
   EMULATORS="x64 $EMULATORS"
 fi
@@ -98,6 +98,7 @@ ROM_xscpu64=SCPU64
 ROM_x64sc=C64
 ROM_x64dtv=C64DTV
 ROM_x128=C128
+ROM_x128sc=C128
 ROM_xcbm2=CBM-II
 ROM_xcbm5x0=CBM-II
 ROM_xpet=PET

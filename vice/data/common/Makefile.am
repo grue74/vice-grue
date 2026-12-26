@@ -168,6 +168,7 @@ desktop_files = x64.desktop \
 		x64dtv.desktop \
 		xscpu64.desktop \
 		x128.desktop \
+		x128sc.desktop \
 		xvic.desktop \
 		xplus4.desktop \
 		xpet.desktop \
@@ -393,6 +394,7 @@ endif
 	desktop-file-install $(top_srcdir)/data/common/x64dtv.desktop ;\
 	desktop-file-install $(top_srcdir)/data/common/xscpu64.desktop ;\
 	desktop-file-install $(top_srcdir)/data/common/x128.desktop ;\
+	desktop-file-install $(top_srcdir)/data/common/x128sc.desktop ;\
 	desktop-file-install $(top_srcdir)/data/common/xplus4.desktop ;\
 	desktop-file-install $(top_srcdir)/data/common/xvic.desktop ;\
 	desktop-file-install $(top_srcdir)/data/common/xpet.desktop ;\
@@ -406,7 +408,7 @@ endif
 uninstall-desktop-files:
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/x64{,dtv,sc}.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xscpu64.desktop
-	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/x128.desktop
+	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/x128{,sc}.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xplus4.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xpet.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xcbm{2,5x0}.desktop
