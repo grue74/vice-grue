@@ -79,6 +79,11 @@ CLOCK stolen_cycles;
 
 static int reu_dma_triggered = 0;
 
+/* Does the REU notice this write to $FF00? (x128sc at 2 MHz: not always) */
+#ifndef REU_SEES_WRITE
+#define REU_SEES_WRITE() 1
+#endif
+
 #define NEED_REG_PC
 
 /* ------------------------------------------------------------------------- */
@@ -238,11 +243,20 @@ static void maincpu_steal_cycles(void)
 #define CPU_READ_ADDR(addr) do { } while (0)
 #endif
 
+/* The bus was taken from the CPU, and it has it again (x128sc: speed) */
+#ifndef CPU_GOES_ON
+#define CPU_GOES_ON() do { } while (0)
+#endif
+#ifndef CPU_STOPS
+#define CPU_STOPS() do { } while (0)
+#endif
+
 /* Halt the CPU while BA is low (VIC-II), and do pending REU DMA */
 static void check_ba_now(void)
 {
     CLOCK old_maincpu_clk = maincpu_clk;
 
+    CPU_STOPS();
     maincpu_steal_cycles();
 #if defined (DEBUG) || defined (FEATURE_CPUMEMHISTORY)
     if (debug_clk == old_maincpu_clk) {
@@ -255,12 +269,18 @@ static void check_ba_now(void)
     if (maincpu_clk != old_maincpu_clk) {
         /* the CPU goes on at the start of a system cycle */
         maincpu_turbo_cycle = 0;
+        CPU_GOES_ON();
     }
 }
 
+/* The CPU doesn't stop in this cycle yet (x128sc at 2 MHz) */
+#ifndef BUS_STILL_FREE
+#define BUS_STILL_FREE() 0
+#endif
+
 inline static void check_ba(void)
 {
-    if (maincpu_ba_low_flags) {
+    if (maincpu_ba_low_flags && !BUS_STILL_FREE()) {
         /* in turbo without badline timing, BA only stops accesses on the 1 MHz bus */
         if (c64turbo_badlines || (maincpu_ba_low_flags & MAINCPU_BA_LOW_REU)) {
             check_ba_now();
@@ -450,7 +470,7 @@ static uint8_t memmap_mem_read_dummy(unsigned int addr)
 #define STORE(addr, value) \
     if (reu_dma_triggered == 0) { \
         memmap_mem_store(addr, value); \
-        if (addr == 0xff00) { \
+        if (addr == 0xff00 && REU_SEES_WRITE()) { \
             reu_dma(-1); \
         } \
     } \
@@ -460,7 +480,7 @@ static uint8_t memmap_mem_read_dummy(unsigned int addr)
 #ifndef STORE_DUMMY
 #define STORE_DUMMY(addr, value) \
     memmap_mem_store_dummy(addr, value); \
-    if (addr == 0xff00) { \
+    if (addr == 0xff00 && REU_SEES_WRITE()) { \
         reu_dma_triggered = reu_dma(-1); \
     }
 #endif
@@ -564,7 +584,7 @@ inline static void mem_store_turbo_dummy(unsigned int addr, uint8_t value)
 #define STORE(addr, value) \
     if (reu_dma_triggered == 0) { \
         mem_store_turbo((addr), (uint8_t)(value)); \
-        if (addr == 0xff00) { \
+        if (addr == 0xff00 && REU_SEES_WRITE()) { \
             reu_dma(-1); \
         } \
     } \
@@ -574,7 +594,7 @@ inline static void mem_store_turbo_dummy(unsigned int addr, uint8_t value)
 #ifndef STORE_DUMMY
 #define STORE_DUMMY(addr, value) \
     mem_store_turbo_dummy((addr), (uint8_t)(value)); \
-    if (addr == 0xff00) { \
+    if (addr == 0xff00 && REU_SEES_WRITE()) { \
         reu_dma_triggered = reu_dma(-1); \
     }
 #endif

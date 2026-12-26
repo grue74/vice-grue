@@ -44,7 +44,13 @@
      is low in the first 2 MHz system cycle, the 8502 loses one CPU cycle.
    - An interrupt (IRQ or NMI) needs the same number of CPU cycles as at 1 MHz. If
      the 8502 did two cycles in the system cycle before, the second of them counts
-     already; not if it only waited there for an I/O access (fastirq.asm). */
+     already; not if it only waited there for an I/O access (fastirq.asm).
+   - A REU transfer runs at 1 MHz and starts with the system cycle after the write.
+     It doesn't wait for bad lines or sprites. The 8502 does its second cycle
+     before it, and goes on in the system cycle after it, with one CPU cycle more
+     if the transfer started after a refresh cycle and one less if it ended in one.
+     The REU misses a write to $FF00 in the second half of a system cycle
+     (reutime.asm, measured with the REU of a 1541 Ultimate-II+). */
 
 #include "vice.h"
 
@@ -206,6 +212,63 @@ inline static void system_cycle(void)
 
 #define SYSTEM_CYCLE() system_cycle()
 
+/* The system cycle that has just ended was a refresh cycle */
+inline static int last_was_refresh(void)
+{
+    return cycle_is_refresh(vicii.cycle_table[vicii.raster_cycle]);
+}
+
+/* A REU transfer started after a refresh cycle at 2 MHz */
+static int stopped_after_refresh = 0;
+
+static void cpu_stops(void)
+{
+    stopped_after_refresh = vicii.fastmode && last_was_refresh();
+}
+#define CPU_STOPS() cpu_stops()
+
+/* After BA low or a REU transfer: the speed of the cycle the CPU is in now */
+static void cpu_goes_on(void)
+{
+    two_cycles_before = 0;
+    fast_before = vicii.fastmode;
+    maincpu_turbo_div = cycles_per_system_cycle();
+
+    if (!vicii.fastmode) {
+        return;
+    }
+
+    maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;
+
+    /* One CPU cycle more if the transfer started after a refresh cycle, one
+       less if it ended in one */
+    maincpu_turbo_cycle = last_was_refresh() - stopped_after_refresh;
+    if (maincpu_turbo_cycle >= maincpu_turbo_div) {
+        while (maincpu_clk >= alarm_context_next_pending_clk(maincpu_alarm_context)) {
+            alarm_context_dispatch(maincpu_alarm_context, maincpu_clk);
+        }
+        system_cycle();
+        two_cycles_before = 0;
+    }
+}
+#define CPU_GOES_ON() cpu_goes_on()
+
+/* A REU transfer starts with the next system cycle: the CPU's second cycle in
+   this one is still done */
+#define BUS_STILL_FREE() (maincpu_turbo_cycle > 0 && !(maincpu_ba_low_flags & MAINCPU_BA_LOW_VICII))
+
+/* The REU looks at the bus once per system cycle, so it misses a write to $FF00
+   in the CPU's second cycle */
+#define REU_SEES_WRITE() (maincpu_turbo_cycle == 0)
+
+/* At 2 MHz the VIC-IIe doesn't ask for the bus */
+static int cycle_reu(void)
+{
+    int ba = vicii_cycle_reu();
+
+    return vicii.fastmode ? 0 : ba;
+}
+
 /* BA low stops the CPU in a read: the byte stays on its bus */
 inline static void steal_cycles_bus_held(void)
 {
@@ -281,7 +344,7 @@ static void run_z80(void)
 
 void c128cpusc_init(void)
 {
-    reu_ba_register(vicii_cycle_reu, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_REU);
+    reu_ba_register(cycle_reu, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_REU);
     reu_ba_register_read(c128_mem_dma_read_ba_low, vicii_ba_low_hides_io);
     reu_ba_register_first(vicii_ba_low_first);
 }
