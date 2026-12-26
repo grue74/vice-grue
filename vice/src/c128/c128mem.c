@@ -986,15 +986,21 @@ uint8_t mem_dma_read(uint16_t addr)
 /* ------------------------------------------------------------------------- */
 
 #ifdef X128SC
+/* Is I/O visible at $D000-$DFFF? The C64 and C128 mode memory maps have different
+   handlers for the CIA. */
+int c128_mem_io_visible(void)
+{
+    read_func_ptr_t cia_page = mem_read_tab[mem_config][0xdc];
+
+    return cia_page == cia1_read || cia_page == c128_cia1_read;
+}
+
 /* A DMA read in a cycle with BA low, see mem_dma_read_ba_low() in c64memsc.c.
    A real PAL C128 in C64 mode reads the RAM below the CIAs too (reutiming2/e.prg
    and e3.prg pass on it, e-m2.prg does not). */
 uint8_t c128_mem_dma_read_ba_low(uint16_t addr)
 {
-    /* the C64 and C128 mode memory maps have different handlers for the CIA */
-    read_func_ptr_t cia_page = _mem_read_tab_ptr[0xdc];
-
-    if ((addr & 0xfe00) == 0xdc00 && (cia_page == cia1_read || cia_page == c128_cia1_read) && vicii_ba_low_hides_io()) {
+    if ((addr & 0xfe00) == 0xdc00 && c128_mem_io_visible() && vicii_ba_low_hides_io()) {
         return dma_bank[addr];
     }
     return mem_dma_read(addr);

@@ -27,8 +27,21 @@
  */
 
 /* The C128 counterpart of c64/c64cpusc.c: both use the CPU core in
-   mainc64cpu.c, which runs the VIC-II one cycle at a time. For now the 8502
-   always runs at 1 MHz here; $D030 only stores its value. */
+   mainc64cpu.c, which runs the VIC-II one cycle at a time.
+
+   2 MHz ($D030 bit 0), as measured on a real PAL C128 with fasttime.asm:
+   - The 8502 does two cycles per system cycle. The second one overlaps the
+     fetch phase of the VIC-II's next cycle, so it is missing in front of each of
+     the five refresh cycles of a raster line.
+   - An access to $D000-$DFFF with I/O visible waits for the start of a system
+     cycle. The next CPU cycle can use the second half of that cycle. RAM and
+     ROM accesses never wait. The dummy accesses of an instruction count too.
+   - A write to $D030 changes the speed from the next system cycle on, in both
+     directions: after the switch to 1 MHz one more CPU cycle fits into the
+     second half of the write's system cycle.
+   - BA does not stop the 8502, neither for bad lines nor for sprites. Back at
+     1 MHz it waits for the rest of them, from the second system cycle on. If BA
+     is low in the first 2 MHz system cycle, the 8502 loses one CPU cycle. */
 
 #include "vice.h"
 
@@ -44,6 +57,7 @@
 #include "monitor.h"
 #include "reu.h"
 #include "vicii.h"
+#include "vicii-chip-model.h"
 #include "vicii-cycle.h"
 #include "viciitypes.h"
 #include "z80.h"
@@ -60,13 +74,27 @@ CLOCK maincpu_clk_limit = 0L;
 /* Mask: BA low */
 int maincpu_ba_low_flags = 0;
 
-/* mainc64cpu.c counts its cycles with these. The Ultimate 64 turbo that
-   c64/c64turbo.c adds to x64sc does not exist on a C128 ($D030 and $D031
-   mean something else here), so the rest of its interface is empty. */
+/* mainc64cpu.c counts its cycles with these: CPU cycles per system cycle (2 at
+   2 MHz, except for refresh cycles), and those done in the current one. The 2 MHz
+   mode uses the interface of the Ultimate 64 turbo (c64/c64turbo.c in x64sc). */
 int maincpu_turbo_div = 1;
 int maincpu_turbo_cycle = 0;
 int c64turbo_badlines = 1;
-int c64turbo_io_check = 0;
+int c64turbo_io_check = 1;
+
+/* The previous system cycle was a 2 MHz one */
+static int fast_before = 0;
+
+/* CPU cycles that fit into the system cycle that starts now */
+inline static int cycles_per_system_cycle(void)
+{
+    unsigned int next = vicii.raster_cycle + 1;
+
+    if (!vicii.fastmode) {
+        return 1;
+    }
+    return (next < vicii.cycles_per_line && cycle_is_refresh(vicii.cycle_table[next])) ? 1 : 2;
+}
 
 void c64turbo_reset(void)
 {
@@ -74,9 +102,11 @@ void c64turbo_reset(void)
     maincpu_turbo_cycle = 0;
 }
 
+/* Does this access to $Dxxx need a system cycle? At 1 MHz only the VIC-II is
+   interesting, because of $D030. */
 int c64turbo_is_io(unsigned int addr)
 {
-    return 0;
+    return (vicii.fastmode || (addr & 0x0c00) == 0) && c128_mem_io_visible();
 }
 
 int c64turbo_register_read(unsigned int addr, uint8_t *value)
@@ -103,7 +133,8 @@ void c64turbo_iec_store(unsigned int addr, uint8_t old_outputs)
 
 /* ------------------------------------------------------------------------- */
 
-/* 2 MHz hooks of the common C128 code. Nothing to stretch at 1 MHz. */
+/* 2 MHz hooks of the common C128 code: the CPU core itself makes I/O accesses
+   wait, see c64turbo_is_io() */
 
 void vicii_clock_read_stretch(void)
 {
@@ -120,12 +151,48 @@ int vicii_get_half_cycle(void)
 
 /* ------------------------------------------------------------------------- */
 
+/* The next system cycle */
+inline static void system_cycle(void)
+{
+    int ba_low;
+
+    maincpu_clk++;
+    ba_low = vicii_cycle();
+    maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;
+    maincpu_turbo_cycle = 0;
+    maincpu_turbo_div = cycles_per_system_cycle();
+
+    if (ba_low && !fast_before) {
+        if (!vicii.fastmode) {
+            maincpu_ba_low_flags |= MAINCPU_BA_LOW_VICII;
+        } else if (maincpu_turbo_div == 2) {
+            /* just switched to 2 MHz: BA still takes one CPU cycle */
+            maincpu_turbo_div = 1;
+        } else {
+            /* the same, but this cycle had only one */
+            while (maincpu_clk >= alarm_context_next_pending_clk(maincpu_alarm_context)) {
+                alarm_context_dispatch(maincpu_alarm_context, maincpu_clk);
+            }
+            maincpu_clk++;
+            vicii_cycle();
+            maincpu_turbo_div = cycles_per_system_cycle();
+        }
+    }
+    fast_before = vicii.fastmode;
+}
+
+#define SYSTEM_CYCLE() system_cycle()
+
+/* An I/O access is the first CPU cycle of its system cycle */
+#define TURBO_IO_CYCLE() 0
+
+/* One CPU cycle. The interrupt delays are counted in CPU cycles. */
 #define CLK_INC()                                          \
     do {                                                   \
         interrupt_delay();                                 \
-        maincpu_clk++;                                     \
-        maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;     \
-        maincpu_ba_low_flags |= vicii_cycle();             \
+        if (++maincpu_turbo_cycle >= maincpu_turbo_div) {  \
+            SYSTEM_CYCLE();                                \
+        }                                                  \
     } while (0)
 
 /* One system cycle while the Z80 has the bus. It has to wait while the VIC-II
@@ -141,6 +208,7 @@ void c128cpusc_z80_cycle(void)
 /* The Z80 runs until it hands the bus back to the 8502 */
 static void run_z80(void)
 {
+    maincpu_turbo_cycle = 0;
     /* the VIC-II may have asked for the bus in the 8502's last cycle */
     if (maincpu_ba_low_flags & MAINCPU_BA_LOW_VICII) {
         vicii_steal_cycles();

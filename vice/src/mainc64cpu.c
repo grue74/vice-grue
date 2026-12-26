@@ -243,16 +243,30 @@ inline static void check_ba(void)
     }
 }
 
+/* The next system cycle: the clock and the VIC-II (x128sc has its own) */
+#ifndef SYSTEM_CYCLE
+#define SYSTEM_CYCLE()                                     \
+    do {                                                   \
+        maincpu_clk++;                                     \
+        maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;     \
+        maincpu_ba_low_flags |= vicii_cycle();             \
+        maincpu_turbo_cycle = 0;                           \
+    } while (0)
+#endif
+
+/* Which CPU cycle of its system cycle an I/O access is: the last one here, so
+   nothing else happens in it. On a C128 it is the first one. */
+#ifndef TURBO_IO_CYCLE
+#define TURBO_IO_CYCLE() ((maincpu_turbo_div > 1) ? maincpu_turbo_div - 1 : 0)
+#endif
+
 /* Advance the system clock to the next cycle without a CPU cycle */
 static void turbo_system_tick(void)
 {
     while (maincpu_clk >= alarm_context_next_pending_clk(maincpu_alarm_context)) {
         alarm_context_dispatch(maincpu_alarm_context, maincpu_clk);
     }
-    maincpu_clk++;
-    maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;
-    maincpu_ba_low_flags |= vicii_cycle();
-    maincpu_turbo_cycle = 0;
+    SYSTEM_CYCLE();
 }
 
 /* Start of an I/O access: wait for a system cycle of its own, with BA high */
@@ -273,7 +287,7 @@ static void turbo_bus_begin(int write)
 /* End of an I/O access: the CPU cycle after it ends the system cycle */
 static void turbo_bus_end(void)
 {
-    maincpu_turbo_cycle = (maincpu_turbo_div > 1) ? maincpu_turbo_div - 1 : 0;
+    maincpu_turbo_cycle = TURBO_IO_CYCLE();
 }
 
 static uint8_t turbo_io_read(unsigned int addr, read_func_ptr_t *tab)

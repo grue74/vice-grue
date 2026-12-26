@@ -37,6 +37,9 @@ void c128cpusc_z80_cycle(void);
 /* Connect the REU to the VIC-II's cycles */
 void c128cpusc_init(void);
 
+/* Is I/O visible at $D000-$DFFF now? (c128mem.c) */
+int c128_mem_io_visible(void);
+
 /* DMA read in a cycle with BA low (c128mem.c) */
 uint8_t c128_mem_dma_read_ba_low(uint16_t addr);
 
