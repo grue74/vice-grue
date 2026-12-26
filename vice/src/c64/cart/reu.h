@@ -55,14 +55,14 @@ typedef uint8_t reu_ba_read_callback_t (uint16_t addr);
 void reu_ba_register(reu_ba_check_callback_t *ba_check,
                      reu_ba_steal_callback_t *ba_steal,
                      int *ba_var, int ba_mask);
-void reu_ba_register_first(int (*ba_first)(void));
+void reu_ba_register_first(int (*ba_first)(void), int (*ba_late)(void));
 void reu_ba_register_read(reu_ba_read_callback_t *ba_read,
                           int (*ba_hides_io)(void));
 
 void reu_reset(void);
 int reu_dma(int immed);
 void reu_dma_start(void);
-void reu_dma_start_ba_low(void);
+int reu_dma_start_ba_low(void);
 void reu_detach(void);
 int reu_enable(void);
 int reu_disable(void);

@@ -726,6 +726,15 @@ int vicii_ba_low_first(void)
     return vicii.prefetch_cycles == 3;
 }
 
+/* Non zero in the cycle in which the dma of sprite 0 has just been turned on: BA
+   went low late in it, see vicii_cycle_reu() */
+int vicii_ba_low_late(void)
+{
+    return vicii.raster_cycle == VICII_PAL_CYCLE(55) && (vicii.sprite_dma & 1)
+           && vicii.sprite[0].mcbase == 0 && (vicii.regs[0x15] & 1)
+           && vicii.regs[1] == (vicii.raster_line & 0xff);
+}
+
 /* Steal cycles from CPU  */
 void vicii_steal_cycles(void)
 {

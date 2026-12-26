@@ -433,7 +433,7 @@ void c128cpusc_init(void)
 {
     reu_ba_register(cycle_reu, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_REU);
     reu_ba_register_read(c128_mem_dma_read_ba_low, vicii_ba_low_hides_io);
-    reu_ba_register_first(vicii_ba_low_first);
+    reu_ba_register_first(vicii_ba_low_first, vicii_ba_low_late);
 }
 
 /* Skip cycle implementation */

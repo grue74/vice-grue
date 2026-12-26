@@ -2749,16 +2749,24 @@ Files: `src/c128/c128cpu.c`
 ## 45. x128sc: a cycle exact C128 emulator
 
 Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc64cpu.c`,
-`src/z80core.c`, `src/c128/Makefile.am`, `src/Makefile.am`
+`src/z80core.c`, `src/c64/cart/reu.c`, `src/c128/Makefile.am`, `src/Makefile.am`
 
 - A new program beside x128, with the CPU and VIC-II code of x64sc. x128 stays as it was.
 - C64 mode gives the results of x64sc in the VICE test programs.
 - 2 MHz mode: the 8502 waits for I/O accesses and refresh cycles, the VIC-IIe shows what
   is on the bus, interrupts and the MMU registers have their 2 MHz timing.
-- The VIC-IIe's test bit in `$D030`, with which programs change the number of lines.
+- The VIC-IIe's test bit in `$D030`, with which programs change the number of lines. The
+  picture starts again when the line counter rests on line 303, 304 or 305; lines 300-310
+  are black.
 - The Z80 runs in machine cycles with the VIC-IIe's wait states, takes its interrupts at the
   right time, and hands the bus to the 8502 and back in the measured number of cycles.
-- REU transfers at 2 MHz.
+- REU transfers at 2 MHz, and at 1 MHz around sprite fetches. A transfer that starts or ends
+  just when the VIC-IIe asks for the bus takes another number of cycles than on a C64
+  (`REU/reutiming2/c3` shows it). x64sc keeps its rules.
+- An interrupt right after `LD A,I` or `LD A,R` clears the Z80's P/V flag (x128 has this, too).
+- Not emulated, because no program can use it: a REU transfer started by the Z80 does not stop
+  it on a real C128, the Z80 takes the transferred bytes for instructions; and a handover to
+  the Z80 with the 8502 at 2 MHz crashes the computer.
 - The rules are in the comments at the start of `c128cpusc.c` and in `z80.c`.
 - Measured on one PAL C128 with the 8502 at 1 and 2 MHz and with its Z80, with test programs
   that log CIA timers from many start cycles; REU with a 1541 Ultimate-II+, not a 17xx.

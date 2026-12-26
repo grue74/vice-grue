@@ -255,10 +255,11 @@ struct reu_ba_s {
     reu_ba_read_callback_t *read;   /*!< reads a byte in a cycle with BA low, may be NULL */
     int (*hides_io)(void);          /*!< non zero when such a read gets the RAM below the I/O, may be NULL */
     int (*first)(void);             /*!< non zero in the first cycle with BA low, may be NULL */
+    int (*late)(void);              /*!< C128: non zero in a cycle in which BA goes low late; NULL: a C64 */
 };
 
 static struct reu_ba_s reu_ba = {
-    NULL, NULL, NULL, 0, 0, 0, 0, REU_BA_HIGH, NULL, NULL, NULL
+    NULL, NULL, NULL, 0, 0, 0, 0, REU_BA_HIGH, NULL, NULL, NULL, NULL
 };
 
 static int reu_write_image = 0;
@@ -643,10 +644,17 @@ void reu_ba_register_read(reu_ba_read_callback_t *ba_read, int (*ba_hides_io)(vo
     reu_ba.hides_io = ba_hides_io;
 }
 
-/*! \brief register how to know the first cycle with BA low */
-void reu_ba_register_first(int (*ba_first)(void))
+/*! \brief register how to know the first cycle with BA low, and a late one
+
+  With ba_late the transfer starts and ends as on a C128, see reu_dma_start_ba_low()
+  and reu_dma_start(). Measured on a PAL C128 with a 1541 Ultimate-II+, all four
+  commands with 1, 2 and 16 bytes at every cycle of a line with sprites. A C64 is
+  different there: see testprogs/REU/reutiming2 (c3.prg and the notes).
+*/
+void reu_ba_register_first(int (*ba_first)(void), int (*ba_late)(void))
 {
     reu_ba.first = ba_first;
+    reu_ba.late = ba_late;
 }
 
 /*! \brief reset the REU */
@@ -1521,7 +1529,7 @@ static void reu_dma_swap(uint16_t host_addr, unsigned int reu_addr, int host_ste
             reu_addr = increment_reu_with_wrap_around(reu_addr, reu_step);
             len--;
         }
-        /* when BA is low now, the CPU still gets this cycle */
+        /* when BA is low now, the CPU still gets this cycle (not on a C128) */
     }
 
     while (len) {
@@ -1697,15 +1705,26 @@ int reu_dma(int immediate)
 
   In the first cycle with BA low a copy to the host writes its first byte. It
   does not count: the byte is written again after the pause.
+
+  C128: when BA goes low late in this cycle (sprite 0), the REU has not seen it yet
+  and the transfer starts now.
+
+  \return
+    non zero if the transfer starts before the pause
 */
-void reu_dma_start_ba_low(void)
+int reu_dma_start_ba_low(void)
 {
+    if (reu_ba.late != NULL && reu_ba.late()) {
+        reu_ba.state = REU_BA_LATE;
+        return 1;
+    }
     if ((rec.command & REU_REG_RW_COMMAND_TRANSFER_TYPE_MASK) == REU_REG_RW_COMMAND_TRANSFER_TYPE_FROM_REU
         && reu_ba.first != NULL && reu_ba.first()) {
         reu_dma_active = 1;
         mem_dma_store(rec.base_computer, read_from_reu(rec.base_reu | (rec.bank_reu << 16)));
         reu_dma_active = 0;
     }
+    return 0;
 }
 
 void reu_dma_start(void)
@@ -1739,6 +1758,13 @@ void reu_dma_start(void)
         case REU_REG_RW_COMMAND_TRANSFER_TYPE_VERIFY:
             reu_dma_compare(host_addr, reu_addr, host_step, reu_step, len);
             break;
+    }
+
+    if (reu_ba.enabled && reu_ba.late != NULL && reu_ba.state != REU_BA_HIGH) {
+        /* C128: BA goes low in the cycle after the transfer, the CPU waits */
+        reu_ba.steal();
+        reu_ba.state = REU_BA_HIGH;
+        machine_handle_pending_alarms(0);
     }
 
     reu_dma_active = 0;

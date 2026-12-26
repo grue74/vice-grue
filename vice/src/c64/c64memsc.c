@@ -259,7 +259,7 @@ void c64_mem_init(void)
     /* Initialize REU BA low interface (FIXME find a better place for this) */
     reu_ba_register(vicii_cycle_reu, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_REU);
     reu_ba_register_read(mem_dma_read_ba_low, vicii_ba_low_hides_io);
-    reu_ba_register_first(vicii_ba_low_first);
+    reu_ba_register_first(vicii_ba_low_first, NULL);
 
     /* Initialize CP/M cart BA low interface (FIXME find a better place for this) */
     cpmcart_ba_register(vicii_cycle, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_VICII);
