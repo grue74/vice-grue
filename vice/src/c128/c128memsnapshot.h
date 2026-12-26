@@ -33,4 +33,8 @@ struct snapshot_s;
 int c128_snapshot_write_module(struct snapshot_s *s, int save_roms);
 int c128_snapshot_read_module(struct snapshot_s *s);
 
+/* The rest of the machine's state; read it after all other modules */
+int c128_snapshot_write_extra_module(struct snapshot_s *s);
+int c128_snapshot_read_extra_module(struct snapshot_s *s);
+
 #endif

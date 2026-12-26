@@ -46,6 +46,14 @@
 #include "tpi.h"
 #include "types.h"
 #include "uiapi.h"
+#include "c64cia.h"
+#include "c64pla.h"
+#include "viciitypes.h"
+#include "z80.h"
+#include "c128.h"
+#ifdef X128SC
+#include "c128cpusc.h"
+#endif
 
 #if defined(HAVE_RS232DEV) || defined(HAVE_RS232NET)
 #include "c64acia.h"
@@ -307,5 +315,119 @@ fail:
     if (m != NULL) {
         snapshot_module_close(m);
     }
+    return -1;
+}
+
+/* ------------------------------------------------------------------------- */
+
+/* C128EXTRA 0.0 snapshot module format, for what C128MEM lacks (it saves what the
+   CPU reads from the MMU). Older snapshots don't have it.
+
+   type       | name                | description
+   -------------------------------------------
+   13 * BYTE  | mmu                 | registers 0-10 as written, P0H and P1H latch
+   5 * BYTE   | CPU port            | data, dir, data out, data read, dir read
+   CLOCK      | pport bit6 clock    |
+   CLOCK      | pport bit7 clock    |
+   4 * BYTE   | bits 6 and 7        | states, falloff flags
+   ...        | Z80                 | see z80_snapshot_write()
+   ...        | 8502, VIC-IIe       | x128sc: see c128cpusc_snapshot_write()
+ */
+
+static const char snap_extra_module_name[] = "C128EXTRA";
+#define SNAP_EXTRA_MAJOR 0
+#define SNAP_EXTRA_MINOR 0
+
+int c128_snapshot_write_extra_module(snapshot_t *s)
+{
+    snapshot_module_t *m;
+    uint8_t mmu_data[MMU_SNAPSHOT_SIZE];
+
+    m = snapshot_module_create(s, snap_extra_module_name, SNAP_EXTRA_MAJOR, SNAP_EXTRA_MINOR);
+    if (m == NULL) {
+        return -1;
+    }
+
+    mmu_to_snapshot(mmu_data);
+
+    if (0
+        || SMW_BA(m, mmu_data, MMU_SNAPSHOT_SIZE) < 0
+        || SMW_B(m, pport.data) < 0
+        || SMW_B(m, pport.dir) < 0
+        || SMW_B(m, pport.data_out) < 0
+        || SMW_B(m, pport.data_read) < 0
+        || SMW_B(m, pport.dir_read) < 0
+        || SMW_CLOCK(m, pport.data_set_clk_bit6) < 0
+        || SMW_CLOCK(m, pport.data_set_clk_bit7) < 0
+        || SMW_B(m, pport.data_set_bit6) < 0
+        || SMW_B(m, pport.data_set_bit7) < 0
+        || SMW_B(m, pport.data_falloff_bit6) < 0
+        || SMW_B(m, pport.data_falloff_bit7) < 0
+        || z80_snapshot_write(m) < 0
+#ifdef X128SC
+        || c128cpusc_snapshot_write(m) < 0
+#endif
+        ) {
+        snapshot_module_close(m);
+        return -1;
+    }
+
+    return snapshot_module_close(m);
+}
+
+int c128_snapshot_read_extra_module(snapshot_t *s)
+{
+    snapshot_module_t *m;
+    uint8_t major_version, minor_version;
+    uint8_t mmu_data[MMU_SNAPSHOT_SIZE];
+
+    m = snapshot_module_open(s, snap_extra_module_name, &major_version, &minor_version);
+    if (m == NULL) {
+#ifdef X128SC
+        return -1;
+#else
+        /* an older snapshot */
+        return 0;
+#endif
+    }
+
+    if (snapshot_version_is_bigger(major_version, minor_version, SNAP_EXTRA_MAJOR, SNAP_EXTRA_MINOR)) {
+        snapshot_set_error(SNAPSHOT_MODULE_HIGHER_VERSION);
+        goto fail;
+    }
+
+    if (0
+        || SMR_BA(m, mmu_data, MMU_SNAPSHOT_SIZE) < 0
+        || SMR_B(m, &pport.data) < 0
+        || SMR_B(m, &pport.dir) < 0
+        || SMR_B(m, &pport.data_out) < 0
+        || SMR_B(m, &pport.data_read) < 0
+        || SMR_B(m, &pport.dir_read) < 0
+        || SMR_CLOCK(m, &pport.data_set_clk_bit6) < 0
+        || SMR_CLOCK(m, &pport.data_set_clk_bit7) < 0
+        || SMR_B(m, &pport.data_set_bit6) < 0
+        || SMR_B(m, &pport.data_set_bit7) < 0
+        || SMR_B(m, &pport.data_falloff_bit6) < 0
+        || SMR_B(m, &pport.data_falloff_bit7) < 0) {
+        goto fail;
+    }
+
+    mmu_from_snapshot(mmu_data);
+    mem_pla_config_changed();
+    cia1_set_extended_keyboard_rows_mask(vicii.regs[0x2f]);
+
+    if (0
+        || z80_snapshot_read(m) < 0
+#ifdef X128SC
+        || c128cpusc_snapshot_read(m) < 0
+#endif
+        ) {
+        goto fail;
+    }
+
+    return snapshot_module_close(m);
+
+fail:
+    snapshot_module_close(m);
     return -1;
 }

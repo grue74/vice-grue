@@ -177,7 +177,7 @@ cd vice
 make -j "$(sysctl -n hw.ncpu)"
 ```
 
-The emulators are in `vice/src/` (`x64sc`, `x128`, `vsid`, etc.).
+The emulators are in `vice/src/` (`x64sc`, `x128`, `x128sc`, `vsid`, etc.).
 `vice/src/x64sc --console --version` prints the version without initializing GTK.
 Add `--enable-x64` to configure to build the older `x64` emulator too.
 `--with-fastsid` is needed for FastSID in warp and for the HardSID USB engine's

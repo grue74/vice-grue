@@ -140,6 +140,13 @@ static int set_model(int model, void *param)
             return -1;
     }
 
+    /* a C128 has an 8566 or an 8564, here the same as the 8565 and the 8562;
+       "MachineVideoStandard" selects between them */
+    if (machine_class == VICE_MACHINE_C128
+        && model != VICII_MODEL_8565 && model != VICII_MODEL_8562) {
+        return -1;
+    }
+
     old = vicii_resources.model;
     vicii_resources.model = model;
 
@@ -198,6 +205,7 @@ int vicii_resources_init(void)
     vicii.video_chip_cap = &video_chip_cap;
 
     if ((machine_class == VICE_MACHINE_C64SC) ||
+        (machine_class == VICE_MACHINE_C128) ||
         (machine_class == VICE_MACHINE_SCPU64)){
         resources_int2[0].factory_value = vicii_resources.model = VICII_MODEL_8565;
     }

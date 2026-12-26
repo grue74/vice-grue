@@ -590,6 +590,10 @@ static int set_sync_factor(int val, void *param)
 
     sync_factor = val;
     if (change_timing) {
+#ifdef X128SC
+        /* the 8566 and 8564 are like the 8565 and 8562 */
+        resources_set_int("VICIIModel", val == MACHINE_SYNC_PAL ? VICII_MODEL_8565 : VICII_MODEL_8562);
+#endif
         if (power_freq > 0) {
             machine_change_timing(val, power_freq, vicii_resources.border_mode);
         }

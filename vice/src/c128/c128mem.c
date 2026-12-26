@@ -74,6 +74,14 @@
 #include "z80mem.h"
 #include "video.h"
 
+#ifdef X128SC
+#include "c128cpusc.h"
+#include "vicii-cycle.h"
+
+/* the CPU core (mainc64cpu.c) starts REU transfers on writes to $FF00 itself */
+#define reu_dma(x) ((void)0)
+#endif
+
 /* #define DEBUG_MEM */
 /* #define DEBUG_MMU */
 /* #define DEBUG_KEYS */
@@ -976,6 +984,38 @@ uint8_t mem_dma_read(uint16_t addr)
 
 
 /* ------------------------------------------------------------------------- */
+
+#ifdef X128SC
+/* Is I/O visible at $D000-$DFFF? The C64 and C128 mode memory maps have different
+   handlers for the CIA. */
+int c128_mem_io_visible(void)
+{
+    read_func_ptr_t cia_page = mem_read_tab[mem_config][0xdc];
+
+    return cia_page == cia1_read || cia_page == c128_cia1_read;
+}
+
+/* What the 8502 has on its bus while BA low holds it in a read. I/O registers are
+   not read twice: then it is the byte of the cycle before. */
+uint8_t c128_mem_held_byte(uint16_t addr)
+{
+    if (addr >= 2 && ((addr & 0xf000) != 0xd000 || !c128_mem_io_visible())) {
+        mem_read_tab[mem_config][addr >> 8](addr);
+    }
+    return vicii.last_cpu_val;
+}
+
+/* A DMA read in a cycle with BA low, see mem_dma_read_ba_low() in c64memsc.c.
+   A real PAL C128 in C64 mode reads the RAM below the CIAs too (reutiming2/e.prg
+   and e3.prg pass on it, e-m2.prg does not). */
+uint8_t c128_mem_dma_read_ba_low(uint16_t addr)
+{
+    if ((addr & 0xfe00) == 0xdc00 && c128_mem_io_visible() && vicii_ba_low_hides_io()) {
+        return dma_bank[addr];
+    }
+    return mem_dma_read(addr);
+}
+#endif
 
 /* Generic memory access.  */
 

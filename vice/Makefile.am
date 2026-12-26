@@ -44,7 +44,7 @@ stylecheck:
 	@cd $(top_srcdir) && $(SHELL) ./build/github-actions/check-spaces.sh
 	@cd $(top_srcdir) && $(SHELL) ./build/github-actions/check-tabs.sh
 
-.PHONY: vsid x64 x64sc x128 x64dtv xvic xpet xplus4 xcbm2 xcbm5x0 xscpu64 c1541 petcat cartconv
+.PHONY: vsid x64 x64sc x128 x128sc x64dtv xvic xpet xplus4 xcbm2 xcbm5x0 xscpu64 c1541 petcat cartconv
 
 vsid:
 	(cd src; $(MAKE) vsid-all)
@@ -59,6 +59,9 @@ x64sc:
 
 x128:
 	(cd src; $(MAKE) x128-all)
+
+x128sc:
+	(cd src; $(MAKE) x128sc-all)
 
 x64dtv:
 	(cd src; $(MAKE) x64dtv-all)

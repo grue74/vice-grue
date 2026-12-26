@@ -92,7 +92,7 @@ BINDIST_PREFIX=""
 BINDIST_VICE_VERSION=""
 
 # Default emulators (x64 gets added when required via --enable-x64)
-BINDIST_EMUS="x64sc xscpu64 x64dtv x128 xcbm2 xcbm5x0 xpet xplus4 xvic vsid"
+BINDIST_EMUS="x64sc xscpu64 x64dtv x128 x128sc xcbm2 xcbm5x0 xpet xplus4 xvic vsid"
 
 # Tools
 BINDIST_TOOLS="c1541 tools/cartconv/cartconv tools/petcat/petcat"

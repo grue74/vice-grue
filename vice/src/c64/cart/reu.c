@@ -1638,6 +1638,9 @@ static void reu_dma_compare(uint16_t host_addr, unsigned int reu_addr, int host_
 
 /* ------------------------------------------------------------------------- */
 
+/* A transfer waits for the write to $FF00 */
+static int ff00_wanted = 0;
+
 /*! \brief perform REU DMA
 
  This function is called when a write to REC command register or memory
@@ -1662,20 +1665,18 @@ static void reu_dma_compare(uint16_t host_addr, unsigned int reu_addr, int host_
 */
 int reu_dma(int immediate)
 {
-    static int delay = 0;
-
     if (!reu_enabled) {
         return 0;
     }
 
     if (!immediate) {
-        delay = 1;
+        ff00_wanted = 1;
         return 0;
     } else {
-        if (!delay && immediate < 0) {
+        if (!ff00_wanted && immediate < 0) {
             return 0;
         }
-        delay = 0;
+        ff00_wanted = 0;
     }
 
     if (reu_ba.enabled) {
@@ -1862,6 +1863,7 @@ int reu_read_snapshot_module(snapshot_t *s)
     for (reu_address = 0; reu_address < sizeof(reu); reu_address++) {
         reu_store_without_sideeffects(reu_address, reu[reu_address]);
     }
+    ff00_wanted = (rec.command & (REU_REG_RW_COMMAND_EXECUTE | REU_REG_RW_COMMAND_FF00_TRIGGER_DISABLED)) == REU_REG_RW_COMMAND_EXECUTE;
 
     snapshot_module_close(m);
     reu_enabled = 1;

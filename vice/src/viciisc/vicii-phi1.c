@@ -35,3 +35,9 @@ uint8_t vicii_read_phi1(void)
 {
     return vicii.last_read_phi1;
 }
+
+/* The C128 code calls this for accesses that never see the CPU's bus */
+uint8_t vicii_read_phi1_lowlevel(void)
+{
+    return vicii.last_read_phi1;
+}

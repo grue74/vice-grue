@@ -31,6 +31,7 @@
 #include "types.h"
 
 void vicii_fetch_matrix(void);
+void vicii_fetch_matrix_from_cpu(void);
 uint8_t vicii_fetch_graphics(void);
 uint8_t vicii_fetch_idle(void);
 uint8_t vicii_fetch_idle_gfx(void);

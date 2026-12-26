@@ -540,8 +540,10 @@ arch_sdl_lib = $(top_builddir)/src/arch/sdl/libarch.a
 arch_headless_lib = $(top_builddir)/src/arch/headless/libarch.a
 archdep_lib = $(top_builddir)/src/arch/shared/libarchdep.a
 c128_lib = $(top_builddir)/src/c128/libc128.a
+c128sc_lib = $(top_builddir)/src/c128/libc128sc.a
 c128stubs_lib = $(top_builddir)/src/c128/libc128stubs.a
 c128cartsystem_lib = $(top_builddir)/src/c128/cart/libc128cartsystem.a
+c128sccartsystem_lib = $(top_builddir)/src/c128/cart/libc128sccartsystem.a
 c64_lib = $(top_builddir)/src/c64/libc64.a
 c64stubs_lib = $(top_builddir)/src/c64/libc64stubs.a
 c64sc_lib = $(top_builddir)/src/c64/libc64sc.a
@@ -667,7 +669,7 @@ endif
 
 # workaround for extra exe creation
 
-bin_PROGRAMS = vsid $(x64_bin) x64sc x64dtv xscpu64 x128 xvic xpet xplus4 \
+bin_PROGRAMS = vsid $(x64_bin) x64sc x64dtv xscpu64 x128 x128sc xvic xpet xplus4 \
 	       xcbm2 xcbm5x0 c1541
 
 EXTRA_PROGRAMS =
@@ -1031,6 +1033,68 @@ x128-program: \
 	$(BUILT_SOURCES) \
 	@RESID_DEP@ \
 	x128$(EXEEXT)
+
+# x128sc
+x128sc_libs =  \
+	$(archdep_lib) \
+	$(tapeport_lib) \
+	$(c128sc_lib) \
+	$(c64cartsystem_lib) \
+	$(c128sccartsystem_lib) \
+	$(c64cart_lib) \
+	$(c64commoncart_lib) \
+	$(c64c128_lib) \
+	$(datasette_lib) \
+	$(driveiec_lib) \
+	$(driveiec128dcr_lib) \
+	$(driveiecieee_lib) \
+	$(driveiecc64exp_lib) \
+	$(driveieee_lib) \
+	$(drive_lib) \
+	$(drivetcbm_lib) \
+	$(p64_lib) \
+	$(iecbus_lib) \
+	$(parallel_lib) \
+	$(vdrive_lib) \
+	$(sid_lib) \
+	$(monitor_lib) \
+	$(driver_libs) \
+	$(rs232drv_lib) \
+	$(viciisc_lib) \
+	$(vdc_lib) \
+	$(raster_lib) \
+	$(diag_lib) \
+	$(userport_lib) \
+	$(rtc_lib) \
+	$(video_lib) \
+	$(common_libs) \
+	$(imagecontents_lib) \
+	$(c128stubs_lib) \
+	$(resid_libs) \
+	$(hvsc_lib) \
+	$(hotkeys_lib) \
+	$(zmbv_lib)
+
+x128sc_SOURCES = $(base_sources) $(midi_sources)
+x128sc_LDADD = $(x128sc_libs) $(emu_extlibs) @TFE_LIBS@ @NETPLAY_LIBS@ $(X128_RES)
+x128sc_DEPENDENCIES = $(x128sc_libs)
+if HAVE_DEBUG
+if MACOS_COMPILE
+x128sc_LDFLAGS = @x128_LDFLAGS@ -Wl,-map -Wl,x128sc.map
+else
+x128sc_LDFLAGS = @x128_LDFLAGS@ -Wl,-Map=x128sc.map
+endif
+endif
+
+.PHONY: x128sc-all x128sc-program
+x128sc-all:
+	@for i in $(x128sc_libs); do rm -fr "$$i"; done
+	$(MAKE) x128sc-program
+
+x128sc-program: \
+	$(BUILT_SOURCES) \
+	@RESID_DEP@ \
+	x128sc$(EXEEXT)
 
 # xvic
 xvic_libs =  \
@@ -1427,12 +1491,18 @@ $(archdep_lib):
 $(c128_lib):
 	@echo "making all in c128"
 	@(cd c128 && $(MAKE))
+$(c128sc_lib):
+	@echo "making libc128sc.a in c128"
+	@(cd c128 && $(MAKE) libc128sc.a)
 $(c128stubs_lib):
 	@echo "making libc128stubs.a in c128"
 	@(cd c128 && $(MAKE) libc128stubs.a)
 $(c128cartsystem_lib):
 	@echo "making libc128cartsystem in c128"
 	@(cd c128 && $(MAKE) libc128cartsystem)
+$(c128sccartsystem_lib):
+	@echo "making libc128sccartsystem in c128"
+	@(cd c128 && $(MAKE) libc128sccartsystem)
 $(c64_lib):
 	@echo "making libc64.a in c64"
 	@(cd c64 && $(MAKE) libc64.a)

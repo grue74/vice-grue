@@ -533,6 +533,8 @@ do {                                                                   \
                 if (CPU_INT_STATUS->global_pending_int & IK_RESET) {                           \
                     ik |= IK_RESET;                                                            \
                 }                                                                              \
+                /* a snapshot may have switched the CPU (C128) */                              \
+                ik = (uint8_t)((ik & ~IK_DMA) | (CPU_INT_STATUS->global_pending_int & IK_DMA));\
             }                                                                                  \
             if (ik & IK_RESET) {                                                               \
                 cpu_reset();                                                                   \
@@ -566,7 +568,7 @@ do {                                                                   \
                     IMPORT_REGISTERS();                                                        \
                 }                                                                              \
             }                                                                                  \
-            if (ik & IK_DMA) {                                                                 \
+            if (CPU_INT_STATUS->global_pending_int & IK_DMA) {                                 \
                 EXPORT_REGISTERS();                                                            \
                 DMA_FUNC;                                                                      \
                 interrupt_ack_dma(CPU_INT_STATUS);                                             \
@@ -629,6 +631,8 @@ do {                                                                   \
                 if (CPU_INT_STATUS->global_pending_int & IK_RESET) {                           \
                     ik |= IK_RESET;                                                            \
                 }                                                                              \
+                /* a snapshot may have switched the CPU (C128) */                              \
+                ik = (uint8_t)((ik & ~IK_DMA) | (CPU_INT_STATUS->global_pending_int & IK_DMA));\
             }                                                                                  \
             if (ik & IK_RESET) {                                                               \
                 cpu_reset();                                                                   \
@@ -661,7 +665,7 @@ do {                                                                   \
                     IMPORT_REGISTERS();                                                        \
                 }                                                                              \
             }                                                                                  \
-            if (ik & IK_DMA) {                                                                 \
+            if (CPU_INT_STATUS->global_pending_int & IK_DMA) {                                 \
                 EXPORT_REGISTERS();                                                            \
                 DMA_FUNC;                                                                      \
                 interrupt_ack_dma(CPU_INT_STATUS);                                             \

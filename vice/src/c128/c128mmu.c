@@ -56,6 +56,11 @@
 #include "z80.h"
 #include "z80mem.h"
 
+#ifdef X128SC
+/* the CPU core (mainc64cpu.c) starts REU transfers on writes to $FF00 itself */
+#define reu_dma(x) ((void)0)
+#endif
+
 /* #define MMU_DEBUG */
 /* #define DEBUG_KEYS */
 
@@ -679,6 +684,38 @@ void mmu_init(void)
     set_column4080_key(mmu_column4080_key, NULL);
 
     mmu[5] = 0;
+}
+
+void mmu_to_snapshot(uint8_t *data)
+{
+    int i;
+
+    for (i = 0; i < 11; i++) {
+        data[i] = mmu[i];
+    }
+    data[11] = p0h_latch;
+    data[12] = p1h_latch;
+}
+
+void mmu_from_snapshot(const uint8_t *data)
+{
+    int i;
+    int was_c64_mode = mmu[5] & 0x40;
+
+    /* a write to P0L or P1L takes the high byte from its latch */
+    p0h_latch = data[8];
+    p1h_latch = data[10];
+    for (i = 0; i < 11; i++) {
+        if (i != 8 && i != 10) {
+            mmu_store((uint16_t)i, data[i]);
+        }
+    }
+    p0h_latch = data[11];
+    p1h_latch = data[12];
+
+    if (was_c64_mode && !(data[5] & 0x40)) {
+        c128cartridge_switch_mode(0);
+    }
 }
 
 void mmu_reset(void)

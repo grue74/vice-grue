@@ -248,9 +248,11 @@ static void vicii_new_sprites_init(void)
 /* Initialize the VIC-II emulation.  */
 raster_t *vicii_init(unsigned int flag)
 {
-    if (flag != VICII_STANDARD) {
+    if (flag != VICII_STANDARD && flag != VICII_EXTENDED) {
         return NULL;
     }
+    vicii.matrix_from_cpu = -1;
+    vicii.viciie = (flag == VICII_EXTENDED);
 
     /* log_debug(LOG_DEFAULT, "vicii_init(%d)", flag); */
 
@@ -301,6 +303,19 @@ void vicii_reset(void)
 
     /* Remove all the IRQ sources.  */
     vicii.regs[0x1a] = 0;
+
+    /* VIC-IIe: speed and test bit in $D030  */
+    if (vicii.viciie) {
+        vicii.regs[0x30] = 0xfc;
+    }
+    vicii.fastmode = 0;
+    vicii.testmode = 0;
+    vicii.testmode_delay = 0;
+    vicii.line_counter_ran = 0;
+    vicii.line_counter_skip = 0;
+    vicii.phi1_from_cpu = 0;
+    vicii.phi2_from_cpu = 0;
+    vicii.matrix_from_cpu = -1;
 
     vicii.vborder = 1;
     vicii.set_vborder = 1;

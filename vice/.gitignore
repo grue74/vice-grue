@@ -81,6 +81,7 @@ __.SYMDEF SORTED
 /src/tools/cartconv/cartconv
 /src/vsid
 /src/x128
+/src/x128sc
 /src/x64
 /src/x64dtv
 /src/x64sc
