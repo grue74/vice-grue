@@ -210,7 +210,13 @@ void z80_clock_stretch(void)
    if the line has been low since cycle (e - 2) / 2; waiting for the VIC-II after
    that machine cycle doesn't count, nor does the 8502's time after an OUT to $D505:
    the Z80 does one more instruction then. In interrupt mode 2 it finds $FF on the
-   bus: the vector is at I * 256 + $FF, low byte first. EI holds interrupts off for one instruction. */
+   bus: the vector is at I * 256 + $FF, low byte first. EI holds interrupts off for one instruction.
+
+   Two things a real C128 does that are not here, as a program cannot use them:
+   - A REU transfer started by the Z80 does not stop it. It goes on, and takes the
+     bytes of the transfer for its instructions. Here the transfer waits until the
+     8502 has the bus.
+   - When the 8502 hands over at 2 MHz, the computer crashes after a few times. */
 
 #define M_LENGTH 0x0f           /* T-states */
 #define M_ACCESS 0x10           /* has the instruction's next memory or I/O access */
@@ -611,6 +617,7 @@ static int skip_interrupts(void)
 #define Z80_LOOP_COND !dma_request
 
 /* As measured on a C128 */
+#define Z80_LDAI_BUG 1
 #define Z80_EI_NEXT 1
 #define Z80_IM2_LOW_FIRST 1
 #define Z80_IM2_BUS 0xff
@@ -689,7 +696,7 @@ int z80_snapshot_write(snapshot_module_t *m)
         || SMW_W(m, z80_regs.reg_hl2) < 0
         || SMW_W(m, reg_wz) < 0
         || SMW_B(m, iff1) < 0
-        || SMW_B(m, iff2) < 0
+        || SMW_B(m, (uint8_t)(iff2 | (iff2_in_flags << 1))) < 0
         || SMW_B(m, iff1_1) < 0
         || SMW_B(m, iff2_1) < 0
         || SMW_B(m, iff1_2) < 0
@@ -757,6 +764,8 @@ int z80_snapshot_read(snapshot_module_t *m)
         return -1;
     }
     halt = halted;
+    iff2_in_flags = iff2 >> 1;
+    iff2 &= 1;
 #ifdef X128SC
     if (0
         || SMR_BA(m, mcycle, sizeof mcycle) < 0

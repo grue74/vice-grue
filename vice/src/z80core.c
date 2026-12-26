@@ -49,6 +49,8 @@ static uint8_t reg_r = 0;
 
 static uint8_t iff1 = 0;
 static uint8_t iff2 = 0;
+/* The last instruction was LD A,I or LD A,R, which put IFF2 in the P/V flag */
+static uint8_t iff2_in_flags = 0;
 static uint8_t im_mode = 0;
 
 static uint8_t reg_a2 = 0;
@@ -91,6 +93,7 @@ static void z80core_reset(void)
     iff2_1 = 0;
     iff1_2 = 0;
     iff2_2 = 0;
+    iff2_in_flags = 0;
     halt = 0;
 }
 
@@ -120,6 +123,7 @@ static void z80core_reset(void)
 
 /* Set by an includer for a machine they were measured on (C128) */
 #ifndef Z80_EI_NEXT
+#define Z80_LDAI_BUG 0                          /* 1: an interrupt after LD A,I or LD A,R clears P/V */
 #define Z80_EI_NEXT 0                           /* 1: EI delays interrupts by one instruction, not two */
 #define Z80_IM2_LOW_FIRST 0                     /* 1: the low byte of an IM 2 vector comes first */
 #define Z80_IM2_BUS 0                           /* the byte on the bus that selects the vector */
@@ -740,6 +744,9 @@ static void export_registers(void)
                     monitor_check_icount_interrupt();                                     \
                 }                                                                         \
                 halt = 0;                                                                 \
+                if (Z80_LDAI_BUG && iff2_in_flags) {                                      \
+                    LOCAL_SET_PARITY(0);                                                  \
+                }                                                                         \
                 Z80_INTERRUPT_START(im_mode);                                             \
                 CLK_ADD(CLK, 7);                                                          \
                 --reg_sp;                                                                 \
@@ -1381,6 +1388,7 @@ static void export_registers(void)
         reg_a = reg_val;                    \
         reg_f = SZP[reg_a] | LOCAL_CARRY(); \
         LOCAL_SET_PARITY(iff2);             \
+        iff2_in_flags = 1;                  \
         CLK_ADD(CLK, 3);                    \
         INC_PC(2);                          \
     } while (0)
@@ -4097,6 +4105,7 @@ static void z80_maincpu_loop(interrupt_cpu_status_t *cpu_int_status, alarm_conte
             continue;
         }
 
+        iff2_in_flags = 0;
         SET_LAST_ADDR(z80_reg_pc);
 fetchmore:
         FETCH_OPCODE(opcode);
