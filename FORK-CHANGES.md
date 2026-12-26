@@ -2711,3 +2711,15 @@ Files: `src/c64/cart/reu.{c,h}`, `src/c64/c64memsc.c`,
   pictures there with the old and the new code.
 - `d3` shows as failed in an automatic testbench run, because its exit snapshot
   comes before the screen has settled; a later snapshot matches the reference.
+
+## 43. GTK3: the machine's running time in the status bar
+
+By Jarno Heikkinen (jarnoh/vice-gsync, 18302fc878).
+Files: `src/arch/gtk3/widgets/statusbarspeedwidget.{c,h}`
+
+- A third line under the CPU speed and the frame rate, HH:MM:SS. In x128 only
+  the VIC-II window has it, as with the frame rate.
+- It is emulated time, counted from the system clock: it starts from zero at
+  every reset (soft or hard), stops in pause, runs faster in warp mode, and the
+  CPU turbo doesn't change it. Loading a snapshot brings back the snapshot's time.
+- The status bar is a few pixels taller (9 in x64sc, 17 in VSID on Linux).

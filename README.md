@@ -224,6 +224,7 @@ Features:
 - Larger settings dialog; pages that don't fit scroll.
 - Window size presets, 50-600 % (Preferences > Window size; 100 % = one C64 pixel per screen pixel). The window keeps its size when the CRT or mixer controls under the screen are closed.
 - Refresh rate shown with two decimals.
+- Status bar shows how long the emulated machine has been running, since its last reset (by Jarno Heikkinen).
 - CMake / Visual Studio (MSVC + vcpkg) build.
 - Remote monitor works with telnet clients such as PuTTY.
 - Monitor screen editor, in the monitor window and over telnet (PuTTY): move the cursor up to an `m` line, type over the bytes, press Return (on a `d` line: change the instruction or its bytes); C64 font and PETSCII or screen code text. Settings > Monitor: screen editor or line editing, folder for device 0 files.
