@@ -278,6 +278,8 @@ make_app_bundle() {
     # Install emu specific icon
     if [[ "$app_name" == "x64sc" ]]; then
       src_icon_name="x64"
+    elif [[ "$app_name" == "x128sc" ]]; then
+      src_icon_name="x128"
     elif [[ "$app_name" == "xcbm5x0" ]]; then
       src_icon_name="xcbm2"
     else

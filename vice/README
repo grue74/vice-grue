@@ -39,6 +39,8 @@
 
    - x128, a C128 emulator;
 
+   - x128sc, a cycle exact C128 emulator;
+
    - xvic, a VIC20 emulator;
 
    - xpet, a PET emulator;

@@ -626,7 +626,7 @@ function generate_executable_target {
 # Filter the list of excutables to those in the Makefile (x64 is optional)
 #
 
-POSSIBLE_EMULATORS="x64 x64sc x128 x64dtv xscpu64 xvic xpet xplus4 xcbm2 xcbm5x0 c1541 vsid"
+POSSIBLE_EMULATORS="x64 x64sc x128 x128sc x64dtv xscpu64 xvic xpet xplus4 xcbm2 xcbm5x0 c1541 vsid"
 EMULATORS=""
 
 for executable in $POSSIBLE_EMULATORS

@@ -2745,3 +2745,32 @@ Files: `src/c128/c128cpu.c`
   `$EF` for ANE. `VICII/flibug/blackmail-ee` passes in C64 mode now.
 - Only one machine was measured. These opcodes are unstable, and another 8502 may
   give something else.
+
+## 45. x128sc: a cycle exact C128 emulator
+
+Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc64cpu.c`,
+`src/z80core.c`, `src/c128/Makefile.am`, `src/Makefile.am`
+
+- A new program beside x128, with the CPU and VIC-II code of x64sc. x128 stays as it was.
+- C64 mode gives the results of x64sc in the VICE test programs.
+- 2 MHz mode: the 8502 waits for I/O accesses and refresh cycles, the VIC-IIe shows what
+  is on the bus, interrupts and the MMU registers have their 2 MHz timing.
+- The VIC-IIe's test bit in `$D030`, with which programs change the number of lines.
+- The Z80 runs in machine cycles with the VIC-IIe's wait states, takes its interrupts at the
+  right time, and hands the bus to the 8502 and back in the measured number of cycles.
+- REU transfers at 2 MHz.
+- The rules are in the comments at the start of `c128cpusc.c` and in `z80.c`.
+- Measured on one PAL C128 with the 8502 at 1 and 2 MHz and with its Z80, with test programs
+  that log CIA timers from many start cycles; REU with a 1541 Ultimate-II+, not a 17xx.
+  NTSC was not measured. The VDC is the same as in x128, not cycle exact.
+- Settings are in the section `C128SC`, snapshots are only for x128sc.
+
+## 46. x128: complete snapshots; REU transfer waiting for $FF00 in snapshots
+
+Files: `src/c128/c128memsnapshot.c`, `src/c128/c128mmu.c`, `src/c128/z80.c`,
+`src/6510core.c`, `src/6510dtvcore.c`, `src/z80core.c`, `src/c64/cart/reu.c`
+
+- x128 snapshots lost C64 mode, the CPU port, the latches of the MMU's page pointers and the
+  Z80's registers. They are in a new module `C128EXTRA`; older snapshots still load.
+- A snapshot can be loaded while the other CPU is running.
+- All emulators with an REU: a transfer that waited for the write to `$FF00` was lost.
