@@ -2608,3 +2608,26 @@ Files: `src/arch/gtk3/ui.c`, `src/arch/gtk3/actions-display.c`,
   status bar shrank the window to its smallest size. Now the window grows by
   the height of the controls, as far as there is room below it, and gets its
   old size back when they are hidden.
+
+## 41. Linux packages: settings survive moving the package
+
+Files: `src/arch/gtk3/widgets/base/resourcefilechooser.c`,
+`src/arch/gtk3/widgets/base/widgethelpers.{c,h}`,
+`src/arch/gtk3/actions-help.c`, `src/arch/gtk3/widgets/logfilewidget.c`,
+`src/arch/shared/archdep_get_vice_docsdir.c`
+
+By Max Vilkki (HardSID USB repository, 86cb1c9f27).
+
+- A ROM or keymap picked in VICE's own machine data directory was saved with
+  its full path, which failed once the unpacked package was moved or replaced
+  by a newer one. When `VICE_DATADIR` is set, as the Linux package's start
+  scripts do, the file is now saved by name alone. Files elsewhere, drive ROMs
+  included, keep their full path.
+- `VICE_DOCDIR` in the environment gives the manual's directory (not on
+  Windows).
+- For packages that change GTK's environment (an AppImage): `VICE_HOST_ENV`
+  lists the changed variables, and the manual and the log's directory open with
+  the user's own values (`VICE_HOST_<name>`).
+
+Tested with the Linux package built in WSL: a Kernal picked in the package is
+saved by name and loads after a move, a BASIC ROM elsewhere keeps its path.
