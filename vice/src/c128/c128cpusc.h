@@ -32,7 +32,7 @@
 #include "types.h"
 
 /* One system cycle while the Z80 has the bus */
-void c128cpusc_z80_cycle(void);
+int c128cpusc_z80_cycle(int *ba_late);
 
 /* Connect the REU to the VIC-II's cycles */
 void c128cpusc_init(void);

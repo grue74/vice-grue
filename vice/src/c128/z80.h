@@ -42,8 +42,12 @@ void z80_resync_limits(void);
 #endif
 
 void z80_reset(void);
-void z80_mainloop(struct interrupt_cpu_status_s *cpu_int_status, struct alarm_context_s *cpu_alarm_context);
 void z80_trigger_dma(void);
+#ifdef X128SC
+int z80_mainloop_sc(struct interrupt_cpu_status_s *cpu_int_status, struct alarm_context_s *cpu_alarm_context, int ba_low);
+#else
+void z80_mainloop(struct interrupt_cpu_status_s *cpu_int_status, struct alarm_context_s *cpu_alarm_context);
+#endif
 
 #ifdef Z80_4MHZ
 void z80_clock_stretch(void);

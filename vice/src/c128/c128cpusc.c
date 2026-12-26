@@ -217,26 +217,38 @@ inline static void steal_cycles_bus_held(void)
         }                                                  \
     } while (0)
 
-/* One system cycle while the Z80 has the bus. It has to wait while the VIC-II
-   needs the bus, like the 8502. */
-void c128cpusc_z80_cycle(void)
+/* One system cycle while the Z80 has the bus. Returns BA low; ba_late: half a cycle
+   later than usual, because of sprite 0, whose DMA the VIC-II has switched on in this
+   very cycle, or after 2 MHz. BA is hidden from the Z80 at 2 MHz and in the cycle
+   after it (see z80.c). */
+static int z80_after_fast = 0;
+
+int c128cpusc_z80_cycle(int *ba_late)
 {
+    int sprite_dma = vicii.sprite_dma;
+    int hidden = fast_before;
+    int ba_low;
+
     maincpu_clk++;
-    if (vicii_cycle()) {
-        vicii_steal_cycles();
-    }
+    ba_low = vicii_cycle() && !hidden;
+    fast_before = vicii.fastmode;
+    *ba_late = ba_low && (z80_after_fast || (vicii.sprite_dma & ~sprite_dma & 1));
+    z80_after_fast = hidden && !fast_before;
+
+    return ba_low;
 }
 
 /* The Z80 runs until it hands the bus back to the 8502 */
 static void run_z80(void)
 {
     maincpu_turbo_cycle = 0;
-    /* the VIC-II may have asked for the bus in the 8502's last cycle */
-    if (maincpu_ba_low_flags & MAINCPU_BA_LOW_VICII) {
-        vicii_steal_cycles();
+    z80_after_fast = 0;
+    if (z80_mainloop_sc(maincpu_int_status, maincpu_alarm_context, maincpu_ba_low_flags & MAINCPU_BA_LOW_VICII)) {
+        maincpu_ba_low_flags |= MAINCPU_BA_LOW_VICII;
+    } else {
         maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;
     }
-    z80_mainloop(maincpu_int_status, maincpu_alarm_context);
+    maincpu_turbo_div = cycles_per_system_cycle();
 }
 
 #define DMA_FUNC run_z80()

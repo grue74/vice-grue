@@ -96,10 +96,21 @@ static void z80core_reset(void)
 
 #define opcode_t uint32_t
 
+#ifndef FETCH_OPCODE
 #define FETCH_OPCODE(o) ((o) = (LOAD(z80_reg_pc)               \
                                 | (LOAD(z80_reg_pc + 1) << 8)  \
                                 | (LOAD(z80_reg_pc + 2) << 16) \
                                 | (LOAD(z80_reg_pc + 3) << 24)))
+#endif
+
+/* Hooks for an includer that follows the machine cycles (x128sc) */
+#ifndef Z80_INSTRUCTION_START
+#define Z80_INSTRUCTION_START(opcode, mode)     /* the opcode has been read */
+#define Z80_INSTRUCTION_END()                   /* all of an instruction's CLK_ADDs are done */
+#define Z80_INTERRUPT_START(im)                 /* an interrupt is accepted */
+#define Z80_PENDING_INTERRUPT(pending) (pending)
+#define Z80_EI_NEXT 0                           /* 1: EI delays interrupts by one instruction, not two */
+#endif
 
 #define p0 (opcode & 0xff)
 #define p1 ((opcode >> 8) & 0xff)
@@ -716,6 +727,7 @@ static void export_registers(void)
                     monitor_check_icount_interrupt();                                     \
                 }                                                                         \
                 halt = 0;                                                                 \
+                Z80_INTERRUPT_START(im_mode);                                             \
                 CLK_ADD(CLK, 7);                                                          \
                 --reg_sp;                                                                 \
                 STORE((reg_sp), ((uint8_t)(z80_reg_pc >> 8)));                               \
@@ -1122,8 +1134,11 @@ static void export_registers(void)
     do {                       \
         iff1_2 = 1;            \
         iff2_2 = 1;            \
-        iff1_1 = 0;            \
-        iff2_1 = 0;            \
+        iff1_1 = Z80_EI_NEXT;  \
+        iff2_1 = Z80_EI_NEXT;  \
+        if (Z80_EI_NEXT) {     \
+            iff1 = 0;          \
+        }                      \
         OPCODE_ENABLES_IRQ();  \
         CLK_ADD(CLK, clk_inc); \
         INC_PC(pc_inc);        \
@@ -4033,13 +4048,15 @@ static void z80_maincpu_loop(interrupt_cpu_status_t *cpu_int_status, alarm_conte
     Z80_SET_DMA_REQUEST(0)
 
     do {
+        Z80_INSTRUCTION_END();
+
         while (CLK >= alarm_context_next_pending_clk(cpu_alarm_context)) {
             alarm_context_dispatch(cpu_alarm_context, CLK);
         }
         {
             enum cpu_int pending_interrupt;
 
-            pending_interrupt = cpu_int_status->global_pending_int;
+            pending_interrupt = Z80_PENDING_INTERRUPT(cpu_int_status->global_pending_int);
             if (pending_interrupt != IK_NONE) {
                 DO_INTERRUPT(pending_interrupt);
                 while (CLK >= alarm_context_next_pending_clk(cpu_alarm_context)) {
@@ -4063,6 +4080,7 @@ static void z80_maincpu_loop(interrupt_cpu_status_t *cpu_int_status, alarm_conte
         SET_LAST_ADDR(z80_reg_pc);
 fetchmore:
         FETCH_OPCODE(opcode);
+        Z80_INSTRUCTION_START(opcode, inst_mode);
 
 #ifdef DEBUG
         if (debug.maincpu_traceflg) {
@@ -5027,6 +5045,8 @@ fetchmore:
         }
 
     } while (Z80_LOOP_COND);
+
+    Z80_INSTRUCTION_END();
 
     export_registers();
 }
