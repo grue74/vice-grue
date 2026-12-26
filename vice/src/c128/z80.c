@@ -45,6 +45,13 @@
 
 #define CLK maincpu_clk
 
+#ifdef X128SC
+#include "c128cpusc.h"
+#define Z80_CLK_INC() c128cpusc_z80_cycle()
+#else
+#define Z80_CLK_INC() CLK++
+#endif
+
 /* FIXME: Is this correct at all? */
 #define ORIGIN_MEMSPACE (e_comp_space)
 
@@ -117,6 +124,17 @@ static int z80_half_cycle = 0;
 
 inline static CLOCK z80cpu_clock_add(CLOCK clock, int amount)
 {
+#ifdef X128SC
+    /* the VIC-II runs with every cycle; it moves maincpu_clk itself */
+    int cycles = z80_half_cycle + amount;
+
+    z80_half_cycle = cycles & 1;
+    for (cycles >>= 1; cycles > 0; cycles--) {
+        c128cpusc_z80_cycle();
+    }
+
+    return maincpu_clk;
+#else
 /*
     CLOCK tmp_clock = clock;
     int left = amount;
@@ -136,6 +154,7 @@ inline static CLOCK z80cpu_clock_add(CLOCK clock, int amount)
     tmp_clock = clock + (tmp_clock >> 1);
 
     return tmp_clock;
+#endif
 }
 
 /* There doesn't seem to be any clock stretching in Z80 mode as each memory
@@ -167,13 +186,13 @@ void z80_mainloop(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu_a
 {
     /* Ensure Z80 starts on a full 1MHz cycle */
     if (z80_half_cycle) {
-        CLK++;
+        Z80_CLK_INC();
         z80_half_cycle = 0;
     }
     z80_maincpu_loop(cpu_int_status, cpu_alarm_context);
     /* Ensure Z80 ends on a full 1MHz cycle */
     if (z80_half_cycle) {
-        CLK++;
+        Z80_CLK_INC();
         z80_half_cycle = 0;
     }
 }

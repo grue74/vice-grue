@@ -248,9 +248,10 @@ static void vicii_new_sprites_init(void)
 /* Initialize the VIC-II emulation.  */
 raster_t *vicii_init(unsigned int flag)
 {
-    if (flag != VICII_STANDARD) {
+    if (flag != VICII_STANDARD && flag != VICII_EXTENDED) {
         return NULL;
     }
+    vicii.viciie = (flag == VICII_EXTENDED);
 
     /* log_debug(LOG_DEFAULT, "vicii_init(%d)", flag); */
 

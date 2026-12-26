@@ -297,6 +297,7 @@ int vicii_snapshot_read_module(snapshot_t *s)
     }
 
     mem_color_ram_from_snapshot(color_ram);
+    vicii.fastmode = vicii.viciie ? vicii.regs[0x30] & 1 : 0;
 
     for (i = 0; i < VICII_NUM_SPRITES; i++) {
         if (0

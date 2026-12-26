@@ -1,6 +1,6 @@
 SUBDIRS = cart
 
-AM_CPPFLAGS = \
+C128_CPPFLAGS = \
 	@VICE_CPPFLAGS@ \
 	@ARCH_INCLUDES@ \
 	-I$(top_builddir)/src \
@@ -16,7 +16,6 @@ AM_CPPFLAGS = \
 	-I$(top_srcdir)/src/sid \
 	-I$(top_srcdir)/src/tape \
 	-I$(top_srcdir)/src/userport \
-	-I$(top_srcdir)/src/vicii \
 	-I$(top_srcdir)/src/video \
 	-I$(top_srcdir)/src/lib/p64 \
 	-I$(top_srcdir)/src/vdc \
@@ -27,6 +26,12 @@ AM_CPPFLAGS = \
 	-I$(top_srcdir)/src/rs232drv \
 	-I$(top_srcdir)/src/core
 
+AM_CPPFLAGS = $(C128_CPPFLAGS) -I$(top_srcdir)/src/vicii
+
+# x128sc: the same sources with the cycle exact VIC-II. The two VIC-II
+# emulations have different vicii-*.h/viciitypes.h, never mix their objects.
+libc128sc_a_CPPFLAGS = $(C128_CPPFLAGS) -I$(top_srcdir)/src/viciisc -DX128SC
+
 AM_CFLAGS = @VICE_CFLAGS@
 
 AM_CXXFLAGS = @VICE_CXXFLAGS@
@@ -34,12 +39,12 @@ AM_CXXFLAGS = @VICE_CXXFLAGS@
 AM_LDFLAGS = @VICE_LDFLAGS@
 
 
-noinst_LIBRARIES = libc128.a libc128stubs.a
+noinst_LIBRARIES = libc128.a libc128sc.a libc128stubs.a
 
 libc128stubs_a_SOURCES = \
 	c128-stubs.c
 
-libc128_a_SOURCES = \
+c128_common_sources = \
 	c128-cmdline-options.c \
 	c128-cmdline-options.h \
 	c128-resources.c \
@@ -49,7 +54,6 @@ libc128_a_SOURCES = \
 	c128.c \
 	c128.h \
 	c128cia1.c \
-	c128cpu.c \
 	c128drive.c \
 	c128fastiec.c \
 	c128fastiec.h \
@@ -77,7 +81,11 @@ libc128_a_SOURCES = \
 	z80.h \
 	z80mem.c \
 	z80mem.h
-	
+
+libc128_a_SOURCES = $(c128_common_sources) c128cpu.c
+
+libc128sc_a_SOURCES = $(c128_common_sources) c128cpusc.c c128cpusc.h
+
 EXTRA_DIST = \
 	c128cart.h
 
@@ -85,3 +93,8 @@ EXTRA_DIST = \
 
 libc128cartsystem:
 	(cd cart; $(MAKE))
+
+.PHONY: libc128sccartsystem
+
+libc128sccartsystem:
+	(cd cart; $(MAKE) libc128sccartsystem.a)

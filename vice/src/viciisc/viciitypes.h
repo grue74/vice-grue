@@ -247,6 +247,15 @@ struct vicii_s {
     /* Main border flag (this is what controls rendering) */
     int main_border;
 
+    /* Flag: is this a VIC-IIe (C128)?  Set by vicii_init(VICII_EXTENDED).  */
+    int viciie;
+
+    /* VIC-IIe: 2 MHz bit in $D030.  Only stored for now.  */
+    int fastmode;
+
+    /* Last value on the CPU's data bus, only kept by the C128 memory code.  */
+    uint8_t last_cpu_val;
+
     /* Counter used for DRAM refresh accesses.  */
     uint8_t refresh_counter;
 

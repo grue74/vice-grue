@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "c64cia.h"
 #include "debug.h"
 #include "types.h"
 #include "vicii-chip-model.h"
@@ -455,8 +456,24 @@ void vicii_store(uint16_t addr, uint8_t value)
             sprite_color_store(addr, value);
             break;
 
-        case 0x2f:                /* $D02F: Unused */
-        case 0x30:                /* $D030: Unused */
+        case 0x2f:                /* $D02F: Unused (or VIC-IIe extended
+                                     keyboard rows) */
+            if (vicii.viciie) {
+                VICII_DEBUG_REGISTER(("Extended keyboard row enable: $%02X", value));
+                vicii.regs[0x2f] = value | 0xf8;
+                cia1_set_extended_keyboard_rows_mask(value);
+            }
+            break;
+
+        case 0x30:                /* $D030: Unused (or VIC-IIe 2 MHz and
+                                     test bits) */
+            if (vicii.viciie) {
+                VICII_DEBUG_REGISTER(("Store $D030: $%02X", value));
+                vicii.regs[0x30] = value | 0xfc;
+                vicii.fastmode = value & 1;
+            }
+            break;
+
         case 0x31:                /* $D031: Unused */
         case 0x32:                /* $D032: Unused */
         case 0x33:                /* $D033: Unused */
@@ -713,8 +730,13 @@ uint8_t vicii_read(uint16_t addr)
             value = vicii.regs[addr] | 0xf0;
             break;
 
-        case 0x2f:                /* $D02F: Unused */
-        case 0x30:                /* $D030: Unused */
+        case 0x2f:                /* $D02F: Unused (or VIC-IIe extended
+                                     keyboard rows) */
+        case 0x30:                /* $D030: Unused (or VIC-IIe 2 MHz and
+                                     test bits) */
+            value = vicii.viciie ? vicii.regs[addr] : 0xff;
+            break;
+
         case 0x31:                /* $D031: Unused */
         case 0x32:                /* $D032: Unused */
         case 0x33:                /* $D033: Unused */
@@ -764,6 +786,10 @@ uint8_t vicii_peek(uint16_t addr)
             return vicii.sprite_sprite_collisions;
         case 0x1f:            /* $D01F: Sprite-background collision */
             return vicii.sprite_background_collisions;
+        case 0x2f:            /* VIC-IIe extended keyboard rows */
+            return vicii.viciie ? vicii.regs[addr] | 0xf8 : 0xff;
+        case 0x30:            /* VIC-IIe 2 MHz and test bits */
+            return vicii.viciie ? vicii.regs[addr] | 0xfc : 0xff;
         default:
             return vicii.regs[addr] | unused_bits_in_registers[addr];
     }

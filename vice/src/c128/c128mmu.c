@@ -56,6 +56,11 @@
 #include "z80.h"
 #include "z80mem.h"
 
+#ifdef X128SC
+/* the CPU core (mainc64cpu.c) starts REU transfers on writes to $FF00 itself */
+#define reu_dma(x) ((void)0)
+#endif
+
 /* #define MMU_DEBUG */
 /* #define DEBUG_KEYS */
 

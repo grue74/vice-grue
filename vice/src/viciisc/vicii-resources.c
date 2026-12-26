@@ -198,6 +198,7 @@ int vicii_resources_init(void)
     vicii.video_chip_cap = &video_chip_cap;
 
     if ((machine_class == VICE_MACHINE_C64SC) ||
+        (machine_class == VICE_MACHINE_C128) ||
         (machine_class == VICE_MACHINE_SCPU64)){
         resources_int2[0].factory_value = vicii_resources.model = VICII_MODEL_8565;
     }

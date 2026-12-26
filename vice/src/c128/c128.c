@@ -150,6 +150,10 @@
 #include "vice-event.h"
 #include "vicii.h"
 #include "vicii-mem.h"
+
+#ifdef X128SC
+#include "c128cpusc.h"
+#endif
 #include "video.h"
 #include "video-sound.h"
 #include "vizawrite64_dongle.h"
@@ -1064,6 +1068,9 @@ void machine_setup_context(void)
 {
     cia1_setup_context(&machine_context);
     cia2_setup_context(&machine_context);
+#ifdef X128SC
+    machine_context.cia2->write_offset = 0; /* see c128cia1.c */
+#endif
     cartridge_setup_context(&machine_context);
     machine_printer_setup_context(&machine_context);
 }
@@ -1135,6 +1142,10 @@ int machine_specific_init(void)
     if (vicii_init(VICII_EXTENDED) == NULL) {
         return -1;
     }
+
+#ifdef X128SC
+    c128cpusc_init();
+#endif
 
     if (vdc_init() == NULL) {
         return -1;
@@ -1529,7 +1540,12 @@ int machine_addr_in_ram(unsigned int addr)
 
 const char *machine_get_name(void)
 {
+#ifdef X128SC
+    /* settings and snapshots of its own; the ROMs are in the "C128" folder */
+    return "C128SC";
+#else
     return machine_name;
+#endif
 }
 
 /* ------------------------------------------------------------------------- */

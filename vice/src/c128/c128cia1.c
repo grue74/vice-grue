@@ -291,6 +291,11 @@ void cia1_setup_context(machine_context_t *machine_ctx)
 
     ciacore_setup_context(cia);
 
+#ifdef X128SC
+    /* the CPU core runs the clock up to the cycle of the access, as in x64sc */
+    cia->write_offset = 0;
+#endif
+
     cia->model = cia1_model;
 
     cia->debugFlag = 0;

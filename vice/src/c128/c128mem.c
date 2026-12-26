@@ -74,6 +74,14 @@
 #include "z80mem.h"
 #include "video.h"
 
+#ifdef X128SC
+#include "c128cpusc.h"
+#include "vicii-cycle.h"
+
+/* the CPU core (mainc64cpu.c) starts REU transfers on writes to $FF00 itself */
+#define reu_dma(x) ((void)0)
+#endif
+
 /* #define DEBUG_MEM */
 /* #define DEBUG_MMU */
 /* #define DEBUG_KEYS */
@@ -976,6 +984,17 @@ uint8_t mem_dma_read(uint16_t addr)
 
 
 /* ------------------------------------------------------------------------- */
+
+#ifdef X128SC
+/* A DMA read in a cycle with BA low, see mem_dma_read_ba_low() in c64memsc.c */
+uint8_t c128_mem_dma_read_ba_low(uint16_t addr)
+{
+    if ((addr & 0xfe00) == 0xdc00 && _mem_read_tab_ptr[0xdc] == c128_cia1_read && vicii_ba_low_hides_io()) {
+        return dma_bank[addr];
+    }
+    return mem_dma_read(addr);
+}
+#endif
 
 /* Generic memory access.  */
 
