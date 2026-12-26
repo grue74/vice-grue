@@ -627,10 +627,22 @@ int vicii_cycle(void)
 /* The REU can use an additional cycle at the point where the dma of sprite 0 is turned on */
 /* this is because of late setting of BA due to internal delays */
 /* The CPU can't use this cycle as it checks the state later */
+/* returns one of the VICII_REU_BA_* values */
 int vicii_cycle_reu(void)
 {
     int check = vicii.raster_cycle == VICII_PAL_CYCLE(54) && (vicii.regs[0x15] & 1) && (vicii.regs[1] == (vicii.raster_line & 0xff)) && !(vicii.sprite_dma & 1);
-    return vicii_cycle() && !check;
+
+    if (!vicii_cycle()) {
+        return VICII_REU_BA_HIGH;
+    }
+    return check ? VICII_REU_BA_LATE : VICII_REU_BA_LOW;
+}
+
+/* On machines with the newer VIC-II (85xx), a DMA read from a CIA in a cycle
+   with BA low gets the RAM below it; with the 65xx it gets the CIA. */
+int vicii_ba_low_hides_io(void)
+{
+    return !vicii.color_latency;
 }
 
 /* Steal cycles from CPU  */

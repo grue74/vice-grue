@@ -242,10 +242,23 @@ void mem_toggle_watchpoints(int flag, void *context)
     see testprogs/CPU/cpuport for details and tests
 */
 
+/* A DMA read in a cycle with BA low. On machines with the newer VIC-II the RAM
+   below a CIA answers then (testprogs/REU/reutiming2, e.prg to g4.prg), but a
+   read from the VIC-II gets its register (d3.prg). The other I/O chips are not
+   covered by any test; they are read as usual. */
+static uint8_t mem_dma_read_ba_low(uint16_t addr)
+{
+    if (((addr & 0xfe00) == 0xdc00) && c64meminit_io_config[mem_config] && vicii_ba_low_hides_io()) {
+        return mem_ram[addr];
+    }
+    return mem_dma_read(addr);
+}
+
 void c64_mem_init(void)
 {
     /* Initialize REU BA low interface (FIXME find a better place for this) */
     reu_ba_register(vicii_cycle_reu, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_REU);
+    reu_ba_register_read(mem_dma_read_ba_low, vicii_ba_low_hides_io);
 
     /* Initialize CP/M cart BA low interface (FIXME find a better place for this) */
     cpmcart_ba_register(vicii_cycle, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_VICII);

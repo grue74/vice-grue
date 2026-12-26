@@ -2682,3 +2682,24 @@ By Max Vilkki (HardSID USB repository, 86cb1c9f27).
 
 Tested with the Linux package built in WSL: a Kernal picked in the package is
 saved by name and loads after a move, a BASIC ROM elsewhere keeps its path.
+
+## 42. REU: swap timing as on a real 17xx (x64sc)
+
+Files: `src/c64/cart/reu.{c,h}`, `src/c64/c64memsc.c`,
+`src/viciisc/vicii-cycle.{c,h}`
+
+- How a swap behaves around the pauses for the VIC-II (bad lines, sprites) was
+  worked out from the reference data of VICE's `testprogs/REU/reutiming2`,
+  recorded on real units: a read in the first cycle with BA low is held, a byte
+  is read again when BA goes low between its read and its write or when the
+  pause is longer than a bad line, and a transfer whose last read falls in that
+  first cycle gives the bus back earlier.
+- With the newer VIC-II (C64C) a DMA read from a CIA in a cycle with BA low gets
+  the RAM below it; with the older one it gets the CIA.
+- `e`, `e3`, `e4` to `e6`, `f3`, `f4`, `g3`, `g4` pass with `-model c64c` and
+  their `-m2` versions with `-model c64`; before, all but `e-m2` and `e3-m2`
+  failed. The picture of `d3` now matches its reference. The `-m2` programs hold
+  the data of the older VIC-II, so each set passes on its own model only.
+- Not changed: `c`, `c2`, `d`, `d2` and `badoublewrite` still fail (a real REU
+  sometimes writes a byte twice). x64 and x128 have no cycle-exact REU, and their
+  timing is as before.

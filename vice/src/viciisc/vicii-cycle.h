@@ -29,6 +29,12 @@
 
 int vicii_cycle(void);
 int vicii_cycle_reu(void);
+int vicii_ba_low_hides_io(void);
+
+/* BA in a cycle, as vicii_cycle_reu() returns it */
+#define VICII_REU_BA_HIGH 0
+#define VICII_REU_BA_LOW  1
+#define VICII_REU_BA_LATE 2 /* goes low only after the cycle has started */
 void vicii_steal_cycles(void);
 
 void vicii_init_vsp_bug(void);

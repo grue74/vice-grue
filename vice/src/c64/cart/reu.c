@@ -251,10 +251,13 @@ struct reu_ba_s {
     int enabled;                    /*!< flag that indicates if the above functions / variables have been registered, used to choose between x64 or x64sc hacks */
     int delay;
     int last_cycle;
+    int state;                      /*!< BA in the current cycle, one of REU_BA_* */
+    reu_ba_read_callback_t *read;   /*!< reads a byte in a cycle with BA low, may be NULL */
+    int (*hides_io)(void);          /*!< non zero when such a read gets the RAM below the I/O, may be NULL */
 };
 
 static struct reu_ba_s reu_ba = {
-    NULL, NULL, NULL, 0, 0, 0, 0
+    NULL, NULL, NULL, 0, 0, 0, 0, REU_BA_HIGH, NULL, NULL
 };
 
 static int reu_write_image = 0;
@@ -632,6 +635,13 @@ void reu_ba_register(reu_ba_check_callback_t *ba_check,
     reu_ba.enabled = 1;
 }
 
+/*! \brief register how a byte is read in a cycle with BA low */
+void reu_ba_register_read(reu_ba_read_callback_t *ba_read, int (*ba_hides_io)(void))
+{
+    reu_ba.read = ba_read;
+    reu_ba.hides_io = ba_hides_io;
+}
+
 /*! \brief reset the REU */
 void reu_reset(void)
 {
@@ -862,7 +872,8 @@ inline static void reu_clk_inc_post_write(void)
 {
     if (reu_ba.enabled) {
         maincpu_clk++;
-        if (reu_ba.check()) {
+        reu_ba.state = reu_ba.check();
+        if (reu_ba.state == REU_BA_LOW) {
             reu_ba.delay++;
         } else {
             reu_ba.delay = 0;
@@ -870,6 +881,7 @@ inline static void reu_clk_inc_post_write(void)
         reu_ba.last_cycle = (reu_ba.delay > 1);
         if (reu_ba.last_cycle) {
             reu_ba.steal();
+            reu_ba.state = REU_BA_HIGH;
             reu_ba.delay = 0;
         }
     }
@@ -882,10 +894,28 @@ inline static void reu_clk_inc_post_read(void)
         /* add one cycle */
         maincpu_clk++;
         /* steal more cycles while BA is pulled low by the VICII */
-        if (reu_ba.check()) {
+        reu_ba.state = reu_ba.check();
+        if (reu_ba.state == REU_BA_LOW) {
             reu_ba.steal();
+            reu_ba.state = REU_BA_HIGH;
         }
     }
+}
+
+/*! \brief go on to the next cycle, without waiting for the VICII (x64sc) */
+inline static void reu_clk_next(void)
+{
+    maincpu_clk++;
+    reu_ba.state = reu_ba.check();
+}
+
+/*! \brief read a byte from the host in the current cycle */
+inline static uint8_t reu_host_read(uint16_t host_addr)
+{
+    if (reu_ba.enabled && reu_ba.state != REU_BA_HIGH && reu_ba.read != NULL) {
+        return reu_ba.read(host_addr);
+    }
+    return mem_dma_read(host_addr);
 }
 
 /*! \brief read the REU register values without side effects
@@ -1290,7 +1320,7 @@ static void reu_dma_host_to_reu(uint16_t host_addr, unsigned int reu_addr, int h
     while (len) {
         nonsc_reu_clk_inc_pre();
         machine_handle_pending_alarms(0);
-        value = mem_dma_read(host_addr);
+        value = reu_host_read(host_addr);
         reu_clk_inc_post_read();
         DEBUG_LOG(DEBUG_LEVEL_TRANSFER_LOW_LEVEL, (reu_log, "Transferring byte: %x from main $%04X to ext $%05X.", value, host_addr, reu_addr));
 
@@ -1358,6 +1388,85 @@ static void reu_dma_reu_to_host(uint16_t host_addr, unsigned int reu_addr, int h
     floating_bus_value = read_from_reu(reu_addr);
 }
 
+/*! \brief the longest pause for the VICII after which a read that began in its
+    first cycle still counts: that of a bad line */
+#define REU_BA_BAD_LINE_CYCLES 43
+
+/*! \brief swap one byte, cycle by cycle (x64sc)
+
+  The rules around the pauses for the VICII were worked out from the reference
+  data of testprogs/REU/reutiming2, which was recorded on real units:
+
+  - After a write the REU does one more access when BA goes low, so the read may
+    fall in the first cycle with BA low. It is held until the VICII takes the
+    bus, and the write comes in the first cycle after the pause.
+  - When BA goes low between the read and the write, or when the pause is longer
+    than that of a bad line, the byte is read again after the pause.
+  - When the read of the last byte falls in the first cycle with BA low, the CPU
+    goes on in the first cycle after the pause, and the read is not held.
+
+  \param host_addr
+    The host (computer) address
+
+  \param reu_addr
+    The REU address
+
+  \param last
+    non zero for the last byte of the transfer
+*/
+static void reu_dma_swap_byte_sc(uint16_t host_addr, unsigned int reu_addr, int last)
+{
+    uint8_t value_from_reu = read_from_reu(reu_addr);
+    uint8_t value_from_c64;
+    int held;
+
+    while (1) {
+        CLOCK low_start;
+        int low_cycles;
+        int hides_io = reu_ba.hides_io == NULL || reu_ba.hides_io();
+
+        held = (reu_ba.state != REU_BA_HIGH);
+        machine_handle_pending_alarms(0);
+        value_from_c64 = reu_host_read(host_addr);
+        low_start = maincpu_clk;
+        reu_clk_next();
+        if (reu_ba.state != REU_BA_LOW) {
+            /* the write still fits in when BA goes low late in its cycle */
+            break;
+        }
+
+        if (held && !hides_io && !last) {
+            /* the read lasts until the third cycle with BA low */
+            reu_clk_next();
+            if (reu_ba.state != REU_BA_HIGH) {
+                machine_handle_pending_alarms(0);
+                value_from_c64 = mem_dma_read(host_addr);
+            }
+        }
+        if (held && last) {
+            store_to_reu(reu_addr, value_from_c64);
+            mem_dma_store(host_addr, value_from_reu);
+        }
+        if (reu_ba.state != REU_BA_HIGH) {
+            reu_ba.steal();
+            reu_ba.state = REU_BA_HIGH;
+        }
+        machine_handle_pending_alarms(0);
+        if (held && last) {
+            return;
+        }
+        low_cycles = (int)(maincpu_clk - low_start);
+        if (held && low_cycles <= REU_BA_BAD_LINE_CYCLES) {
+            break;
+        }
+    }
+
+    store_to_reu(reu_addr, value_from_c64);
+    mem_dma_store(host_addr, value_from_reu);
+    reu_clk_next();
+    machine_handle_pending_alarms(0);
+}
+
 /*! \brief DMA operation swaping data between host and REU
 
   \param host_addr
@@ -1386,6 +1495,16 @@ static void reu_dma_swap(uint16_t host_addr, unsigned int reu_addr, int host_ste
     assert(((reu_step == 0) || (reu_step == 1)));
     assert(len >= 1);
 
+    if (reu_ba.enabled) {
+        while (len) {
+            reu_dma_swap_byte_sc(host_addr, reu_addr, len == 1);
+            host_addr = (host_addr + host_step) & 0xffff;
+            reu_addr = increment_reu_with_wrap_around(reu_addr, reu_step);
+            len--;
+        }
+        /* when BA is low now, the CPU still gets this cycle */
+    }
+
     while (len) {
         value_from_reu = read_from_reu(reu_addr);
         nonsc_reu_clk_inc_pre();
@@ -1401,10 +1520,6 @@ static void reu_dma_swap(uint16_t host_addr, unsigned int reu_addr, int host_ste
         host_addr = (host_addr + host_step) & 0xffff;
         reu_addr = increment_reu_with_wrap_around(reu_addr, reu_step);
         len--;
-    }
-    if (reu_ba.enabled && reu_ba.last_cycle) { /* extra cycle if ended while BA set */
-       machine_handle_pending_alarms(0);       /* likely needed, but not confirmed yet */
-       reu_clk_inc_post_read();
     }
     DEBUG_LOG(DEBUG_LEVEL_REGISTER2, (reu_log, "END OF BLOCK"));
     reu_dma_update_regs(host_addr, reu_addr, ++len, REU_REG_R_STATUS_END_OF_BLOCK);
@@ -1450,7 +1565,7 @@ static void reu_dma_compare(uint16_t host_addr, unsigned int reu_addr, int host_
         nonsc_reu_clk_inc_pre();
         machine_handle_pending_alarms(0);
         value_from_reu = read_from_reu(reu_addr);
-        value_from_c64 = mem_dma_read(host_addr);
+        value_from_c64 = reu_host_read(host_addr);
         reu_clk_inc_post_read();
         DEBUG_LOG(DEBUG_LEVEL_TRANSFER_LOW_LEVEL, (reu_log, "Comparing bytes: %x from main $%04X with %x from ext $%05X.", value_from_c64, host_addr, value_from_reu, reu_addr));
         reu_addr = increment_reu_with_wrap_around(reu_addr, reu_step);
@@ -1548,7 +1663,7 @@ int reu_dma(int immediate)
         /* REU DMA on x64sc */
         /* signal CPU that BA is pulled low */
         *(reu_ba.cpu_ba) |= reu_ba.cpu_ba_mask;
-        reu_ba.delay = 0; reu_ba.last_cycle = 0;
+        reu_ba.delay = 0; reu_ba.last_cycle = 0; reu_ba.state = REU_BA_HIGH;
     } else {
         /* REU DMA on x64 */
         /* start the operation right away */

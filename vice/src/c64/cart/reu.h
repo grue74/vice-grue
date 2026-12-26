@@ -44,9 +44,19 @@ int reu_cmdline_options_init(void);
 typedef int reu_ba_check_callback_t (void);
 typedef void reu_ba_steal_callback_t (void);
 
+/* what the check callback returns: BA in the cycle that has just started */
+#define REU_BA_HIGH 0
+#define REU_BA_LOW  1
+#define REU_BA_LATE 2   /* goes low only after the cycle has started */
+
+/* reads a byte in a cycle with BA low */
+typedef uint8_t reu_ba_read_callback_t (uint16_t addr);
+
 void reu_ba_register(reu_ba_check_callback_t *ba_check,
                      reu_ba_steal_callback_t *ba_steal,
                      int *ba_var, int ba_mask);
+void reu_ba_register_read(reu_ba_read_callback_t *ba_read,
+                          int (*ba_hides_io)(void));
 
 void reu_reset(void);
 int reu_dma(int immed);
