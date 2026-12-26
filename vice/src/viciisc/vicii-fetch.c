@@ -261,12 +261,12 @@ void vicii_fetch_matrix(void)
 }
 
 /* The end of a cycle with a matrix fetch in which the CPU had the bus: the first
-   three cycles of a bad line, or 2 MHz. The VIC-IIe reads $FF, and the colour from
-   the CPU's bus. At 2 MHz it gets the byte of an access to its own registers, as the
-   sprite fetches do (seen with $D030 on a C128). */
+   three cycles of a bad line, or 2 MHz. The VIC-IIe reads $FF, or the byte of an
+   access to its own registers, as the sprite fetches do. The colour is from the CPU's
+   bus. Seen with $D030 on a C128 at both speeds. */
 void vicii_fetch_matrix_from_cpu(void)
 {
-    vicii.vbuf[vicii.matrix_from_cpu] = vicii.phi2_from_cpu ? vicii.last_bus_phi2 : 0xff;
+    vicii.vbuf[vicii.matrix_from_cpu] = vicii.last_bus_phi2;
     vicii.cbuf[vicii.matrix_from_cpu] = vicii.phi2_cpu_val & 0xf;
     vicii.matrix_from_cpu = -1;
 }
