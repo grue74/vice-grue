@@ -1178,16 +1178,18 @@ static void shader_stream_capture(vice_directx_renderer_context_t *context, vide
                                   int flipidx, bool interlaced)
 {
     uint8_t *slot;
+    unsigned int width;
+    unsigned int height;
 
     if (!screenshot_shader_stream_active()) {
         return;
     }
-    slot = screenshot_shader_stream_slot();
+    slot = screenshot_shader_stream_slot(&width, &height);
     if (slot == NULL) {
         return;
     }
     if (shader_capture(context, canvas, flipidx, interlaced,
-                       SCREENSHOT_SHADER_WIDTH, SCREENSHOT_SHADER_HEIGHT, slot)) {
+                       width, height, slot)) {
         screenshot_shader_stream_commit(slot, context->current_frame_tag);
     } else {
         screenshot_shader_stream_cancel(slot);

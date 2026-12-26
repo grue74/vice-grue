@@ -228,7 +228,8 @@ Features:
 - Remote monitor works with telnet clients such as PuTTY.
 - Monitor screen editor, in the monitor window and over telnet (PuTTY): move the cursor up to an `m` line, type over the bytes, press Return (on a `d` line: change the instruction or its bytes); C64 font and PETSCII or screen code text. Settings > Monitor: screen editor or line editing, folder for device 0 files.
 - CSDb screenshot: unfiltered PNG with the normal borders (384x272 on PAL), whatever the border mode (Snapshot menu).
-- GPU CRT shader screenshots and videos: the shader picture (scanlines, mask, curvature, afterglow) at 1440x1080, sound in sync.
+- GPU CRT shader screenshots and videos: the shader picture (scanlines, mask, curvature, afterglow), sound in sync.
+- Video recording size: automatic, or 720, 1080, 1440 or 2160 lines, 4:3 or 16:9 with black bars at the sides (3840x2160 for YouTube).
 - Opt-in FastSID in warp (Settings > Audio > Sound, `-soundwarpfastsid`): warp about 50-75 % faster with reSIDfp; SID reads then come from FastSID, so it is off by default. The chosen engine comes back after warp.
 - Windows release with MIDI, ethernet, FastSID, GIF screenshots, MP3 decoding, web links, HardSID USB and USBSID-Pico built in.
 

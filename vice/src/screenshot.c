@@ -212,6 +212,32 @@ static screenshot_shader_capture_t shader_capture = NULL;
 /* RecordShaderVideo: video recordings use the GPU shader picture */
 static int record_shader_video = 0;
 
+/* VideoRecordSize: size of the video file (FFMPEG driver) */
+static int video_record_size = 0;
+
+static const struct {
+    unsigned int width;             /* of the video file */
+    unsigned int height;
+    unsigned int shader_width;      /* the GPU shader picture is drawn at this */
+    unsigned int shader_height;     /* size, 4:3; the driver adds the bars */
+} video_record_sizes[] = {
+    /* automatic: the driver decides (H.264 doubles the picture) */
+    {    0,    0, SCREENSHOT_SHADER_WIDTH, SCREENSHOT_SHADER_HEIGHT },
+    {  960,  720,  960,  720 },
+    { 1440, 1080, 1440, 1080 },
+    { 1920, 1440, 1920, 1440 },
+    /* 2160 lines: 1080 doubled. Video stores the colour at half the
+       resolution, doubled the phosphor mask keeps its colours. */
+    { 2880, 2160, 1440, 1080 },
+    /* 16:9, black bars at the sides */
+    { 1280,  720,  960,  720 },
+    { 1920, 1080, 1440, 1080 },
+    { 2560, 1440, 1920, 1440 },
+    { 3840, 2160, 1440, 1080 },
+};
+
+#define NUM_VIDEO_RECORD_SIZES  ((int)(sizeof video_record_sizes / sizeof video_record_sizes[0]))
+
 /* emulated frames, counted at the end of each frame by screenshot_record() */
 static uint64_t frame_counter = 0;
 
@@ -229,6 +255,8 @@ uint64_t screenshot_frame_counter(void)
 
 typedef struct shader_slot_s {
     uint8_t *data;
+    unsigned int width;     /* size of the picture in data */
+    unsigned int height;
     uint64_t frame;
     int state;
 } shader_slot_t;
@@ -236,6 +264,8 @@ typedef struct shader_slot_s {
 static shader_slot_t shader_slots[SHADER_STREAM_SLOTS];
 static pthread_mutex_t shader_stream_lock = PTHREAD_MUTEX_INITIALIZER;
 static int shader_stream_on = 0;
+static unsigned int shader_stream_width = SCREENSHOT_SHADER_WIDTH;     /* of this recording */
+static unsigned int shader_stream_height = SCREENSHOT_SHADER_HEIGHT;
 static unsigned long shader_stream_dropped = 0;    /* no free buffer */
 static unsigned long shader_stream_frames = 0;
 
@@ -244,8 +274,12 @@ int screenshot_shader_stream_active(void)
     return shader_stream_on;
 }
 
-/** \brief  A free buffer for the next frame (render thread), NULL if none */
-uint8_t *screenshot_shader_stream_slot(void)
+/** \brief  A free buffer for the next frame (render thread), NULL if none
+ *
+ * \param[out]  width   draw the picture at this size
+ * \param[out]  height  draw the picture at this size
+ */
+uint8_t *screenshot_shader_stream_slot(unsigned int *width, unsigned int *height)
 {
     uint8_t *data = NULL;
     int i;
@@ -254,12 +288,19 @@ uint8_t *screenshot_shader_stream_slot(void)
     if (shader_stream_on) {
         for (i = 0; i < SHADER_STREAM_SLOTS; i++) {
             if (shader_slots[i].state == SLOT_FREE) {
-                if (shader_slots[i].data == NULL) {
-                    shader_slots[i].data = lib_malloc((size_t)SCREENSHOT_SHADER_WIDTH
-                                                      * SCREENSHOT_SHADER_HEIGHT * 3);
+                if (shader_slots[i].data == NULL
+                    || shader_slots[i].width != shader_stream_width
+                    || shader_slots[i].height != shader_stream_height) {
+                    lib_free(shader_slots[i].data);
+                    shader_slots[i].data = lib_malloc((size_t)shader_stream_width
+                                                      * shader_stream_height * 3);
+                    shader_slots[i].width = shader_stream_width;
+                    shader_slots[i].height = shader_stream_height;
                 }
                 shader_slots[i].state = SLOT_FILLING;
                 data = shader_slots[i].data;
+                *width = shader_slots[i].width;
+                *height = shader_slots[i].height;
                 break;
             }
         }
@@ -298,7 +339,7 @@ void screenshot_shader_stream_cancel(uint8_t *slot)
     shader_stream_set(slot, SLOT_FREE, 0);
 }
 
-static void shader_stream_start(void)
+static void shader_stream_start(unsigned int width, unsigned int height)
 {
     int i;
 
@@ -310,6 +351,8 @@ static void shader_stream_start(void)
     }
     shader_stream_dropped = 0;
     shader_stream_frames = 0;
+    shader_stream_width = width;
+    shader_stream_height = height;
     shader_stream_on = 1;
     pthread_mutex_unlock(&shader_stream_lock);
 }
@@ -358,7 +401,8 @@ static void shader_stream_release(shader_slot_t *slot)
 }
 
 /* a screenshot_t for a shader picture (no draw buffer) */
-static void shader_screenshot_init(screenshot_t *screenshot, struct video_canvas_s *canvas);
+static void shader_screenshot_init(screenshot_t *screenshot, struct video_canvas_s *canvas,
+                                   unsigned int width, unsigned int height);
 
 /** \brief  Set by the UI when its renderer can draw the GPU shader picture */
 void screenshot_set_shader_capture(screenshot_shader_capture_t func)
@@ -400,12 +444,14 @@ static void screenshot_shader_line_data(screenshot_t *screenshot, uint8_t *data,
     }
 }
 
-static void shader_screenshot_init(screenshot_t *screenshot, struct video_canvas_s *canvas)
+static void shader_screenshot_init(screenshot_t *screenshot, struct video_canvas_s *canvas,
+                                   unsigned int width, unsigned int height)
 {
     memset(screenshot, 0, sizeof *screenshot);
     screenshot->canvas = canvas;
-    screenshot->width = SCREENSHOT_SHADER_WIDTH;
-    screenshot->height = SCREENSHOT_SHADER_HEIGHT;
+    screenshot->width = width;
+    screenshot->height = height;
+    screenshot->pixel_aspect = 1.0;
     screenshot->max_width = screenshot->width;
     screenshot->max_height = screenshot->height;
     screenshot->size_width = 1;
@@ -436,7 +482,7 @@ int screenshot_save_shader(const char *drvname, const char *filename,
         ui_error("GPU shader screenshots are not possible here.");
         return -1;
     }
-    shader_screenshot_init(&screenshot, canvas);
+    shader_screenshot_init(&screenshot, canvas, SCREENSHOT_SHADER_WIDTH, SCREENSHOT_SHADER_HEIGHT);
 
     shader_rgb = lib_malloc((size_t)screenshot.width * screenshot.height * 3);
     if (shader_capture(canvas, screenshot.width, screenshot.height, shader_rgb) < 0) {
@@ -517,6 +563,33 @@ int screenshot_save_csdb(const char *filename, struct video_canvas_s *canvas)
     return result < 0 ? -1 : 0;
 }
 
+/** \brief  Shape (width / height) of a canvas' pixels on the monitor
+ *
+ * The chip's true pixel shape. The 80 column chips show each raster line
+ * twice.
+ */
+static double canvas_pixel_aspect(const struct video_canvas_s *canvas)
+{
+    double aspect = 1.0;
+
+    if (canvas != NULL) {
+        const video_render_config_t *config = canvas->videoconfig;
+
+        if (config != NULL && config->cap != NULL) {
+            if (config->cap->single_mode.sizex > 1) {
+                aspect *= config->cap->single_mode.sizex;
+            }
+            if (config->cap->single_mode.sizey > 1) {
+                aspect /= config->cap->single_mode.sizey;
+            }
+        }
+        if (canvas->geometry != NULL && canvas->geometry->pixel_aspect_ratio > 0.0f) {
+            aspect *= canvas->geometry->pixel_aspect_ratio;
+        }
+    }
+    return aspect;
+}
+
 int screenshot_save(const char *drvname, const char *filename,
                     struct video_canvas_s *canvas)
 {
@@ -541,8 +614,14 @@ int screenshot_save(const char *drvname, const char *filename,
     }
     screenshot.rgb24 = NULL;
     screenshot.frame_tag = 0;
+    screenshot.video_width = 0;
+    screenshot.video_height = 0;
+    screenshot.pixel_aspect = 1.0;
 
     if (drv->record != NULL) {
+        /* only the ffmpeg driver can scale */
+        int size = strcmp(drv->name, "FFMPEG") == 0 ? video_record_size : 0;
+
         recording_driver = drv;
         recording_canvas = canvas;
 
@@ -554,12 +633,15 @@ int screenshot_save(const char *drvname, const char *filename,
            frames come from the renderer (screenshot_record()) */
         if (record_shader_video && shader_capture != NULL && canvas != NULL
             && canvas->videoconfig->filter == VIDEO_FILTER_GPU) {
-            shader_screenshot_init(&screenshot, canvas);
+            shader_screenshot_init(&screenshot, canvas, video_record_sizes[size].shader_width,
+                                   video_record_sizes[size].shader_height);
+            screenshot.video_width = video_record_sizes[size].width;
+            screenshot.video_height = video_record_sizes[size].height;
             shader_rgb = lib_calloc(1, (size_t)screenshot.width * screenshot.height * 3);
             screenshot.rgb24 = shader_rgb;
             log_message(screenshot_log, "Recording the GPU shader picture, %ux%u",
                         screenshot.width, screenshot.height);
-            shader_stream_start();
+            shader_stream_start(screenshot.width, screenshot.height);
             result = (drv->save)(&screenshot, filename);
             lib_free(shader_rgb);
             shader_rgb = NULL;
@@ -572,6 +654,9 @@ int screenshot_save(const char *drvname, const char *filename,
             }
             return result;
         }
+        screenshot.video_width = video_record_sizes[size].width;
+        screenshot.video_height = video_record_sizes[size].height;
+        screenshot.pixel_aspect = canvas_pixel_aspect(canvas);
     }
 
     result = screenshot_save_core(&screenshot, drv, filename);
@@ -609,8 +694,10 @@ static int screenshot_record_shader(void)
     int result = 0;
 
     while ((slot = shader_stream_take()) != NULL) {
-        if (vsync_get_warp_mode() == 0 && result == 0) {
-            shader_screenshot_init(&screenshot, recording_canvas);
+        /* (a frame of another size is a late one of the recording before) */
+        if (vsync_get_warp_mode() == 0 && result == 0
+            && slot->width == shader_stream_width && slot->height == shader_stream_height) {
+            shader_screenshot_init(&screenshot, recording_canvas, slot->width, slot->height);
             screenshot.rgb24 = slot->data;
             screenshot.frame_tag = slot->frame + 1;
             result = (recording_driver->record)(&screenshot);
@@ -833,10 +920,14 @@ static cmdline_option_t cmdline_options[] =
     },
     { "-recordshadervideo", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
       NULL, NULL, "RecordShaderVideo", (resource_value_t)1,
-      NULL, "Video recordings show the GPU CRT shader picture (1440x1080, render filter 3)" },
+      NULL, "Video recordings show the GPU CRT shader picture (render filter 3)" },
     { "+recordshadervideo", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
       NULL, NULL, "RecordShaderVideo", (resource_value_t)0,
       NULL, "Video recordings show the emulator picture" },
+    { "-videorecordsize", SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, "VideoRecordSize", NULL,
+      "<0-8>", "Size of video recordings with FFMPEG (0: automatic, 1: 960x720, 2: 1440x1080, 3: 1920x1440,"
+      " 4: 2880x2160, with black bars at the sides 5: 1280x720, 6: 1920x1080, 7: 2560x1440, 8: 3840x2160)" },
     CMDLINE_LIST_END
 };
 
@@ -846,7 +937,18 @@ static int set_record_shader_video(int val, void *param)
     return 0;
 }
 
+static int set_video_record_size(int val, void *param)
+{
+    if (val < 0 || val >= NUM_VIDEO_RECORD_SIZES) {
+        return -1;
+    }
+    video_record_size = val;    /* used when a recording starts */
+    return 0;
+}
+
 static const resource_int_t resources_int[] = {
+    { "VideoRecordSize", 0, RES_EVENT_NO, NULL,
+      &video_record_size, set_video_record_size, NULL },
     { "RecordShaderVideo", 0, RES_EVENT_NO, NULL,
       &record_shader_video, set_record_shader_video, NULL },
     RESOURCE_INT_LIST_END

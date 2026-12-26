@@ -91,7 +91,7 @@ int gfxoutput_register(gfxoutputdrv_t *drv);
 #define VICE_FFMPEG_VIDEO_RATE_DEFAULT  800000
 #define VICE_FFMPEG_AUDIO_RATE_MIN      16000
 #define VICE_FFMPEG_AUDIO_RATE_MAX      384000
-#define VICE_FFMPEG_AUDIO_RATE_DEFAULT  64000
+#define VICE_FFMPEG_AUDIO_RATE_DEFAULT  192000
 
 /* Native screenshot drivers definitions */
 enum {

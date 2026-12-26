@@ -199,7 +199,7 @@ static gfxoutputdrv_format_t output_formats_to_test[] =
     { "mp4",        mp4_audio_codeclist, mp4_video_codeclist, VIDEO_OPTIONS },
     { "ogg",        ogg_audio_codeclist, ogg_video_codeclist, VIDEO_OPTIONS },
     { "avi",        avi_audio_codeclist, avi_video_codeclist, VIDEO_OPTIONS },
-    { "matroska",   mp4_audio_codeclist, mp4_video_codeclist, VIDEO_OPTIONS },
+    { "mkv",        mp4_audio_codeclist, mp4_video_codeclist, VIDEO_OPTIONS },
     { "wav",        avi_audio_codeclist, NULL,                AUDIO_OPTIONS },
     { "mp3",        mp3_audio_codeclist, NULL,                AUDIO_OPTIONS },
     { "mp2",        mp2_audio_codeclist, NULL,                AUDIO_OPTIONS },
@@ -230,6 +230,9 @@ static gfxoutputdrv_format_t output_formats_to_test[] =
 #define AUDIO_BUFFER_SAMPLES        0x400
 #define AUDIO_BUFFER_MAX_CHANNELS   2
 
+/* recordings are always stereo: mono sound goes to both channels */
+#define AUDIO_FILE_CHANNELS         2
+
 typedef struct {
     uint8_t *data;
     int linesize;
@@ -238,6 +241,9 @@ typedef struct {
 static VIDEOFrame *video_st_frame = NULL;
 static int video_width = -1;
 static int video_height = -1;
+static int file_width = 0;              /* chosen size of the video file, 0: automatic */
+static int file_height = 0;
+static double picture_aspect = 1.0;     /* shape of the picture: width / height */
 static int video_enabled = 0;           /* the format has video and a codec is set */
 static uint64_t video_frames_seen = 0;  /* frames offered by screenshot_record() */
 static uint64_t video_frames_written = 0;
@@ -284,6 +290,11 @@ static int video_codec;
 static int audio_bitrate;
 static int video_bitrate;
 static int video_halve_framerate;
+static int video_quality;       /* FFMPEGVideoQuality: 0 fast, 1 quality */
+
+/* what the ffmpeg program was built with (test_ffmpeg_executable) */
+static int have_libx264 = 0;
+static int have_libx265 = 0;
 
 static int set_container_format(const char *val, void *param)
 {
@@ -292,6 +303,11 @@ static int set_container_format(const char *val, void *param)
     /* kludge to prevent crash at startup when using --help on the commandline */
     if (ffmpegexedrv_formatlist == NULL) {
         return 0;
+    }
+
+    /* the name in older settings files */
+    if (strcmp(val, "matroska") == 0) {
+        val = "mkv";
     }
 
     format_index = -1;
@@ -363,6 +379,12 @@ static int set_video_halve_framerate(int value, void *param)
     return 0;
 }
 
+static int set_video_quality(int val, void *param)
+{
+    video_quality = val ? 1 : 0;    /* used when a recording starts */
+    return 0;
+}
+
 /*---------- Resources ------------------------------------------------*/
 
 static const resource_string_t resources_string[] = {
@@ -386,6 +408,8 @@ static const resource_int_t resources_int[] = {
       &video_codec, set_video_codec, NULL },
     { "FFMPEGVideoHalveFramerate", 0, RES_EVENT_NO, NULL,
       &video_halve_framerate, set_video_halve_framerate, NULL },
+    { "FFMPEGVideoQuality", 0, RES_EVENT_NO, NULL,
+      &video_quality, set_video_quality, NULL },
     RESOURCE_INT_LIST_END
 };
 
@@ -412,6 +436,9 @@ static const cmdline_option_t cmdline_options[] =
     { "-ffmpegvideobitrate", SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, "FFMPEGVideoBitrate", NULL,
       "<value>", "Set bitrate for video stream in media file" },
+    { "-ffmpegvideoquality", SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, "FFMPEGVideoQuality", NULL,
+      "<0-1>", "H.264 and H.265 encoding of video recordings (0: fast, 1: quality, needs a fast computer)" },
     CMDLINE_LIST_END
 };
 
@@ -550,7 +577,7 @@ static int test_ffmpeg_executable(void)
     int fd_wr = -1;
     int fd_rd = -1;
     vice_pid_t pid = VICE_PID_INVALID;
-    char output[0x100];
+    static char output[0x4000];     /* the version and all configure options */
     size_t got = 0;
     char *name = ffmpeg_command_name();
     char *command = util_concat(name, " -hide_banner -version"
@@ -582,6 +609,8 @@ static int test_ffmpeg_executable(void)
     }
     if (strstr(output, "ffmpeg version") != NULL) {
         res = 0;
+        have_libx264 = strstr(output, "--enable-libx264") != NULL;
+        have_libx265 = strstr(output, "--enable-libx265") != NULL;
     } else {
         char *nl = strchr(output, '\n');
         if (nl != NULL) {
@@ -775,7 +804,7 @@ static int mkv_write_header(void)
         mkv_string(&track, 0x86, "A_PCM/INT/LIT");
         memset(&sub, 0, sizeof(sub));
         mkv_float(&sub, 0xb5, (double)audio_input_sample_rate);     /* SamplingFrequency */
-        mkv_uint(&sub, 0x9f, (uint64_t)audio_input_channels);       /* Channels */
+        mkv_uint(&sub, 0x9f, AUDIO_FILE_CHANNELS);   /* Channels */
         mkv_uint(&sub, 0x6264, 16);                                 /* BitDepth */
         mkv_element(&track, 0xe1, &sub);            /* Audio */
         mkv_element(&el, 0xae, &track);
@@ -815,12 +844,115 @@ static int mkv_write_block(int track, int64_t ts, const void *data, size_t len)
 
 /******************************************************************************/
 
+/* The lowest bit rate for a video: the default (800 kbit/s) is for a plain
+   picture in the automatic size. The scanlines and the mask of the shader
+   picture need far more. */
+static int video_file_bitrate(void)
+{
+    int lowest;
+
+    if (file_height == 0) {
+        return shader_video && video_bitrate < 20000000 ? 30000000 : video_bitrate;
+    }
+    if (file_height <= 720) {
+        lowest = shader_video ? 12000000 : 5000000;
+    } else if (file_height <= 1080) {
+        lowest = shader_video ? 25000000 : 10000000;
+    } else if (file_height <= 1440) {
+        lowest = shader_video ? 35000000 : 16000000;
+    } else {
+        lowest = shader_video ? 60000000 : 35000000;
+    }
+    if (video_codec == AV_CODEC_ID_H265) {
+        /* as good with about two thirds of H.264's */
+        lowest = lowest / 3 * 2;
+    }
+    return video_bitrate < lowest ? lowest : video_bitrate;
+}
+
+/* ffmpeg's options for the video codec. The speed can only be chosen for x264
+   and x265: without them ffmpeg takes another H.264 / H.265 encoder, with other
+   settings, if it has one. */
+static const char *video_codec_options(void)
+{
+    if (video_codec == AV_CODEC_ID_H264 && have_libx264) {
+        return video_quality ? "libx264 -preset medium" : "libx264 -preset veryfast";
+    }
+    if (video_codec == AV_CODEC_ID_H265 && have_libx265) {
+        return video_quality ? "libx265 -preset medium" : "libx265 -preset superfast";
+    }
+    return av_codec_get_option(video_codec);
+}
+
+/* ffmpeg's options for the size and the colours of the video. Heap string. */
+static char *video_filter_options(void)
+{
+    int lossless = video_codec == AV_CODEC_ID_FFV1;
+    int hd = (file_height ? file_height : video_height * 2) >= 720;
+    /* 4:2:0 is what every player decodes (from RGB input x264 would pick
+       4:4:4, which e.g. browsers and the Windows player can not play). FFV1
+       stays lossless RGB. Players take the colours of a HD video as BT.709. */
+    const char *matrix = !lossless && hd ? ":out_color_matrix=bt709:out_range=tv" : "";
+    const char *format = lossless ? "format=rgb24" : "format=yuv420p";
+    const char *tags = !lossless && hd
+        ? ",setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv"
+          " -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv "
+        : " ";
+    char *scale;
+    char *options;
+    int w = file_width;
+    int h = file_height;
+
+    if (file_height == 0) {
+        /* Automatic. 4:2:0 halves the colour resolution, so the picture is
+           doubled first (sharp pixels): the colour then keeps the full C64
+           resolution. */
+        if (lossless) {
+            return lib_strdup("");
+        }
+        return lib_msprintf("-vf scale=iw*2:ih*2:flags=neighbor%s,%s%s", matrix, format, tags);
+    }
+
+    if (shader_video) {
+        /* drawn at the height of the file, or at half of it: doubled */
+        int factor = file_height / video_height;
+
+        w = video_width * factor;
+        h = video_height * factor;
+        scale = lib_msprintf("scale=%d:%d:flags=%s%s", w, h,
+                             factor > 1 ? "neighbor" : "area+full_chroma_inp+accurate_rnd", matrix);
+    } else {
+        int factor;
+
+        /* as large as fits, with the shape it has on the monitor */
+        if (picture_aspect * file_height > file_width) {
+            h = (int)(file_width / picture_aspect / 2.0 + 0.5) * 2;
+        } else {
+            w = (int)(file_height * picture_aspect / 2.0 + 0.5) * 2;
+        }
+        /* a whole number of times larger with sharp pixels, then down to the
+           size: all pixels look the same and the edges stay sharp */
+        factor = (h + video_height - 1) / video_height;
+        if (factor < (w + video_width - 1) / video_width) {
+            factor = (w + video_width - 1) / video_width;
+        }
+        scale = lib_msprintf("scale=%d:%d:flags=neighbor,format=rgb24,"
+                             "scale=%d:%d:flags=area+full_chroma_inp+accurate_rnd%s",
+                             video_width * factor, video_height * factor, w, h, matrix);
+    }
+    options = lib_msprintf("-vf %s,%s,pad=%d:%d:%d:%d:black,setsar=1%s", scale, format,
+                           file_width, file_height,
+                           (file_width - w) / 4 * 2, (file_height - h) / 4 * 2, tags);
+    lib_free(scale);
+    return options;
+}
+
 static int start_ffmpeg_executable(void)
 {
     char *name;
     char *quoted;
     char *command;
-    char video_opts[0x100] = "";
+    char *video_opts = NULL;
     char audio_opts[0x100] = "";
 
     wait_for_finishing_ffmpeg(FFMPEG_FINISH_WAIT_EXIT);
@@ -828,20 +960,12 @@ static int start_ffmpeg_executable(void)
     if (video_enabled) {
         long den = cycles_per_frame * (video_halve_framerate ? 2 : 1);
         /* exact frame rate as a fraction, e.g. 985248/19656 for a PAL C64 */
-        /* the shader picture (scanlines, mask) needs far more than the
-           default rate for a plain C64 picture */
-        sprintf(video_opts, "-c:v %s -b:v %d -r %ld/%ld ",
-                av_codec_get_option(video_codec),
-                shader_video && video_bitrate < 20000000 ? 30000000 : video_bitrate,
-                cycles_per_second, den);
-        if (video_codec != AV_CODEC_ID_FFV1) {
-            /* Standard 4:2:0, which every player decodes (from RGB input
-               x264 would pick 4:4:4, which e.g. browsers and the Windows
-               player can not play). 4:2:0 halves the colour resolution, so
-               the picture is doubled first (sharp pixels): the colour then
-               keeps the full C64 resolution. FFV1 stays lossless RGB. */
-            strcat(video_opts, "-vf scale=iw*2:ih*2:flags=neighbor -pix_fmt yuv420p ");
-        }
+        char *filter = video_filter_options();
+
+        video_opts = lib_msprintf("-c:v %s -b:v %d -r %ld/%ld %s",
+                                  video_codec_options(), video_file_bitrate(),
+                                  cycles_per_second, den, filter);
+        lib_free(filter);
     }
     if (audio_enabled) {
         int out_rate = 0;
@@ -863,7 +987,11 @@ static int start_ffmpeg_executable(void)
 #ifndef WINDOWS_COMPILE
                            " 2>&1"
 #endif
-                           , name, ffmpegexe_format, video_opts, audio_opts, quoted);
+                           , name,
+                           /* the names are file extensions, ffmpeg calls this one matroska */
+                           strcmp(ffmpegexe_format, "mkv") == 0 ? "matroska" : ffmpegexe_format,
+                           video_opts != NULL ? video_opts : "", audio_opts, quoted);
+    lib_free(video_opts);
     lib_free(name);
     lib_free(quoted);
 
@@ -891,7 +1019,7 @@ static int start_ffmpeg_executable(void)
     log_message(ffmpeg_log, "recording %dx%d video, %d Hz %d channel audio to '%s'",
                 video_enabled ? video_width : 0, video_enabled ? video_height : 0,
                 audio_enabled ? audio_input_sample_rate : 0,
-                audio_enabled ? audio_input_channels : 0, outfilename);
+                audio_enabled ? AUDIO_FILE_CHANNELS : 0, outfilename);
     return 0;
 }
 
@@ -962,10 +1090,11 @@ static int ffmpegexe_soundmovie_encode(soundmovie_buffer_t *audio_in)
 {
     int frames;
     int64_t ts;
+    int i;
     const void *data = audio_in->buffer;
+    static int16_t stereo[AUDIO_BUFFER_SAMPLES * AUDIO_FILE_CHANNELS];
 #ifdef WORDS_BIGENDIAN
     static int16_t swapped[AUDIO_BUFFER_SAMPLES * AUDIO_BUFFER_MAX_CHANNELS];
-    int i;
 #endif
 
     if (!ffmpeg_running || ffmpeg_failed || !audio_enabled || audio_in->used <= 0) {
@@ -981,9 +1110,18 @@ static int ffmpegexe_soundmovie_encode(soundmovie_buffer_t *audio_in)
     }
     data = swapped;
 #endif
+    if (audio_input_channels == 1) {
+        const int16_t *mono = data;
+
+        for (i = 0; i < frames; i++) {
+            stereo[i * 2] = mono[i];
+            stereo[i * 2 + 1] = mono[i];
+        }
+        data = stereo;
+    }
     ts = (int64_t)((audio_samples_written * MKV_TICKS_PER_SECOND + (uint64_t)audio_input_sample_rate / 2)
                    / (uint64_t)audio_input_sample_rate);
-    if (mkv_write_block(MKV_TRACK_AUDIO, ts, data, (size_t)frames * audio_input_channels * sizeof(int16_t)) < 0) {
+    if (mkv_write_block(MKV_TRACK_AUDIO, ts, data, (size_t)frames * AUDIO_FILE_CHANNELS * sizeof(int16_t)) < 0) {
         audio_in->used = 0;
         return -1;
     }
@@ -1146,7 +1284,14 @@ static int ffmpegexedrv_save(screenshot_t *screenshot, const char *filename)
     shader_video = screenshot->rgb24 != NULL;
     stream_gaps = 0;
     stream_last_index = 0;
-    if (shader_video) {
+    file_width = (int)screenshot->video_width;
+    file_height = (int)screenshot->video_height;
+    if (!shader_video && file_height != 0) {
+        /* scaled: the whole picture */
+        video_width = screenshot->width;
+        video_height = screenshot->height;
+        picture_aspect = screenshot->pixel_aspect * video_width / video_height;
+    } else if (shader_video) {
         /* GPU shader picture: keep its size (even, for 4:2:0) */
         video_width = screenshot->width & ~1;
         video_height = screenshot->height & ~1;
