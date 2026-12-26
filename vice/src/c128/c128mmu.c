@@ -438,7 +438,8 @@ uint8_t mmu_peek(uint16_t addr)
             }
 
             /* 0x80 = 40/80 key released.  */
-            return (mmu[5] & 0x0f) | (mmu_column4080_key ? 0x80 : 0) | ((export.game ^ 1) << 4) | ((exrom ^ 1) << 5);
+            /* bits 1 and 2 are not used and read as 1 (measured on a C128) */
+            return (mmu[5] & 0x0f) | 0x06 | (mmu_column4080_key ? 0x80 : 0) | ((export.game ^ 1) << 4) | ((exrom ^ 1) << 5);
         }
 
         case 8:

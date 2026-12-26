@@ -153,6 +153,11 @@ void z80_clock_stretch(void)
 #define Z80_SET_DMA_REQUEST(x) dma_request = x;
 #define Z80_LOOP_COND !dma_request
 
+/* As measured on a C128 */
+#define Z80_EI_NEXT 1
+#define Z80_IM2_LOW_FIRST 1
+#define Z80_IM2_BUS 0xff
+
 #include "z80core.c"
 
 #if USE_MMU_TRANSLATE

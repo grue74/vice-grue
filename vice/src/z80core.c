@@ -101,6 +101,13 @@ static void z80core_reset(void)
                                 | (LOAD(z80_reg_pc + 2) << 16) \
                                 | (LOAD(z80_reg_pc + 3) << 24)))
 
+/* Set by an includer for a machine they were measured on (C128) */
+#ifndef Z80_EI_NEXT
+#define Z80_EI_NEXT 0                           /* 1: EI delays interrupts by one instruction, not two */
+#define Z80_IM2_LOW_FIRST 0                     /* 1: the low byte of an IM 2 vector comes first */
+#define Z80_IM2_BUS 0                           /* the byte on the bus that selects the vector */
+#endif
+
 #define p0 (opcode & 0xff)
 #define p1 ((opcode >> 8) & 0xff)
 #define p2 ((opcode >> 16) & 0xff)
@@ -733,9 +740,12 @@ static void export_registers(void)
                     CLK_ADD(CLK, 3);                                                      \
                     JUMP(jumpdst);                                                        \
                 } else {                                                                  \
-                    jumpdst = (LOAD(reg_i << 8) << 8);                                    \
+                    jumpdst = (LOAD((reg_i << 8) + Z80_IM2_BUS) << 8);                    \
                     CLK_ADD(CLK, 3);                                                      \
-                    jumpdst |= (LOAD((reg_i << 8) + 1));                                  \
+                    jumpdst |= (LOAD((reg_i << 8) + Z80_IM2_BUS + 1));                    \
+                    if (Z80_IM2_LOW_FIRST) {                                              \
+                        jumpdst = (uint16_t)((jumpdst << 8) | (jumpdst >> 8));            \
+                    }                                                                     \
                     JUMP(jumpdst);                                                        \
                     CLK_ADD(CLK, 6);                                                      \
                 }                                                                         \
@@ -1122,8 +1132,11 @@ static void export_registers(void)
     do {                       \
         iff1_2 = 1;            \
         iff2_2 = 1;            \
-        iff1_1 = 0;            \
-        iff2_1 = 0;            \
+        iff1_1 = Z80_EI_NEXT;  \
+        iff2_1 = Z80_EI_NEXT;  \
+        if (Z80_EI_NEXT) {     \
+            iff1 = 0;          \
+        }                      \
         OPCODE_ENABLES_IRQ();  \
         CLK_ADD(CLK, clk_inc); \
         INC_PC(pc_inc);        \
