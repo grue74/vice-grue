@@ -84,6 +84,12 @@ static int reu_dma_triggered = 0;
 #define REU_SEES_WRITE() 1
 #endif
 
+/* The second write of an inc $ff00: the first one has started a transfer, so it
+   is lost (x128sc: it also takes no time of its own) */
+#ifndef WRITE_LOST_IN_DMA
+#define WRITE_LOST_IN_DMA() do { } while (0)
+#endif
+
 #define NEED_REG_PC
 
 /* ------------------------------------------------------------------------- */
@@ -273,14 +279,9 @@ static void check_ba_now(void)
     }
 }
 
-/* The CPU doesn't stop in this cycle yet (x128sc at 2 MHz) */
-#ifndef BUS_STILL_FREE
-#define BUS_STILL_FREE() 0
-#endif
-
 inline static void check_ba(void)
 {
-    if (maincpu_ba_low_flags && !BUS_STILL_FREE()) {
+    if (maincpu_ba_low_flags) {
         /* in turbo without badline timing, BA only stops accesses on the 1 MHz bus */
         if (c64turbo_badlines || (maincpu_ba_low_flags & MAINCPU_BA_LOW_REU)) {
             check_ba_now();
@@ -473,6 +474,8 @@ static uint8_t memmap_mem_read_dummy(unsigned int addr)
         if (addr == 0xff00 && REU_SEES_WRITE()) { \
             reu_dma(-1); \
         } \
+    } else { \
+        WRITE_LOST_IN_DMA(); \
     } \
     reu_dma_triggered = 0
 #endif
@@ -587,6 +590,8 @@ inline static void mem_store_turbo_dummy(unsigned int addr, uint8_t value)
         if (addr == 0xff00 && REU_SEES_WRITE()) { \
             reu_dma(-1); \
         } \
+    } else { \
+        WRITE_LOST_IN_DMA(); \
     } \
     reu_dma_triggered = 0
 #endif
