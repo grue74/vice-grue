@@ -43,6 +43,7 @@
 #include "keyboard.h"
 #include "lib.h"
 #include "machine.h"
+#include "maincpu.h"
 #include "petpia.h"
 #include "resources.h"
 #include "statusbarledwidget.h"
@@ -346,6 +347,7 @@ GtkWidget *statusbar_speed_widget_create(statusbar_speed_widget_state_t *state)
     GtkWidget *grid;
     GtkWidget *label_cpu;
     GtkWidget *label_fps;
+    GtkWidget *label_runtime;
 #if 0
     GtkWidget *label_status;
 #endif
@@ -356,6 +358,7 @@ GtkWidget *statusbar_speed_widget_create(statusbar_speed_widget_state_t *state)
 
     state->last_cpu_int = -1;
     state->last_fps_int = -1;
+    state->last_runtime_sec = -1;
     state->last_paused = -1;
     state->last_warp = -1;
     state->last_shiftlock = -1;
@@ -397,6 +400,19 @@ GtkWidget *statusbar_speed_widget_create(statusbar_speed_widget_state_t *state)
     gtk_widget_set_halign(label_fps, GTK_ALIGN_START);
     gtk_widget_set_valign(label_fps, GTK_ALIGN_START);
     gtk_grid_attach(GTK_GRID(grid), label_fps, 0, 1, 1, 1);
+
+    /* label for emulated runtime (HH:MM:SS) */
+    label_runtime = gtk_label_new("");
+    context = gtk_widget_get_pango_context(label_runtime);  /* don't free */
+    desc_static = pango_context_get_font_description(context);
+    desc = pango_font_description_copy_static(desc_static);
+    pango_font_description_set_family(desc, "Consolas,monospace");
+    pango_context_set_font_description(context, desc);
+    pango_font_description_free(desc);
+    gtk_widget_set_halign(label_runtime, GTK_ALIGN_START);
+    gtk_widget_set_valign(label_runtime, GTK_ALIGN_START);
+    gtk_widget_set_tooltip_text(label_runtime, "Emulated machine runtime");
+    gtk_grid_attach(GTK_GRID(grid), label_runtime, 0, 2, 1, 1);
 #if 0
     /* label for pause/warp and perhaps CPU jam */
     label_status = gtk_label_new("");
@@ -641,6 +657,9 @@ void statusbar_speed_widget_update(GtkWidget *widget,
 #endif
 
     if (window_identity == PRIMARY_WINDOW) {
+        long cps = machine_get_cycles_per_second();
+        int this_runtime_sec = cps > 0 ? (int)(maincpu_clk / (CLOCK)cps) : 0;
+
         if (state->last_fps_int != this_fps_int) {
 
             if (grid == NULL) {
@@ -658,6 +677,21 @@ void statusbar_speed_widget_update(GtkWidget *widget,
             gtk_label_set_text(GTK_LABEL(label), buffer);
 
             state->last_fps_int = this_fps_int;
+        }
+
+        if (state->last_runtime_sec != this_runtime_sec) {
+            int h = this_runtime_sec / 3600;
+            int m = (this_runtime_sec % 3600) / 60;
+            int s = this_runtime_sec % 60;
+
+            if (grid == NULL) {
+                grid = gtk_bin_get_child(GTK_BIN(widget));
+            }
+
+            label = gtk_grid_get_child_at(GTK_GRID(grid), 0, 2);
+            g_snprintf(buffer, sizeof(buffer), "    %02d:%02d:%02d", h, m, s);
+            gtk_label_set_text(GTK_LABEL(label), buffer);
+            state->last_runtime_sec = this_runtime_sec;
         }
     }
 
