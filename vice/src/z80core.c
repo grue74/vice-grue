@@ -110,6 +110,8 @@ static void z80core_reset(void)
 #define Z80_INTERRUPT_START(im)                 /* an interrupt is accepted */
 #define Z80_PENDING_INTERRUPT(pending) (pending)
 #define Z80_EI_NEXT 0                           /* 1: EI delays interrupts by one instruction, not two */
+#define Z80_IM2_LOW_FIRST 0                     /* 1: the low byte of an IM 2 vector comes first */
+#define Z80_IM2_BUS 0                           /* the byte on the bus that selects the vector */
 #endif
 
 #define p0 (opcode & 0xff)
@@ -745,9 +747,12 @@ static void export_registers(void)
                     CLK_ADD(CLK, 3);                                                      \
                     JUMP(jumpdst);                                                        \
                 } else {                                                                  \
-                    jumpdst = (LOAD(reg_i << 8) << 8);                                    \
+                    jumpdst = (LOAD((reg_i << 8) + Z80_IM2_BUS) << 8);                    \
                     CLK_ADD(CLK, 3);                                                      \
-                    jumpdst |= (LOAD((reg_i << 8) + 1));                                  \
+                    jumpdst |= (LOAD((reg_i << 8) + Z80_IM2_BUS + 1));                    \
+                    if (Z80_IM2_LOW_FIRST) {                                              \
+                        jumpdst = (uint16_t)((jumpdst << 8) | (jumpdst >> 8));            \
+                    }                                                                     \
                     JUMP(jumpdst);                                                        \
                     CLK_ADD(CLK, 6);                                                      \
                 }                                                                         \

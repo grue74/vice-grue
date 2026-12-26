@@ -41,7 +41,10 @@
      second half of the write's system cycle.
    - BA does not stop the 8502, neither for bad lines nor for sprites. Back at
      1 MHz it waits for the rest of them, from the second system cycle on. If BA
-     is low in the first 2 MHz system cycle, the 8502 loses one CPU cycle. */
+     is low in the first 2 MHz system cycle, the 8502 loses one CPU cycle.
+   - An interrupt (IRQ or NMI) needs the same number of CPU cycles as at 1 MHz. If
+     the 8502 did two cycles in the system cycle before, the second of them counts
+     already; not if it only waited there for an I/O access (fastirq.asm). */
 
 #include "vice.h"
 
@@ -79,6 +82,9 @@ int maincpu_ba_low_flags = 0;
    mode uses the interface of the Ultimate 64 turbo (c64/c64turbo.c in x64sc). */
 int maincpu_turbo_div = 1;
 int maincpu_turbo_cycle = 0;
+
+/* The CPU did two cycles in the previous system cycle */
+static int two_cycles_before = 0;
 int c64turbo_badlines = 1;
 int c64turbo_io_check = 1;
 
@@ -100,6 +106,7 @@ void c64turbo_reset(void)
 {
     maincpu_turbo_div = 1;
     maincpu_turbo_cycle = 0;
+    two_cycles_before = 0;
 }
 
 /* Does this access to $Dxxx need a system cycle? At 1 MHz only the VIC-II is
@@ -156,11 +163,15 @@ static unsigned int cpu_read_addr = 0;
 #define CPU_READ_ADDR(addr) (cpu_read_addr = (unsigned int)(addr))
 #define CPU_BUS(value) (vicii.last_cpu_val = (value))
 
+#define INTERRUPT_SEEN_EARLY() (two_cycles_before && maincpu_turbo_cycle == 0)
+
 /* The next system cycle */
 inline static void system_cycle(void)
 {
     int ba_low;
 
+    /* not if it only waited in the second one, for an I/O access */
+    two_cycles_before = maincpu_turbo_div == 2 && maincpu_turbo_cycle >= 2;
     maincpu_clk++;
     /* the CPU's second cycle is in the VIC-II's next fetch */
     vicii.phi1_from_cpu = fast_before && maincpu_turbo_div == 2;

@@ -64,6 +64,7 @@ static void z80core_reset(void);
 #ifdef X128SC
 static uint16_t z80_get_pc(void);
 static int opcode_fetched;
+static int interrupt_acknowledged;
 #endif
 
 void z80_trigger_dma(void)
@@ -75,6 +76,7 @@ void z80_reset(void)
 {
 #ifdef X128SC
     opcode_fetched = 0;
+    interrupt_acknowledged = 0;
 #endif
     z80core_reset();
 }
@@ -197,11 +199,13 @@ void z80_clock_stretch(void)
    While 2 MHz is on ($D030 bit 0) the Z80 runs as fast as before, but doesn't see
    the VIC-II's requests. Switched on in cycle c, it goes on at T 2c + 6 if it was
    just stopping. After switching off in cycle c it sees from T 2c + 7 on whether
-   BA is low, but not any more that BA has just gone high in cycle c + 3.
+   BA is low, but not that BA has just gone high in cycle c + 3 or c + 4.
 
    An interrupt is taken after an instruction whose last machine cycle ends at T e
-   if the line has been low since cycle (e - 4) / 2; waiting for the VIC-II after
-   that machine cycle doesn't count. EI holds interrupts off for one instruction. */
+   if the line has been low since cycle (e - 2) / 2; waiting for the VIC-II after
+   that machine cycle doesn't count, nor does the 8502's time after an OUT to $D505:
+   the Z80 does one more instruction then. In interrupt mode 2 it finds $FF on the
+   bus: the vector is at I * 256 + $FF, low byte first. EI holds interrupts off for one instruction. */
 
 #define M_LENGTH 0x0f           /* T-states */
 #define M_ACCESS 0x10           /* has the instruction's next memory or I/O access */
@@ -227,6 +231,7 @@ static CLOCK fast_t = 0;        /* it stops the VIC-II's requests from here */
 
 static int opcode_fetched = 0;  /* length of the opcode fetch done before the 8502 got the bus */
 static uint8_t opcode_latch = 0;
+static int interrupt_acknowledged = 0;  /* the same for the first machine cycle of an interrupt */
 
 static void mcycles_clear(void)
 {
@@ -281,6 +286,8 @@ static int bus_taken(void)
 /* Between two machine cycles: wait for the VIC-II */
 static void mcycle_end(void)
 {
+    int late;
+
     mcycle_ending = 0;
     z80_t_int = z80_t;
     if (vicii.fastmode != fast_seen) {
@@ -293,10 +300,13 @@ static void mcycle_end(void)
             z80_t = fast_t;
             return;
         }
+        late = bus_ba_late;
         while (bus_ba_low) {
             bus_run_cycle();
+            /* a request of one cycle, the rest of it was hidden by 2 MHz */
+            late = late && !bus_ba_low;
         }
-        z80_t = 2 * maincpu_clk + 3;
+        z80_t = 2 * maincpu_clk + (late ? 2 : 3);
     }
 }
 
@@ -515,6 +525,24 @@ static void interrupt_start(int mode)
 {
     mcycles_finish();
     mcycles_add(mode == 2 ? "7aaaa" : "7aa");
+    if (interrupt_acknowledged) {
+        interrupt_acknowledged = 0;
+        t_done = mcycle[0] & M_LENGTH;
+        mcycle_next = 1;
+    }
+}
+
+/* What the Z80 sees at the end of an instruction */
+static unsigned int pending_interrupts(interrupt_cpu_status_t *cpu_int_status, unsigned int pending)
+{
+    if (interrupt_acknowledged) {
+        return pending | IK_IRQ;
+    }
+    /* an opcode that has been fetched is executed first; or the interrupt was too late */
+    if (opcode_fetched || cpu_int_status->irq_clk > ((z80_t_int - 2) >> 1)) {
+        return pending & ~(unsigned int)IK_IRQ;
+    }
+    return pending;
 }
 
 /* The opcode may be older than the memory now */
@@ -548,11 +576,10 @@ static uint32_t fetched_opcode(uint32_t opcode)
 #define Z80_INSTRUCTION_START(opcode, mode) instruction_start(opcode, (mode) != INST_NONE)
 #define Z80_INSTRUCTION_END() mcycles_finish()
 #define Z80_INTERRUPT_START(im) interrupt_start(im)
-/* An opcode that has been fetched is executed first; an interrupt may be too late */
-#define Z80_PENDING_INTERRUPT(pending)                                                \
-    ((opcode_fetched || cpu_int_status->irq_clk > ((z80_t_int - 4) >> 1))             \
-     ? ((pending) & ~IK_IRQ) : (pending))
+#define Z80_PENDING_INTERRUPT(pending) pending_interrupts(cpu_int_status, pending)
 #define Z80_EI_NEXT 1
+#define Z80_IM2_LOW_FIRST 1
+#define Z80_IM2_BUS 0xff
 #endif /* X128SC */
 
 /* ------------------------------------------------------------------------- */
@@ -569,9 +596,20 @@ static uint16_t z80_get_pc(void)
 }
 
 /* The Z80's part of the way back to the 8502, after its write to $D505 */
-static void z80_hand_over(void)
+static void z80_hand_over(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu_alarm_context)
 {
-    if (!bus_taken() && (z80_t & 1) && !halt) {
+    int stops = bus_taken() || !(z80_t & 1);
+
+    z80_t_int = z80_t;
+    while (maincpu_clk >= alarm_context_next_pending_clk(cpu_alarm_context)) {
+        alarm_context_dispatch(cpu_alarm_context, maincpu_clk);
+    }
+    if (stops || halt) {
+        /* nothing more */
+    } else if (iff1 && (pending_interrupts(cpu_int_status, cpu_int_status->global_pending_int) & IK_IRQ)) {
+        interrupt_acknowledged = 1;
+        z80_t += 7;
+    } else {
         /* it fetches one more opcode */
         opcode_latch = (uint8_t)LOAD_NOW(z80_reg_pc);
         mcycles_clear();
@@ -597,6 +635,8 @@ void z80_resync_limits(void)
    At the end it is so again, and BA is returned. */
 int z80_mainloop_sc(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu_alarm_context, int ba_low)
 {
+    CLOCK t_int = z80_t_int;
+
     mcycles_clear();
     bus_ba_low = ba_low;
     bus_ba_was_low = 0;
@@ -606,9 +646,11 @@ int z80_mainloop_sc(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu
     z80_t_clk = maincpu_clk;
     z80_t = 2 * maincpu_clk + 3;
     mcycle_end();
+    /* its last instruction ended before the 8502 had the bus */
+    z80_t_int = t_int;
 
     z80_maincpu_loop(cpu_int_status, cpu_alarm_context);
-    z80_hand_over();
+    z80_hand_over(cpu_int_status, cpu_alarm_context);
 
     return bus_ba_low;
 }
