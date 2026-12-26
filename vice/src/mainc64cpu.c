@@ -213,6 +213,11 @@ static void maincpu_steal_cycles(void)
 
 #define TURBO_IO(addr) C64TURBO_IO(addr)
 
+/* A byte the CPU reads or writes. x128sc keeps it: the VIC-IIe sees it at 2 MHz. */
+#ifndef CPU_BUS
+#define CPU_BUS(value) (value)
+#endif
+
 /* Halt the CPU while BA is low (VIC-II), and do pending REU DMA */
 static void check_ba_now(void)
 {
@@ -301,7 +306,7 @@ static uint8_t turbo_io_read(unsigned int addr, read_func_ptr_t *tab)
     c64turbo_iec_load(addr, value);
     turbo_bus_end();
 
-    return value;
+    return CPU_BUS(value);
 }
 
 static void turbo_io_store(unsigned int addr, uint8_t value, store_func_ptr_t *tab)
@@ -309,7 +314,7 @@ static void turbo_io_store(unsigned int addr, uint8_t value, store_func_ptr_t *t
     uint8_t iec_old = c64turbo_iec_outputs();
 
     turbo_bus_begin(1);
-    tab[addr >> 8]((uint16_t)addr, value);
+    tab[addr >> 8]((uint16_t)addr, CPU_BUS(value));
     c64turbo_register_store(addr, value);
     c64turbo_iec_store(addr, iec_old);
     turbo_bus_end();
@@ -373,7 +378,7 @@ static void memmap_mem_store(unsigned int addr, unsigned int value)
         turbo_io_store(addr, (uint8_t)value, _mem_write_tab_ptr);
         return;
     }
-    (*_mem_write_tab_ptr[(addr) >> 8])((uint16_t)(addr), (uint8_t)(value));
+    (*_mem_write_tab_ptr[(addr) >> 8])((uint16_t)(addr), CPU_BUS((uint8_t)(value)));
 }
 
 static void memmap_mem_store_dummy(unsigned int addr, unsigned int value)
@@ -383,7 +388,7 @@ static void memmap_mem_store_dummy(unsigned int addr, unsigned int value)
         turbo_io_store(addr, (uint8_t)value, _mem_write_tab_ptr_dummy);
         return;
     }
-    (*_mem_write_tab_ptr_dummy[(addr) >> 8])((uint16_t)(addr), (uint8_t)(value));
+    (*_mem_write_tab_ptr_dummy[(addr) >> 8])((uint16_t)(addr), CPU_BUS((uint8_t)(value)));
 }
 
 /* read byte, check BA and mark as read */
@@ -395,14 +400,14 @@ static uint8_t memmap_mem_read(unsigned int addr)
     }
     check_ba();
     memmap_mem_update(addr, 0, 0);
-    return (*_mem_read_tab_ptr[(addr) >> 8])((uint16_t)(addr));
+    return CPU_BUS((*_mem_read_tab_ptr[(addr) >> 8])((uint16_t)(addr)));
 }
 
 static uint8_t memmap_mem_read_opcode(unsigned int addr)
 {
     check_ba();
     memmap_mem_update(addr, 0, 0);
-    return (*_mem_read_tab_ptr_opcode[(addr) >> 8])((uint16_t)(addr));
+    return CPU_BUS((*_mem_read_tab_ptr_opcode[(addr) >> 8])((uint16_t)(addr)));
 }
 
 static uint8_t memmap_mem_read_dummy(unsigned int addr)
@@ -413,7 +418,7 @@ static uint8_t memmap_mem_read_dummy(unsigned int addr)
     }
     check_ba();
     memmap_mem_update(addr, 0, 1);
-    return (*(_mem_read_tab_ptr_dummy[(addr) >> 8]))((uint16_t)(addr));
+    return CPU_BUS((*(_mem_read_tab_ptr_dummy[(addr) >> 8]))((uint16_t)(addr)));
 }
 
 #ifndef STORE
@@ -498,7 +503,7 @@ inline static uint8_t mem_read_check_ba(unsigned int addr)
         return turbo_io_read(addr, _mem_read_tab_ptr);
     }
     check_ba();
-    return (*_mem_read_tab_ptr[(addr) >> 8])((uint16_t)(addr));
+    return CPU_BUS((*_mem_read_tab_ptr[(addr) >> 8])((uint16_t)(addr)));
 }
 
 inline static uint8_t mem_read_check_ba_dummy(unsigned int addr)
@@ -507,7 +512,7 @@ inline static uint8_t mem_read_check_ba_dummy(unsigned int addr)
         return turbo_io_read(addr, _mem_read_tab_ptr_dummy);
     }
     check_ba();
-    return (*(_mem_read_tab_ptr_dummy[(addr) >> 8]))((uint16_t)(addr));
+    return CPU_BUS((*(_mem_read_tab_ptr_dummy[(addr) >> 8]))((uint16_t)(addr)));
 }
 
 inline static void mem_store_turbo(unsigned int addr, uint8_t value)
@@ -516,7 +521,7 @@ inline static void mem_store_turbo(unsigned int addr, uint8_t value)
         turbo_io_store(addr, value, _mem_write_tab_ptr);
         return;
     }
-    (*_mem_write_tab_ptr[(addr) >> 8])((uint16_t)(addr), value);
+    (*_mem_write_tab_ptr[(addr) >> 8])((uint16_t)(addr), CPU_BUS(value));
 }
 
 inline static void mem_store_turbo_dummy(unsigned int addr, uint8_t value)
@@ -525,7 +530,7 @@ inline static void mem_store_turbo_dummy(unsigned int addr, uint8_t value)
         turbo_io_store(addr, value, _mem_write_tab_ptr_dummy);
         return;
     }
-    (*_mem_write_tab_ptr_dummy[(addr) >> 8])((uint16_t)(addr), value);
+    (*_mem_write_tab_ptr_dummy[(addr) >> 8])((uint16_t)(addr), CPU_BUS(value));
 }
 
 #ifndef STORE
@@ -573,12 +578,12 @@ inline static void mem_store_turbo_dummy(unsigned int addr, uint8_t value)
 
 #ifndef STORE_ZERO
 #define STORE_ZERO(addr, value) \
-    (*_mem_write_tab_ptr[0])((uint16_t)(addr), (uint8_t)(value))
+    (*_mem_write_tab_ptr[0])((uint16_t)(addr), CPU_BUS((uint8_t)(value)))
 #endif
 
 #ifndef STORE_ZERO_DUMMY
 #define STORE_ZERO_DUMMY(addr, value) \
-    (*_mem_write_tab_ptr_dummy[0])((uint16_t)(addr), (uint8_t)(value))
+    (*_mem_write_tab_ptr_dummy[0])((uint16_t)(addr), CPU_BUS((uint8_t)(value)))
 #endif
 
 #ifndef LOAD_ZERO
@@ -594,7 +599,7 @@ inline static void mem_store_turbo_dummy(unsigned int addr, uint8_t value)
 /* Route stack operations through read/write handlers */
 
 #ifndef PUSH
-#define PUSH(val) (*_mem_write_tab_ptr[0x01])((uint16_t)(0x100 + (reg_sp--)), (uint8_t)(val))
+#define PUSH(val) (*_mem_write_tab_ptr[0x01])((uint16_t)(0x100 + (reg_sp--)), CPU_BUS((uint8_t)(val)))
 #endif
 
 #ifndef PULL

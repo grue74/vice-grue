@@ -151,13 +151,23 @@ int vicii_get_half_cycle(void)
 
 /* ------------------------------------------------------------------------- */
 
+/* The byte on the CPU's data bus, for the VIC-IIe */
+#define CPU_BUS(value) (vicii.last_cpu_val = (value))
+
 /* The next system cycle */
 inline static void system_cycle(void)
 {
     int ba_low;
 
     maincpu_clk++;
+    /* the CPU's second cycle is in the VIC-II's next fetch */
+    vicii.phi1_from_cpu = fast_before && maincpu_turbo_div == 2;
+    vicii.phi2_from_cpu = fast_before;
+    if (maincpu_turbo_div == 1) {
+        vicii.phi2_cpu_val = vicii.last_cpu_val;
+    }
     ba_low = vicii_cycle();
+    vicii.phi1_from_cpu = 0;
     maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;
     maincpu_turbo_cycle = 0;
     maincpu_turbo_div = cycles_per_system_cycle();
@@ -192,6 +202,8 @@ inline static void system_cycle(void)
         interrupt_delay();                                 \
         if (++maincpu_turbo_cycle >= maincpu_turbo_div) {  \
             SYSTEM_CYCLE();                                \
+        } else {                                           \
+            vicii.phi2_cpu_val = vicii.last_cpu_val;       \
         }                                                  \
     } while (0)
 
@@ -314,7 +326,7 @@ void c128cpusc_init(void)
 #if !defined WORDS_BIGENDIAN && defined ALLOW_UNALIGNED_ACCESS
 #define FETCH_OPCODE(o)                                        \
     do {                                                       \
-        if (((int)reg_pc) < bank_limit) {                      \
+        if (((int)reg_pc) < bank_limit && !vicii.fastmode) {                      \
             check_ba();                                        \
             o = (*((uint32_t *)(bank_base + reg_pc)) & 0xffffff); \
             MEMMAP_UPDATE(reg_pc);                             \
@@ -342,7 +354,7 @@ void c128cpusc_init(void)
 #else /* WORDS_BIGENDIAN || !ALLOW_UNALIGNED_ACCESS */
 #define FETCH_OPCODE(o)                                          \
     do {                                                         \
-        if (((int)reg_pc) < bank_limit) {                        \
+        if (((int)reg_pc) < bank_limit && !vicii.fastmode) {                        \
             check_ba();                                          \
             (o).ins = *(bank_base + reg_pc);                     \
             MEMMAP_UPDATE(reg_pc);                               \

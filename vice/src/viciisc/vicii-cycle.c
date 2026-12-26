@@ -390,6 +390,10 @@ int vicii_cycle(void)
 
     /* perform phi2 fetch after the cpu has executed */
     vicii_fetch_sprites(vicii.cycle_flags);
+    if (vicii.matrix_from_cpu >= 0) {
+        vicii_fetch_matrix_from_cpu();
+    }
+    vicii.phi2_from_cpu = 0;
 
     /*
      *

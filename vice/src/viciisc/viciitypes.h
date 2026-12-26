@@ -250,8 +250,20 @@ struct vicii_s {
     /* Flag: is this a VIC-IIe (C128)?  Set by vicii_init(VICII_EXTENDED).  */
     int viciie;
 
-    /* VIC-IIe: 2 MHz bit in $D030.  Only stored for now.  */
+    /* VIC-IIe: 2 MHz bit in $D030.  */
     int fastmode;
+
+    /* VIC-IIe: the CPU has the bus in this Phi1 (2 MHz), so the VIC-II fetches
+       last_cpu_val.  */
+    int phi1_from_cpu;
+
+    /* VIC-IIe: the CPU had the bus in the Phi2 that just ended although the
+       VIC-II wanted it (2 MHz), and the value on the bus then.  */
+    int phi2_from_cpu;
+    uint8_t phi2_cpu_val;
+
+    /* VIC-IIe: this column's matrix fetch waits for that value, -1: none  */
+    int matrix_from_cpu;
 
     /* Last value on the CPU's data bus, only kept by the C128 memory code.  */
     uint8_t last_cpu_val;
