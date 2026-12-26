@@ -354,12 +354,14 @@ and the VIC-IIe shows the bytes that it finds on the CPU's bus.
 The test bit in $D030, with which programs change the number of raster lines.
 @item
 The Z80 runs in its own machine cycles, waits for the VIC-IIe and gets its
-interrupts at the right time. The handover between the two CPUs is exact.
+interrupts at the right time, and the handover between the two CPUs takes as
+long as on a real C128.
 @item
 REU transfers at 1 and 2 MHz.
 @end itemize
 
-The timing was measured on a PAL C128. @samp{x128sc} needs a faster computer
+The timing was measured on a PAL C128, the REU timing with the REU of a 1541
+Ultimate-II+. NTSC timing was not measured. @samp{x128sc} needs a faster computer
 than @samp{x128}. It takes the same options and ROMs, but it has its own
 section in the settings file (@samp{C128SC}), and the two can't load each
 other's snapshots. The 80 column VDC is the same in both; its timing is not

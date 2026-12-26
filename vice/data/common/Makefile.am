@@ -408,7 +408,8 @@ endif
 uninstall-desktop-files:
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/x64{,dtv,sc}.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xscpu64.desktop
-	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/x128{,sc}.desktop
+	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/x128.desktop
+	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/x128sc.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xplus4.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xpet.desktop
 	rm -f $(DESTDIR)$(DESKTOP_PREFIX)/share/applications/xcbm{2,5x0}.desktop
