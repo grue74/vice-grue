@@ -2703,3 +2703,11 @@ Files: `src/c64/cart/reu.{c,h}`, `src/c64/c64memsc.c`,
 - Not changed: `c`, `c2`, `d`, `d2` and `badoublewrite` still fail (a real REU
   sometimes writes a byte twice). x64 and x128 have no cycle-exact REU, and their
   timing is as before.
+- What was wrong before: when BA went low between the read and the write of a
+  byte, VICE wrote the byte it had read before the pause; the real REU reads it
+  again, which takes one cycle more. The swap got ahead of the screen by a cycle
+  each time. A swap between RAM and REU always moved the right bytes.
+- xscpu64 uses the same REU code. 15 of the REU tests gave the same results and
+  pictures there with the old and the new code.
+- `d3` shows as failed in an automatic testbench run, because its exit snapshot
+  comes before the screen has settled; a later snapshot matches the reference.

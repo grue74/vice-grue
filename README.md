@@ -236,6 +236,7 @@ Features:
 Fixes:
 - Kernal traps work again: T64 files load and autostart, LOAD from disk with true drive emulation off works (broken upstream since 2026-11-21).
 - T64 with several files is attached, not autostarted; LOAD works at once.
+- REU swaps in x64sc keep step with the screen as on a real 17xx (bad lines and sprites), checked against VICE's recordings from real units.
 - Much faster GUI on Windows: the GUI fonts stay cached.
 - MIDI bytes sent at the real wire speed.
 
