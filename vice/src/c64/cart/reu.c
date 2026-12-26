@@ -254,10 +254,11 @@ struct reu_ba_s {
     int state;                      /*!< BA in the current cycle, one of REU_BA_* */
     reu_ba_read_callback_t *read;   /*!< reads a byte in a cycle with BA low, may be NULL */
     int (*hides_io)(void);          /*!< non zero when such a read gets the RAM below the I/O, may be NULL */
+    int (*first)(void);             /*!< non zero in the first cycle with BA low, may be NULL */
 };
 
 static struct reu_ba_s reu_ba = {
-    NULL, NULL, NULL, 0, 0, 0, 0, REU_BA_HIGH, NULL, NULL
+    NULL, NULL, NULL, 0, 0, 0, 0, REU_BA_HIGH, NULL, NULL, NULL
 };
 
 static int reu_write_image = 0;
@@ -640,6 +641,12 @@ void reu_ba_register_read(reu_ba_read_callback_t *ba_read, int (*ba_hides_io)(vo
 {
     reu_ba.read = ba_read;
     reu_ba.hides_io = ba_hides_io;
+}
+
+/*! \brief register how to know the first cycle with BA low */
+void reu_ba_register_first(int (*ba_first)(void))
+{
+    reu_ba.first = ba_first;
 }
 
 /*! \brief reset the REU */
@@ -1365,6 +1372,12 @@ static void reu_dma_reu_to_host(uint16_t host_addr, unsigned int reu_addr, int h
     while (len) {
         DEBUG_LOG(DEBUG_LEVEL_TRANSFER_LOW_LEVEL, (reu_log, "Transferring byte: %x from ext $%05X to main $%04X.", reu_ram[reu_addr % reu_size], reu_addr, host_addr));
         nonsc_reu_clk_inc_pre();
+        if (len == 1 && reu_ba.enabled && reu_ba.delay) {
+            /* the last byte does not make it in the first cycle with BA low */
+            reu_clk_inc_post_read();
+            reu_ba.delay = 0;
+            machine_handle_pending_alarms(0);
+        }
         /* after a transfer from REU to host, the last (pre)fetched value from valid
            REU RAM stays in the latch that drives the bus. see comment below. */
         floating_bus_value = value = read_from_reu(reu_addr);
@@ -1378,6 +1391,12 @@ static void reu_dma_reu_to_host(uint16_t host_addr, unsigned int reu_addr, int h
     if (reu_ba.enabled && reu_ba.last_cycle) { /* extra cycle if ended while BA set */
        machine_handle_pending_alarms(0);
        reu_clk_inc_post_read();
+    } else if (reu_ba.enabled && reu_ba.delay) {
+       /* BA goes low right after the last byte: the CPU waits for the VICII */
+       reu_ba.steal();
+       reu_ba.state = REU_BA_HIGH;
+       reu_ba.delay = 0;
+       machine_handle_pending_alarms(0);
     }
     DEBUG_LOG(DEBUG_LEVEL_REGISTER2, (reu_log, "END OF BLOCK"));
     reu_dma_update_regs(host_addr, reu_addr, ++len, REU_REG_R_STATUS_END_OF_BLOCK);
@@ -1671,6 +1690,21 @@ int reu_dma(int immediate)
     }
 
     return 1;
+}
+
+/*! \brief the VICII takes the bus just when the DMA is to start (x64sc)
+
+  In the first cycle with BA low a copy to the host writes its first byte. It
+  does not count: the byte is written again after the pause.
+*/
+void reu_dma_start_ba_low(void)
+{
+    if ((rec.command & REU_REG_RW_COMMAND_TRANSFER_TYPE_MASK) == REU_REG_RW_COMMAND_TRANSFER_TYPE_FROM_REU
+        && reu_ba.first != NULL && reu_ba.first()) {
+        reu_dma_active = 1;
+        mem_dma_store(rec.base_computer, read_from_reu(rec.base_reu | (rec.bank_reu << 16)));
+        reu_dma_active = 0;
+    }
 }
 
 void reu_dma_start(void)

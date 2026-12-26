@@ -122,6 +122,9 @@ static void maincpu_steal_cycles(void)
     uint8_t opcode;
 
     if (maincpu_ba_low_flags & MAINCPU_BA_LOW_VICII) {
+        if (maincpu_ba_low_flags & MAINCPU_BA_LOW_REU) {
+            reu_dma_start_ba_low();
+        }
         vicii_steal_cycles();
         maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;
     }

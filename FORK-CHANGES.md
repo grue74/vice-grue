@@ -2700,8 +2700,17 @@ Files: `src/c64/cart/reu.{c,h}`, `src/c64/c64memsc.c`,
   their `-m2` versions with `-model c64`; before, all but `e-m2` and `e3-m2`
   failed. The picture of `d3` now matches its reference. The `-m2` programs hold
   the data of the older VIC-II, so each set passes on its own model only.
-- Not changed: `c`, `c2`, `d`, `d2` and `badoublewrite` still fail (a real REU
-  sometimes writes a byte twice). x64 and x128 have no cycle-exact REU, and their
+- Copying from the REU to the C64 around a VIC-II pause (worked out from the
+  pictures of `c`, `c2`, `d`, `d2` and `badoublewrite`):
+  - When the VIC-II takes the bus just as the copy starts, the first byte is
+    written in the first cycle with BA low, and once more after the pause.
+  - When the last byte would fall in that cycle, it is written after the pause.
+  - When the copy ends right before it, the CPU waits for the whole pause.
+  `c2`, `d` and `badoublewrite` now match the pictures of real machines; `d2`
+  does on the older VIC-II and is off in one byte's width on the newer one. `c`
+  is off in one line below the last bad line, where nothing can hold up a write;
+  that line of the reference picture is doubtful.
+- x64 and x128 have no cycle-exact REU, and their
   timing is as before.
 - What was wrong before: when BA went low between the read and the write of a
   byte, VICE wrote the byte it had read before the pause; the real REU reads it

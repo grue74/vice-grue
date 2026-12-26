@@ -645,6 +645,12 @@ int vicii_ba_low_hides_io(void)
     return !vicii.color_latency;
 }
 
+/* Non zero in the first cycle with BA low */
+int vicii_ba_low_first(void)
+{
+    return vicii.prefetch_cycles == 3;
+}
+
 /* Steal cycles from CPU  */
 void vicii_steal_cycles(void)
 {
