@@ -59,6 +59,13 @@ char *archdep_get_vice_docsdir(void)
         return lib_strdup(VICE_DOCDIR);
     }
 #else
+    /* As VICE_DATADIR does for the data dir: lets a relocated install (an
+     * AppImage) tell where its documentation is */
+    const char *env_docdir = getenv("VICE_DOCDIR");
+
+    if (env_docdir != NULL && *env_docdir != '\0') {
+        return lib_strdup(env_docdir);
+    }
     return lib_strdup(VICE_DOCDIR);
 #endif
 }

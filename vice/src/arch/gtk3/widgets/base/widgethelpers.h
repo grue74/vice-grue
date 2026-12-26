@@ -85,4 +85,6 @@ void vice_gtk3_grid_set_margins(GtkWidget *grid,
                                 gint bottom,
                                 gint left,
                                 gint right);
+gboolean vice_gtk3_show_uri(GtkWindow *parent, const char *uri, GError **error);
+
 #endif

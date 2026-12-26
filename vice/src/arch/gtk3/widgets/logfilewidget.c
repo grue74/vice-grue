@@ -127,10 +127,7 @@ static void on_launcher_clicked(GtkWidget *button, gpointer data)
         g_error_free(error);
     }
 #else
-    if (!gtk_show_uri_on_window(ui_get_active_window(),
-                                uri,
-                                GDK_CURRENT_TIME,
-                                &error)) {
+    if (!vice_gtk3_show_uri(ui_get_active_window(), uri, &error)) {
         log_error(LOG_DEFAULT,
                   "failed to lauch file manager to view directory: %s",
                   error->message);

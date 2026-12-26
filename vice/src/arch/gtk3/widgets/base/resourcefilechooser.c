@@ -33,6 +33,7 @@
 #include <gtk/gtk.h>
 #include <stdarg.h>
 
+#include "archdep.h"
 #include "debug_gtk3.h"
 #include "lib.h"
 #include "resourcewidgetmediator.h"
@@ -170,6 +171,32 @@ static const char *title_for_action(GtkFileChooserAction action)
     }
 }
 
+/** \brief  Strip the directory from a file in VICE's data dir, if that can move
+ *
+ * With VICE_DATADIR set (an AppImage) the data dir may be elsewhere the next time.
+ * VICE finds the files of its machine data dir (keymaps, ROMs) by name alone.
+ *
+ * \param[in]   filename    absolute path selected by the user
+ *
+ * \return  new string, free with g_free()
+ */
+static gchar *movable_filename(const char *filename)
+{
+    gchar *result = NULL;
+
+    if (filename != NULL && g_getenv("VICE_DATADIR") != NULL) {
+        char  *machinedir = archdep_get_vice_machinedir();
+        gchar *dir        = g_path_get_dirname(filename);
+
+        if (g_strcmp0(dir, machinedir) == 0) {
+            result = g_path_get_basename(filename);
+        }
+        g_free(dir);
+        lib_free(machinedir);
+    }
+    return result != NULL ? result : g_strdup(filename);
+}
+
 /** \brief  Handler for 'response' event of a file chooser dialog
  *
  * \param[in]   dialog      dialog emitting the event
@@ -180,13 +207,16 @@ static void on_response(GtkDialog *dialog, gint response_id, gpointer data)
 {
     GtkEntry   *entry;
     char       *filename;
+    gchar      *movable;
 
     entry = data;
     switch (response_id) {
 
         case GTK_RESPONSE_ACCEPT:
             filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
-            set_resource_and_entry(entry, filename);
+            movable  = movable_filename(filename);
+            set_resource_and_entry(entry, movable);
+            g_free(movable);
             g_free(filename);
             break;
 

@@ -234,3 +234,53 @@ void vice_gtk3_grid_set_margins(GtkWidget *grid,
     }
 }
 
+
+/** \brief  Open \a uri in the desktop's program for it
+ *
+ * As gtk_show_uri_on_window(), but in a package that sets GTK's environment for
+ * its own copy of GTK (the Linux AppImage) the program gets the user's: another
+ * GTK program may crash on ours. The package tells the names of the variables it
+ * changes in VICE_HOST_ENV, separated by spaces, and the value variable X had, if
+ * it was set, in VICE_HOST_X.
+ *
+ * \param[in]   parent  parent window (can be `NULL`)
+ * \param[in]   uri     URI to open
+ * \param[out]  error   error object
+ *
+ * \return  `TRUE` on success
+ */
+gboolean vice_gtk3_show_uri(GtkWindow *parent, const char *uri, GError **error)
+{
+    const char          *changed = g_getenv("VICE_HOST_ENV");
+    GdkAppLaunchContext *gdk_context;
+    GAppLaunchContext   *context;
+    gchar              **names;
+    gboolean             result;
+    int                  i;
+
+    if (changed == NULL) {
+        return gtk_show_uri_on_window(parent, uri, GDK_CURRENT_TIME, error);
+    }
+
+    gdk_context = gdk_display_get_app_launch_context(gdk_display_get_default());
+    context     = G_APP_LAUNCH_CONTEXT(gdk_context);
+    names       = g_strsplit(changed, " ", -1);
+    for (i = 0; names[i] != NULL; i++) {
+        gchar      *saved = g_strconcat("VICE_HOST_", names[i], NULL);
+        const char *value = g_getenv(saved);
+
+        if (value != NULL) {
+            g_app_launch_context_setenv(context, names[i], value);
+        } else {
+            g_app_launch_context_unsetenv(context, names[i]);
+        }
+        g_app_launch_context_unsetenv(context, saved);
+        g_free(saved);
+    }
+    g_app_launch_context_unsetenv(context, "VICE_HOST_ENV");
+    g_strfreev(names);
+
+    result = g_app_info_launch_default_for_uri(uri, context, error);
+    g_object_unref(gdk_context);
+    return result;
+}

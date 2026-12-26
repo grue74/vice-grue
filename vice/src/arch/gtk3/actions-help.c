@@ -41,6 +41,7 @@
 #include "uicompiletimefeatures.h"
 #include "uisettings.h"
 #include "util.h"
+#include "widgethelpers.h"
 
 #include "actions-help.h"
 
@@ -95,12 +96,12 @@ static void help_manual_action(ui_action_map_t *self)
      * Since Windows (or perhaps Gtk3 on Windows) fails, I've removed the
      * Windows-specific code that didn't work anyway
      */
-    if (!gtk_show_uri_on_window(NULL, final_uri, GDK_CURRENT_TIME, &error)) {
+    if (!vice_gtk3_show_uri(NULL, final_uri, &error)) {
         /* will contain the args for the archep_spawn() call */
         char *args[3];
         char *tmp_name;
 
-        debug_gtk3("gtk_show_uri_on_window Failed!");
+        debug_gtk3("vice_gtk3_show_uri Failed!");
 
         /* fallback to xdg-open */
         args[0] = lib_strdup("xdg-open");
