@@ -218,14 +218,23 @@ static inline void vicii_cycle_start_of_frame(void)
 }
 
 /* The test bit of the VIC-IIe can shorten a frame. A monitor then starts the
-   next picture when the vertical sync comes, so the drawing continues there. */
+   next picture when the vertical sync comes, so the drawing continues there.
+   Measured on a PAL C128: the counter resting on line 303, 304 or 305 makes the
+   sync, also when it stops there in the middle of a line. Running through them in
+   three cycles does not, and a frame without them has no sync at all. */
 #define VICII_PAL_SYNC_LINE 303
+#define VICII_PAL_SYNC_LAST 305
 #define VICII_PAL_BLANK_FIRST 300
 #define VICII_PAL_BLANK_LAST  310
 
 static inline void vicii_sync_picture(void)
 {
-    if (vicii.raster_line == VICII_PAL_SYNC_LINE && vicii.screen_height == 312) {
+    if (vicii.testmode || vicii.screen_height != 312) {
+        return;
+    }
+    if (vicii.testmode_delay
+        ? (vicii.raster_line >= VICII_PAL_SYNC_LINE && vicii.raster_line <= VICII_PAL_SYNC_LAST)
+        : (vicii.raster_line == VICII_PAL_SYNC_LINE && vicii.raster_cycle == VICII_PAL_CYCLE(1))) {
         vicii.raster.current_line = VICII_PAL_SYNC_LINE;
     }
 }
@@ -255,8 +264,8 @@ static inline void viciie_count_line(void)
     vicii.line_counter_ran = count;
 
     /* Black during the vertical blanking. The test bit can bring these lines into
-       the visible part of the picture, also on a real C128. The exact lines are from
-       the reference pictures of d030tester (made with Z64K), not measured. */
+       the visible part of the picture. Measured on a PAL C128, with the counter
+       running and at rest. */
     if (vicii.raster_line >= VICII_PAL_BLANK_FIRST && vicii.raster_line <= VICII_PAL_BLANK_LAST
         && vicii.screen_height == 312) {
         memset(vicii.dbuf + vicii.dbuf_offset - 8, 0, 8);
@@ -275,9 +284,7 @@ static inline void viciie_count_line(void)
         vicii.raster_line++;
     }
 
-    if (vicii.raster_cycle == VICII_PAL_CYCLE(1)) {
-        vicii_sync_picture();
-    }
+    vicii_sync_picture();
     vicii.line_counter_skip = 0;
     vicii.testmode_delay = vicii.testmode;
 }
