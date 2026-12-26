@@ -2761,12 +2761,14 @@ Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc
 - The Z80 runs in machine cycles with the VIC-IIe's wait states, takes its interrupts at the
   right time, and hands the bus to the 8502 and back in the measured number of cycles.
 - REU transfers at 2 MHz, and at 1 MHz around sprite fetches. A transfer that starts or ends
-  just when the VIC-IIe asks for the bus takes another number of cycles than on a C64
-  (`REU/reutiming2/c3` shows it). x64sc keeps its rules.
+  just when the VIC-IIe asks for the bus follows a C128 with a 1541 Ultimate-II+. The picture
+  of `REU/reutiming2/c3` on it is not the reference for a C64, so x128sc fails that test.
+  Whether the C128 or the Ultimate makes the difference is not known. x64sc keeps its rules.
 - An interrupt right after `LD A,I` or `LD A,R` clears the Z80's P/V flag (x128 has this, too).
-- Not emulated, because no program can use it: a REU transfer started by the Z80 does not stop
-  it on a real C128, the Z80 takes the transferred bytes for instructions; and a handover to
-  the Z80 with the 8502 at 2 MHz crashes the computer.
+- Measured, but not emulated: a REU transfer started by the Z80 does not stop it on the real
+  C128, the Z80 takes the transferred bytes for instructions (here the transfer waits for the
+  8502). A test program that handed over to the Z80 with the 8502 at 2 MHz crashed the
+  computer (here it works).
 - The rules are in the comments at the start of `c128cpusc.c` and in `z80.c`.
 - Measured on one PAL C128 with the 8502 at 1 and 2 MHz and with its Z80, with test programs
   that log CIA timers from many start cycles; REU with a 1541 Ultimate-II+, not a 17xx.

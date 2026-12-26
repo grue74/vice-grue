@@ -212,11 +212,11 @@ void z80_clock_stretch(void)
    the Z80 does one more instruction then. In interrupt mode 2 it finds $FF on the
    bus: the vector is at I * 256 + $FF, low byte first. EI holds interrupts off for one instruction.
 
-   Two things a real C128 does that are not here, as a program cannot use them:
+   Two things measured on the C128 that are not here:
    - A REU transfer started by the Z80 does not stop it. It goes on, and takes the
      bytes of the transfer for its instructions. Here the transfer waits until the
      8502 has the bus.
-   - When the 8502 hands over at 2 MHz, the computer crashes after a few times. */
+   - A test program that handed over with the 8502 at 2 MHz crashed the computer. */
 
 #define M_LENGTH 0x0f           /* T-states */
 #define M_ACCESS 0x10           /* has the instruction's next memory or I/O access */

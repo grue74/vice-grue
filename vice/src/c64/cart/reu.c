@@ -648,8 +648,9 @@ void reu_ba_register_read(reu_ba_read_callback_t *ba_read, int (*ba_hides_io)(vo
 
   With ba_late the transfer starts and ends as on a C128, see reu_dma_start_ba_low()
   and reu_dma_start(). Measured on a PAL C128 with a 1541 Ultimate-II+, all four
-  commands with 1, 2 and 16 bytes at every cycle of a line with sprites. A C64 is
-  different there: see testprogs/REU/reutiming2 (c3.prg and the notes).
+  commands with 1, 2 and 16 bytes at every cycle of a line with sprites. The C64
+  picture of testprogs/REU/reutiming2/c3.prg is different; it is not known if the
+  C128 or the Ultimate makes the difference.
 */
 void reu_ba_register_first(int (*ba_first)(void), int (*ba_late)(void))
 {
