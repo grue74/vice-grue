@@ -577,15 +577,17 @@ static uint32_t fetched_opcode(uint32_t opcode)
 #define Z80_INSTRUCTION_END() mcycles_finish()
 #define Z80_INTERRUPT_START(im) interrupt_start(im)
 #define Z80_PENDING_INTERRUPT(pending) pending_interrupts(cpu_int_status, pending)
-#define Z80_EI_NEXT 1
-#define Z80_IM2_LOW_FIRST 1
-#define Z80_IM2_BUS 0xff
 #endif /* X128SC */
 
 /* ------------------------------------------------------------------------- */
 
 #define Z80_SET_DMA_REQUEST(x) dma_request = x;
 #define Z80_LOOP_COND !dma_request
+
+/* As measured on a C128 */
+#define Z80_EI_NEXT 1
+#define Z80_IM2_LOW_FIRST 1
+#define Z80_IM2_BUS 0xff
 
 #include "z80core.c"
 

@@ -109,6 +109,10 @@ static void z80core_reset(void)
 #define Z80_INSTRUCTION_END()                   /* all of an instruction's CLK_ADDs are done */
 #define Z80_INTERRUPT_START(im)                 /* an interrupt is accepted */
 #define Z80_PENDING_INTERRUPT(pending) (pending)
+#endif
+
+/* Set by an includer for a machine they were measured on (C128) */
+#ifndef Z80_EI_NEXT
 #define Z80_EI_NEXT 0                           /* 1: EI delays interrupts by one instruction, not two */
 #define Z80_IM2_LOW_FIRST 0                     /* 1: the low byte of an IM 2 vector comes first */
 #define Z80_IM2_BUS 0                           /* the byte on the bus that selects the vector */
