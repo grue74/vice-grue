@@ -355,8 +355,7 @@ static void turbo_io_store(unsigned int addr, uint8_t value, store_func_ptr_t *t
 {
     uint8_t iec_old = c64turbo_iec_outputs();
 
-    (void)CPU_BUS(value);   /* on the bus while the write waits, too */
-    turbo_bus_begin(1);
+    turbo_bus_begin(1);     /* C128: the byte before stays on the bus while it waits */
     tab[addr >> 8]((uint16_t)addr, CPU_BUS(value));
     c64turbo_register_store(addr, value);
     c64turbo_iec_store(addr, iec_old);
