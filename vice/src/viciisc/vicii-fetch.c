@@ -111,10 +111,6 @@ inline static uint8_t fetch_phi2(int addr)
     uint8_t *p;
     int res = CART_READ_THROUGH;
 
-    if (vicii.phi2_from_cpu) {
-        return vicii.phi2_cpu_val;
-    }
-
     addr = ((addr + vicii.vbank_phi2) & vicii.vaddr_mask_phi2) | vicii.vaddr_offset_phi2;
 
     if (export.ultimax_phi2) {
@@ -173,7 +169,7 @@ inline static void sprite_dma_cycle_0(int i)
     uint8_t sprdata = vicii.last_bus_phi2;
 
     if (check_sprite_dma(i)) {
-        if (!vicii.prefetch_cycles) {
+        if (!vicii.prefetch_cycles && !vicii.phi2_from_cpu) {
             sprdata = fetch_phi2((vicii.sprite[i].pointer << 6) + vicii.sprite[i].mc);
         }
 
@@ -196,7 +192,7 @@ inline static void sprite_dma_cycle_2(int i)
     uint8_t sprdata = vicii.last_bus_phi2;
 
     if (check_sprite_dma(i)) {
-        if (!vicii.prefetch_cycles) {
+        if (!vicii.prefetch_cycles && !vicii.phi2_from_cpu) {
             sprdata = fetch_phi2((vicii.sprite[i].pointer << 6) + vicii.sprite[i].mc);
         }
 
@@ -252,8 +248,8 @@ inline static int is_char_rom(uint16_t addr)
 
 void vicii_fetch_matrix(void)
 {
-    if (vicii.fastmode) {
-        /* the CPU keeps the bus: see vicii_fetch_matrix_from_cpu() */
+    if (vicii.fastmode || (vicii.viciie && vicii.prefetch_cycles)) {
+        /* the CPU still has the bus: see vicii_fetch_matrix_from_cpu() */
         vicii.matrix_from_cpu = vicii.vmli;
     } else if (vicii.prefetch_cycles) {
         vicii.vbuf[vicii.vmli] = 0xff;
@@ -264,11 +260,13 @@ void vicii_fetch_matrix(void)
     }
 }
 
-/* The end of a 2 MHz cycle with a matrix fetch: the VIC-IIe has read what was on
-   the CPU's bus. */
+/* The end of a cycle with a matrix fetch in which the CPU had the bus: the first
+   three cycles of a bad line, or 2 MHz. The VIC-IIe reads $FF, and the colour from
+   the CPU's bus. At 2 MHz it gets the byte of an access to its own registers, as the
+   sprite fetches do (seen with $D030 on a C128). */
 void vicii_fetch_matrix_from_cpu(void)
 {
-    vicii.vbuf[vicii.matrix_from_cpu] = vicii.phi2_cpu_val;
+    vicii.vbuf[vicii.matrix_from_cpu] = vicii.phi2_from_cpu ? vicii.last_bus_phi2 : 0xff;
     vicii.cbuf[vicii.matrix_from_cpu] = vicii.phi2_cpu_val & 0xf;
     vicii.matrix_from_cpu = -1;
 }

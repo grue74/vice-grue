@@ -304,6 +304,19 @@ void vicii_reset(void)
     /* Remove all the IRQ sources.  */
     vicii.regs[0x1a] = 0;
 
+    /* VIC-IIe: speed and test bit in $D030  */
+    if (vicii.viciie) {
+        vicii.regs[0x30] = 0xfc;
+    }
+    vicii.fastmode = 0;
+    vicii.testmode = 0;
+    vicii.testmode_delay = 0;
+    vicii.line_counter_ran = 0;
+    vicii.line_counter_skip = 0;
+    vicii.phi1_from_cpu = 0;
+    vicii.phi2_from_cpu = 0;
+    vicii.matrix_from_cpu = -1;
+
     vicii.vborder = 1;
     vicii.set_vborder = 1;
     vicii.main_border = 1;

@@ -253,6 +253,14 @@ struct vicii_s {
     /* VIC-IIe: 2 MHz bit in $D030.  */
     int fastmode;
 
+    /* VIC-IIe: test bit in $D030, the line counter counts cycles.  */
+    int testmode;
+    int testmode_delay;
+
+    /* VIC-IIe: the line counter counted in the last cycle / skips this one  */
+    int line_counter_ran;
+    int line_counter_skip;
+
     /* VIC-IIe: the CPU has the bus in this Phi1 (2 MHz), so the VIC-II fetches
        last_cpu_val.  */
     int phi1_from_cpu;

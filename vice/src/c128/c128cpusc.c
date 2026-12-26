@@ -152,6 +152,8 @@ int vicii_get_half_cycle(void)
 /* ------------------------------------------------------------------------- */
 
 /* The byte on the CPU's data bus, for the VIC-IIe */
+static unsigned int cpu_read_addr = 0;
+#define CPU_READ_ADDR(addr) (cpu_read_addr = (unsigned int)(addr))
 #define CPU_BUS(value) (vicii.last_cpu_val = (value))
 
 /* The next system cycle */
@@ -192,6 +194,14 @@ inline static void system_cycle(void)
 }
 
 #define SYSTEM_CYCLE() system_cycle()
+
+/* BA low stops the CPU in a read: the byte stays on its bus */
+inline static void steal_cycles_bus_held(void)
+{
+    vicii.phi2_cpu_val = c128_mem_held_byte((uint16_t)cpu_read_addr);
+    vicii_steal_cycles();
+}
+#define VICII_STEAL_CYCLES() steal_cycles_bus_held()
 
 /* An I/O access is the first CPU cycle of its system cycle */
 #define TURBO_IO_CYCLE() 0
@@ -321,21 +331,29 @@ void c128cpusc_init(void)
 #define MEMMAP_UPDATE(addr)
 #endif
 
+/* Byte n of the instruction, read directly from memory */
+#define FETCH_CHECK_BA(n)                     \
+    do {                                      \
+        CPU_READ_ADDR(reg_pc + (n));          \
+        check_ba();                           \
+        CPU_BUS(*(bank_base + reg_pc + (n))); \
+    } while (0)
+
 /* FETCH_OPCODE implementation(s) */
 #if USE_MMU_TRANSLATE
 #if !defined WORDS_BIGENDIAN && defined ALLOW_UNALIGNED_ACCESS
 #define FETCH_OPCODE(o)                                        \
     do {                                                       \
-        if (((int)reg_pc) < bank_limit && !vicii.fastmode) {                      \
-            check_ba();                                        \
+        if (((int)reg_pc) < bank_limit && !vicii.fastmode) { \
+            FETCH_CHECK_BA(0);                                 \
             o = (*((uint32_t *)(bank_base + reg_pc)) & 0xffffff); \
             MEMMAP_UPDATE(reg_pc);                             \
             SET_LAST_OPCODE(p0);                               \
             CLK_INC();                                         \
-            check_ba();                                        \
+            FETCH_CHECK_BA(1);                                 \
             CLK_INC();                                         \
             if (fetch_tab[o & 0xff]) {                         \
-                check_ba();                                    \
+                FETCH_CHECK_BA(2);                             \
                 CLK_INC();                                     \
             }                                                  \
         } else {                                               \
@@ -354,17 +372,17 @@ void c128cpusc_init(void)
 #else /* WORDS_BIGENDIAN || !ALLOW_UNALIGNED_ACCESS */
 #define FETCH_OPCODE(o)                                          \
     do {                                                         \
-        if (((int)reg_pc) < bank_limit && !vicii.fastmode) {                        \
-            check_ba();                                          \
+        if (((int)reg_pc) < bank_limit && !vicii.fastmode) {   \
+            FETCH_CHECK_BA(0);                                   \
             (o).ins = *(bank_base + reg_pc);                     \
             MEMMAP_UPDATE(reg_pc);                               \
             SET_LAST_OPCODE(p0);                                 \
             CLK_INC();                                           \
-            check_ba();                                          \
+            FETCH_CHECK_BA(1);                                   \
             (o).op.op16 = *(bank_base + reg_pc + 1);             \
             CLK_INC();                                           \
             if (fetch_tab[(o).ins]) {                            \
-                check_ba();                                      \
+                FETCH_CHECK_BA(2);                               \
                 (o).op.op16 |= (*(bank_base + reg_pc + 2) << 8); \
                 CLK_INC();                                       \
             }                                                    \

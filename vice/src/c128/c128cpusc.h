@@ -39,6 +39,7 @@ void c128cpusc_init(void);
 
 /* Is I/O visible at $D000-$DFFF now? (c128mem.c) */
 int c128_mem_io_visible(void);
+uint8_t c128_mem_held_byte(uint16_t addr);
 
 /* DMA read in a cycle with BA low (c128mem.c) */
 uint8_t c128_mem_dma_read_ba_low(uint16_t addr);

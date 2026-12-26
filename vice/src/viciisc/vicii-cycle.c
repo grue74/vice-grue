@@ -217,12 +217,69 @@ static inline void vicii_cycle_start_of_frame(void)
     }
 }
 
+/* The test bit of the VIC-IIe can shorten a frame. A monitor then starts the
+   next picture when the vertical sync comes, so the drawing continues there. */
+#define VICII_PAL_SYNC_LINE 303
+#define VICII_PAL_BLANK_FIRST 300
+#define VICII_PAL_BLANK_LAST  310
+
+static inline void vicii_sync_picture(void)
+{
+    if (vicii.raster_line == VICII_PAL_SYNC_LINE && vicii.screen_height == 312) {
+        vicii.raster.current_line = VICII_PAL_SYNC_LINE;
+    }
+}
+
 static inline void vicii_cycle_end_of_line(void)
 {
     vicii_raster_draw_handler();
     if (vicii.raster_line == vicii.screen_height - 1) {
         vicii.start_of_frame = 1;
     }
+}
+
+/* The raster line counter of the VIC-IIe. With the test bit in $D030 set it counts
+   in every cycle, not only in cycle 1. Measured on a PAL C128:
+   - The test bit acts from the second cycle after the write on (both ways).
+   - While the counter runs, the reset after the last line comes one cycle late: it
+     goes 310, 311, 312, 0, 1.
+   - If it has rested on line 311, it stays there for one count more; at the normal
+     end of a frame this is cycle 1, and cycle 2 resets it.
+   - The cycle after that normal reset does not count. */
+static inline void viciie_count_line(void)
+{
+    const unsigned int last_line = vicii.screen_height - 1;
+    int count = vicii.testmode_delay || vicii.raster_cycle == VICII_PAL_CYCLE(1);
+    int ran = vicii.line_counter_ran;
+
+    vicii.line_counter_ran = count;
+
+    /* Black during the vertical blanking. The test bit can bring these lines into
+       the visible part of the picture, also on a real C128. The exact lines are from
+       the reference pictures of d030tester (made with Z64K), not measured. */
+    if (vicii.raster_line >= VICII_PAL_BLANK_FIRST && vicii.raster_line <= VICII_PAL_BLANK_LAST
+        && vicii.screen_height == 312) {
+        memset(vicii.dbuf + vicii.dbuf_offset - 8, 0, 8);
+    }
+
+    if (vicii.raster_line > last_line) {
+        vicii_cycle_start_of_frame();
+    } else if (vicii.start_of_frame && !vicii.testmode_delay
+               && vicii.raster_cycle == VICII_PAL_CYCLE(2)) {
+        vicii_cycle_start_of_frame();
+        vicii.line_counter_skip = 1;
+        vicii.testmode_delay = vicii.testmode;
+        return;
+    } else if (count && !vicii.line_counter_skip
+               && (vicii.raster_line != last_line || ran)) {
+        vicii.raster_line++;
+    }
+
+    if (vicii.raster_cycle == VICII_PAL_CYCLE(1)) {
+        vicii_sync_picture();
+    }
+    vicii.line_counter_skip = 0;
+    vicii.testmode_delay = vicii.testmode;
 }
 
 static inline void vicii_cycle_start_of_line(void)
@@ -393,7 +450,12 @@ int vicii_cycle(void)
     if (vicii.matrix_from_cpu >= 0) {
         vicii_fetch_matrix_from_cpu();
     }
-    vicii.phi2_from_cpu = 0;
+    if (vicii.phi2_from_cpu) {
+        /* VIC-IIe at 2 MHz: it gets the bus three cycles after BA has reached the
+           CPU, and that is one cycle after the switch to 1 MHz */
+        vicii.prefetch_cycles = 3 + 1 + 1;
+        vicii.phi2_from_cpu = 0;
+    }
 
     /*
      *
@@ -463,7 +525,9 @@ int vicii_cycle(void)
         vicii_cycle_start_of_line();
     }
 
-    if (vicii.start_of_frame) {
+    if (vicii.viciie) {
+        viciie_count_line();
+    } else if (vicii.start_of_frame) {
         if (vicii.raster_cycle == VICII_PAL_CYCLE(2)) {
             vicii_cycle_start_of_frame();
         }

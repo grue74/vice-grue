@@ -471,6 +471,7 @@ void vicii_store(uint16_t addr, uint8_t value)
                 VICII_DEBUG_REGISTER(("Store $D030: $%02X", value));
                 vicii.regs[0x30] = value | 0xfc;
                 vicii.fastmode = value & 1;
+                vicii.testmode = value & 2;
             }
             break;
 

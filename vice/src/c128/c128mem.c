@@ -995,6 +995,16 @@ int c128_mem_io_visible(void)
     return cia_page == cia1_read || cia_page == c128_cia1_read;
 }
 
+/* What the 8502 has on its bus while BA low holds it in a read. I/O registers are
+   not read twice: then it is the byte of the cycle before. */
+uint8_t c128_mem_held_byte(uint16_t addr)
+{
+    if (addr >= 2 && ((addr & 0xf000) != 0xd000 || !c128_mem_io_visible())) {
+        mem_read_tab[mem_config][addr >> 8](addr);
+    }
+    return vicii.last_cpu_val;
+}
+
 /* A DMA read in a cycle with BA low, see mem_dma_read_ba_low() in c64memsc.c.
    A real PAL C128 in C64 mode reads the RAM below the CIAs too (reutiming2/e.prg
    and e3.prg pass on it, e-m2.prg does not). */
