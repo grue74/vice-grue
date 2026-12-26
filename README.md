@@ -6,7 +6,7 @@
 > more than G-Sync by now. It works on any display: a normal fixed-refresh
 > monitor is fine, and no G-Sync or FreeSync screen is required.
 
-This fork is upstream VICE with three kinds of changes:
+This fork is upstream VICE with these changes:
 
 - **Video stability:** smooth, evenly paced output, especially on VRR
   (G-Sync / FreeSync) displays.
@@ -14,6 +14,9 @@ This fork is upstream VICE with three kinds of changes:
   and boards.
 - **Missing features:** things real hardware or other tools have and VICE
   lacked.
+- **x128sc:** a C128 emulator with the cycle-exact VIC-II of x64sc, its timing
+  measured on a real PAL C128 (also at 2 MHz, and the Z80). It comes beside
+  x128.
 
 Details, reasons and settings for each change are in
 [FORK-CHANGES.md](FORK-CHANGES.md). Windows, macOS and Linux builds are on the
