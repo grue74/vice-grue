@@ -66,7 +66,10 @@
 #include "maincpu.h"
 #include "mem.h"
 #include "monitor.h"
+#include "mos6510.h"
 #include "reu.h"
+#include "snapshot.h"
+#include "c128mmu.h"
 #include "vicii.h"
 #include "vicii-chip-model.h"
 #include "vicii-cycle.h"
@@ -318,17 +321,46 @@ int c128cpusc_z80_cycle(int *ba_late)
     return ba_low;
 }
 
-/* The Z80 runs until it hands the bus back to the 8502 */
+/* The 8502 has its reset vector to fetch when it gets the bus */
+static int reset_vector_wanted = 0;
+
+static uint8_t mem_read_check_ba(unsigned int addr);
+
+/* The Z80 runs until it hands the bus back to the 8502. A snapshot that is loaded in
+   the meantime can stop it: the 8502's state is the one from the snapshot then. */
 static void run_z80(void)
 {
-    maincpu_turbo_cycle = 0;
-    z80_after_fast = 0;
-    if (z80_mainloop_sc(maincpu_int_status, maincpu_alarm_context, maincpu_ba_low_flags & MAINCPU_BA_LOW_VICII)) {
+    int ba_low;
+
+    do {
+        if (!z80_is_resumed()) {
+            maincpu_turbo_cycle = 0;
+            z80_after_fast = 0;
+        }
+        ba_low = z80_mainloop_sc(maincpu_int_status, maincpu_alarm_context,
+                                 maincpu_ba_low_flags & MAINCPU_BA_LOW_VICII);
+        /* the 8502 may be about to start the Z80 in the snapshot, too */
+    } while (ba_low < 0 && !(mmu[5] & 1));
+
+    if (ba_low < 0) {
+        return;
+    }
+
+    if (ba_low) {
         maincpu_ba_low_flags |= MAINCPU_BA_LOW_VICII;
     } else {
         maincpu_ba_low_flags &= ~MAINCPU_BA_LOW_VICII;
     }
     maincpu_turbo_div = cycles_per_system_cycle();
+
+    if (reset_vector_wanted) {
+        unsigned int addr;
+
+        reset_vector_wanted = 0;
+        addr = mem_read_check_ba(0xfffc);
+        addr |= mem_read_check_ba(0xfffd) << 8;
+        MOS6510_REGS_SET_PC(&maincpu_regs, (uint16_t)addr);
+    }
 }
 
 #define DMA_FUNC run_z80()
@@ -337,12 +369,61 @@ static void run_z80(void)
    gets the bus, from the memory map the Z80 has set up (C64 or C128 mode). */
 #define DMA_ON_RESET                   \
     EXPORT_REGISTERS();                \
+    reset_vector_wanted = 1;           \
     DMA_FUNC;                          \
     interrupt_ack_dma(CPU_INT_STATUS); \
-    IMPORT_REGISTERS();                \
-    addr = LOAD(0xfffc);               \
-    addr |= (LOAD(0xfffd) << 8);       \
-    JUMP(addr);
+    IMPORT_REGISTERS();
+
+/* ------------------------------------------------------------------------- */
+
+int c128cpusc_snapshot_write(snapshot_module_t *m)
+{
+    if (0
+        || SMW_B(m, (uint8_t)maincpu_turbo_div) < 0
+        || SMW_DW(m, (uint32_t)maincpu_turbo_cycle) < 0
+        || SMW_B(m, (uint8_t)two_cycles_before) < 0
+        || SMW_B(m, (uint8_t)fast_before) < 0
+        || SMW_B(m, (uint8_t)z80_after_fast) < 0
+        || SMW_B(m, (uint8_t)reset_vector_wanted) < 0
+        || SMW_W(m, (uint16_t)cpu_read_addr) < 0
+        || SMW_DW(m, (uint32_t)vicii.testmode_delay) < 0
+        || SMW_DW(m, (uint32_t)vicii.line_counter_ran) < 0
+        || SMW_DW(m, (uint32_t)vicii.line_counter_skip) < 0
+        || SMW_DW(m, (uint32_t)vicii.phi2_from_cpu) < 0
+        || SMW_B(m, vicii.phi2_cpu_val) < 0
+        || SMW_DW(m, (uint32_t)vicii.matrix_from_cpu) < 0
+        || SMW_B(m, vicii.last_cpu_val) < 0) {
+        return -1;
+    }
+    return 0;
+}
+
+int c128cpusc_snapshot_read(snapshot_module_t *m)
+{
+    uint16_t addr;
+
+    if (0
+        || SMR_B_INT(m, &maincpu_turbo_div) < 0
+        || SMR_DW_INT(m, &maincpu_turbo_cycle) < 0
+        || SMR_B_INT(m, &two_cycles_before) < 0
+        || SMR_B_INT(m, &fast_before) < 0
+        || SMR_B_INT(m, &z80_after_fast) < 0
+        || SMR_B_INT(m, &reset_vector_wanted) < 0
+        || SMR_W(m, &addr) < 0
+        || SMR_DW_INT(m, &vicii.testmode_delay) < 0
+        || SMR_DW_INT(m, &vicii.line_counter_ran) < 0
+        || SMR_DW_INT(m, &vicii.line_counter_skip) < 0
+        || SMR_DW_INT(m, &vicii.phi2_from_cpu) < 0
+        || SMR_B(m, &vicii.phi2_cpu_val) < 0
+        || SMR_DW_INT(m, &vicii.matrix_from_cpu) < 0
+        || SMR_B(m, &vicii.last_cpu_val) < 0) {
+        return -1;
+    }
+    cpu_read_addr = addr;
+    return 0;
+}
+
+/* ------------------------------------------------------------------------- */
 
 /* ANE and LXA use the constants of x64sc ($EF/$EE and $EE). A real 8502 (PAL
    C128) gave $EE for LXA in 65536 of 65536 tries at 1 and 2 MHz, and $EE or $EF

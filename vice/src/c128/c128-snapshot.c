@@ -54,7 +54,11 @@
 #include "c128-snapshot.h"
 
 
+#ifdef X128SC
+#define SNAP_MACHINE_NAME "C128SC"
+#else
 #define SNAP_MACHINE_NAME "C128"
+#endif
 #define SNAP_MAJOR        1
 #define SNAP_MINOR        1
 
@@ -83,7 +87,8 @@ int c128_snapshot_write(const char *name, int save_roms, int save_disks, int eve
         || joyport_snapshot_write_module(s, JOYPORT_1) < 0
         || joyport_snapshot_write_module(s, JOYPORT_2) < 0
         || userport_snapshot_write_module(s) < 0
-        || vdc_snapshot_write_module(s) < 0) {
+        || vdc_snapshot_write_module(s) < 0
+        || c128_snapshot_write_extra_module(s) < 0) {
         snapshot_close(s);
         archdep_remove(name);
         return -1;
@@ -127,7 +132,8 @@ int c128_snapshot_read(const char *name, int event_mode)
         || joyport_snapshot_read_module(s, JOYPORT_1) < 0
         || joyport_snapshot_read_module(s, JOYPORT_2) < 0
         || userport_snapshot_read_module(s) < 0
-        || vdc_snapshot_read_module(s) < 0) {
+        || vdc_snapshot_read_module(s) < 0
+        || c128_snapshot_read_extra_module(s) < 0) {
         goto fail;
     }
 

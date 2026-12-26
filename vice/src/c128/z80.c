@@ -40,6 +40,7 @@
 #include "z80.h"
 #include "z80mem.h"
 #include "z80regs.h"
+#include "snapshot.h"
 
 /*#define DEBUG_Z80*/
 
@@ -54,6 +55,10 @@
 #define ORIGIN_MEMSPACE (e_comp_space)
 
 static int dma_request = 0;
+
+static int z80_running = 0;     /* the Z80 has the bus */
+static int z80_stopped = 0;     /* a snapshot in which the 8502 has it was loaded in the meantime */
+static int z80_resumed = 0;     /* and the other way round */
 
 #if USE_MMU_TRANSLATE
 static uint8_t *z80_bank_base;
@@ -532,6 +537,14 @@ static void interrupt_start(int mode)
     }
 }
 
+/* A snapshot is made after this, before the next instruction */
+static void instruction_end(void)
+{
+    if (!z80_resumed) {
+        mcycles_finish();
+    }
+}
+
 /* What the Z80 sees at the end of an instruction */
 static unsigned int pending_interrupts(interrupt_cpu_status_t *cpu_int_status, unsigned int pending)
 {
@@ -574,13 +587,26 @@ static uint32_t fetched_opcode(uint32_t opcode)
 #define OUT(addr, value) (mcycle_access(), (io_write_tab[(addr) >> 8])((uint16_t)(addr), (uint8_t)(value)))
 
 #define Z80_INSTRUCTION_START(opcode, mode) instruction_start(opcode, (mode) != INST_NONE)
-#define Z80_INSTRUCTION_END() mcycles_finish()
+#define Z80_INSTRUCTION_END() instruction_end()
 #define Z80_INTERRUPT_START(im) interrupt_start(im)
-#define Z80_PENDING_INTERRUPT(pending) pending_interrupts(cpu_int_status, pending)
+#define SEEN_INTERRUPTS(pending) pending_interrupts(cpu_int_status, pending)
+#else
+#define SEEN_INTERRUPTS(pending) (pending)
 #endif /* X128SC */
+
+/* The instruction after loading a snapshot: they were done before it was saved */
+static int skip_interrupts(void)
+{
+    int resumed = z80_resumed;
+
+    z80_resumed = 0;
+    return resumed;
+}
+#define Z80_PENDING_INTERRUPT(pending) (skip_interrupts() ? IK_NONE : SEEN_INTERRUPTS(pending))
 
 /* ------------------------------------------------------------------------- */
 
+#define Z80_IS_STOPPED() z80_stopped
 #define Z80_SET_DMA_REQUEST(x) dma_request = x;
 #define Z80_LOOP_COND !dma_request
 
@@ -624,6 +650,143 @@ static void z80_hand_over(interrupt_cpu_status_t *cpu_int_status, alarm_context_
 }
 #endif
 
+static void run_loop(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu_alarm_context)
+{
+    z80_running = 1;
+    z80_maincpu_loop(cpu_int_status, cpu_alarm_context);
+    z80_running = 0;
+}
+
+/* ------------------------------------------------------------------------- */
+
+/* Snapshots. Both CPUs load and save them between two instructions; the registers
+   are in z80_regs then. */
+
+#ifdef X128SC
+int z80_is_resumed(void)
+{
+    return z80_resumed;
+}
+#endif
+
+int z80_snapshot_write(snapshot_module_t *m)
+{
+    if (0
+        || SMW_B(m, (uint8_t)z80_running) < 0
+        || SMW_W(m, z80_regs.reg_af) < 0
+        || SMW_W(m, z80_regs.reg_bc) < 0
+        || SMW_W(m, z80_regs.reg_de) < 0
+        || SMW_W(m, z80_regs.reg_hl) < 0
+        || SMW_W(m, z80_regs.reg_ix) < 0
+        || SMW_W(m, z80_regs.reg_iy) < 0
+        || SMW_W(m, z80_regs.reg_sp) < 0
+        || SMW_W(m, z80_regs.reg_pc) < 0
+        || SMW_B(m, z80_regs.reg_i) < 0
+        || SMW_B(m, z80_regs.reg_r) < 0
+        || SMW_W(m, z80_regs.reg_af2) < 0
+        || SMW_W(m, z80_regs.reg_bc2) < 0
+        || SMW_W(m, z80_regs.reg_de2) < 0
+        || SMW_W(m, z80_regs.reg_hl2) < 0
+        || SMW_W(m, reg_wz) < 0
+        || SMW_B(m, iff1) < 0
+        || SMW_B(m, iff2) < 0
+        || SMW_B(m, iff1_1) < 0
+        || SMW_B(m, iff2_1) < 0
+        || SMW_B(m, iff1_2) < 0
+        || SMW_B(m, iff2_2) < 0
+        || SMW_B(m, im_mode) < 0
+        || SMW_B(m, (uint8_t)halt) < 0
+        || SMW_B(m, (uint8_t)z80_half_cycle) < 0) {
+        return -1;
+    }
+#ifdef X128SC
+    if (0
+        || SMW_BA(m, mcycle, sizeof mcycle) < 0
+        || SMW_B(m, (uint8_t)mcycle_count) < 0
+        || SMW_B(m, (uint8_t)mcycle_next) < 0
+        || SMW_B(m, (uint8_t)mcycle_ending) < 0
+        || SMW_B(m, (uint8_t)t_wanted) < 0
+        || SMW_B(m, (uint8_t)t_done) < 0
+        || SMW_CLOCK(m, z80_t) < 0
+        || SMW_CLOCK(m, z80_t_int) < 0
+        || SMW_CLOCK(m, z80_t_clk) < 0
+        || SMW_B(m, (uint8_t)bus_ba_low) < 0
+        || SMW_B(m, (uint8_t)bus_ba_was_low) < 0
+        || SMW_B(m, (uint8_t)bus_ba_late) < 0
+        || SMW_B(m, (uint8_t)fast_seen) < 0
+        || SMW_CLOCK(m, fast_t) < 0
+        || SMW_B(m, (uint8_t)opcode_fetched) < 0
+        || SMW_B(m, opcode_latch) < 0
+        || SMW_B(m, (uint8_t)interrupt_acknowledged) < 0) {
+        return -1;
+    }
+#endif
+    return 0;
+}
+
+int z80_snapshot_read(snapshot_module_t *m)
+{
+    int running, halted;
+
+    if (0
+        || SMR_B_INT(m, &running) < 0
+        || SMR_W(m, &z80_regs.reg_af) < 0
+        || SMR_W(m, &z80_regs.reg_bc) < 0
+        || SMR_W(m, &z80_regs.reg_de) < 0
+        || SMR_W(m, &z80_regs.reg_hl) < 0
+        || SMR_W(m, &z80_regs.reg_ix) < 0
+        || SMR_W(m, &z80_regs.reg_iy) < 0
+        || SMR_W(m, &z80_regs.reg_sp) < 0
+        || SMR_W(m, &z80_regs.reg_pc) < 0
+        || SMR_B(m, &z80_regs.reg_i) < 0
+        || SMR_B(m, &z80_regs.reg_r) < 0
+        || SMR_W(m, &z80_regs.reg_af2) < 0
+        || SMR_W(m, &z80_regs.reg_bc2) < 0
+        || SMR_W(m, &z80_regs.reg_de2) < 0
+        || SMR_W(m, &z80_regs.reg_hl2) < 0
+        || SMR_W(m, &reg_wz) < 0
+        || SMR_B(m, &iff1) < 0
+        || SMR_B(m, &iff2) < 0
+        || SMR_B(m, &iff1_1) < 0
+        || SMR_B(m, &iff2_1) < 0
+        || SMR_B(m, &iff1_2) < 0
+        || SMR_B(m, &iff2_2) < 0
+        || SMR_B(m, &im_mode) < 0
+        || SMR_B_INT(m, &halted) < 0
+        || SMR_B_INT(m, &z80_half_cycle) < 0) {
+        return -1;
+    }
+    halt = halted;
+#ifdef X128SC
+    if (0
+        || SMR_BA(m, mcycle, sizeof mcycle) < 0
+        || SMR_B_INT(m, &mcycle_count) < 0
+        || SMR_B_INT(m, &mcycle_next) < 0
+        || SMR_B_INT(m, &mcycle_ending) < 0
+        || SMR_B_INT(m, &t_wanted) < 0
+        || SMR_B_INT(m, &t_done) < 0
+        || SMR_CLOCK(m, &z80_t) < 0
+        || SMR_CLOCK(m, &z80_t_int) < 0
+        || SMR_CLOCK(m, &z80_t_clk) < 0
+        || SMR_B_INT(m, &bus_ba_low) < 0
+        || SMR_B_INT(m, &bus_ba_was_low) < 0
+        || SMR_B_INT(m, &bus_ba_late) < 0
+        || SMR_B_INT(m, &fast_seen) < 0
+        || SMR_CLOCK(m, &fast_t) < 0
+        || SMR_B_INT(m, &opcode_fetched) < 0
+        || SMR_B(m, &opcode_latch) < 0
+        || SMR_B_INT(m, &interrupt_acknowledged) < 0) {
+        return -1;
+    }
+#endif
+    z80_stopped = z80_running && !running;
+    z80_resumed = running && !z80_running;
+    if (z80_running && running) {
+        dma_request = 0;
+    }
+    return 0;
+}
+
 #if USE_MMU_TRANSLATE
 void z80_resync_limits(void)
 {
@@ -639,19 +802,25 @@ int z80_mainloop_sc(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu
 {
     CLOCK t_int = z80_t_int;
 
-    mcycles_clear();
-    bus_ba_low = ba_low;
-    bus_ba_was_low = 0;
-    bus_ba_late = 0;
-    fast_seen = vicii.fastmode;
-    fast_t = 0;
-    z80_t_clk = maincpu_clk;
-    z80_t = 2 * maincpu_clk + 3;
-    mcycle_end();
-    /* its last instruction ended before the 8502 had the bus */
-    z80_t_int = t_int;
+    if (!z80_resumed) {
+        mcycles_clear();
+        bus_ba_low = ba_low;
+        bus_ba_was_low = 0;
+        bus_ba_late = 0;
+        fast_seen = vicii.fastmode;
+        fast_t = 0;
+        z80_t_clk = maincpu_clk;
+        z80_t = 2 * maincpu_clk + 3;
+        mcycle_end();
+        /* its last instruction ended before the 8502 had the bus */
+        z80_t_int = t_int;
+    }
 
-    z80_maincpu_loop(cpu_int_status, cpu_alarm_context);
+    run_loop(cpu_int_status, cpu_alarm_context);
+    if (z80_stopped) {
+        z80_stopped = 0;
+        return -1;
+    }
     z80_hand_over(cpu_int_status, cpu_alarm_context);
 
     return bus_ba_low;
@@ -660,11 +829,15 @@ int z80_mainloop_sc(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu
 void z80_mainloop(interrupt_cpu_status_t *cpu_int_status, alarm_context_t *cpu_alarm_context)
 {
     /* Ensure Z80 starts on a full 1MHz cycle */
-    if (z80_half_cycle) {
+    if (z80_half_cycle && !z80_resumed) {
         CLK++;
         z80_half_cycle = 0;
     }
-    z80_maincpu_loop(cpu_int_status, cpu_alarm_context);
+    run_loop(cpu_int_status, cpu_alarm_context);
+    if (z80_stopped) {
+        z80_stopped = 0;
+        return;
+    }
     /* Ensure Z80 ends on a full 1MHz cycle */
     if (z80_half_cycle) {
         CLK++;

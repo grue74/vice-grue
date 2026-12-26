@@ -31,6 +31,7 @@
 #define Z80_4MHZ
 
 struct z80_regs_s;
+struct snapshot_module_s;
 
 extern struct z80_regs_s z80_regs;
 
@@ -43,8 +44,17 @@ void z80_resync_limits(void);
 
 void z80_reset(void);
 void z80_trigger_dma(void);
+
+/* The Z80's part of a snapshot (c128memsnapshot.c) */
+int z80_snapshot_write(struct snapshot_module_s *m);
+int z80_snapshot_read(struct snapshot_module_s *m);
 #ifdef X128SC
+
+/* Returns BA, or -1 if a snapshot has been loaded in which the 8502 runs */
 int z80_mainloop_sc(struct interrupt_cpu_status_s *cpu_int_status, struct alarm_context_s *cpu_alarm_context, int ba_low);
+
+/* A snapshot has been loaded in which the Z80 runs: it goes on there */
+int z80_is_resumed(void);
 #else
 void z80_mainloop(struct interrupt_cpu_status_s *cpu_int_status, struct alarm_context_s *cpu_alarm_context);
 #endif

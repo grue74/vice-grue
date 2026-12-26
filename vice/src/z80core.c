@@ -108,7 +108,14 @@ static void z80core_reset(void)
 #define Z80_INSTRUCTION_START(opcode, mode)     /* the opcode has been read */
 #define Z80_INSTRUCTION_END()                   /* all of an instruction's CLK_ADDs are done */
 #define Z80_INTERRUPT_START(im)                 /* an interrupt is accepted */
+#endif
+#ifndef Z80_PENDING_INTERRUPT
 #define Z80_PENDING_INTERRUPT(pending) (pending)
+#endif
+
+/* A snapshot has been loaded in which another CPU runs */
+#ifndef Z80_IS_STOPPED
+#define Z80_IS_STOPPED() 0
 #endif
 
 /* Set by an includer for a machine they were measured on (C128) */
@@ -4072,6 +4079,10 @@ static void z80_maincpu_loop(interrupt_cpu_status_t *cpu_int_status, alarm_conte
                     alarm_context_dispatch(cpu_alarm_context, CLK);
                 }
             }
+        }
+
+        if (Z80_IS_STOPPED()) {
+            return;
         }
 
         /* delay IFFs 2 instructions */

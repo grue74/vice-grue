@@ -34,6 +34,11 @@
 /* One system cycle while the Z80 has the bus */
 int c128cpusc_z80_cycle(int *ba_late);
 
+/* What a snapshot needs besides the common modules (c128memsnapshot.c) */
+struct snapshot_module_s;
+int c128cpusc_snapshot_write(struct snapshot_module_s *m);
+int c128cpusc_snapshot_read(struct snapshot_module_s *m);
+
 /* Connect the REU to the VIC-II's cycles */
 void c128cpusc_init(void);
 
