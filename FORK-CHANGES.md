@@ -2732,3 +2732,16 @@ Files: `src/arch/gtk3/widgets/statusbarspeedwidget.{c,h}`
   every reset (soft or hard), stops in pause, runs faster in warp mode, and the
   CPU turbo doesn't change it. Loading a snapshot brings back the snapshot's time.
 - The status bar is a few pixels taller (9 in x64sc, 17 in VSID on Linux).
+
+## 44. x128: LXA and ANE opcodes as on a real C128
+
+Files: `src/c128/c128cpu.c`
+
+- x128 had its own versions of these two undocumented opcodes: LXA (`$AB`) without
+  the constant (`A & #n`), and ANE (`$8B`) with `$FF` at 1 MHz and `$EE` at 2 MHz.
+- Measured on a real PAL C128 (8502), 65536 tries each, in C128 and C64 mode, at
+  1 and 2 MHz: LXA always uses `$EE`, ANE `$EE` or `$EF` (bit 0 varies).
+- x128 now uses the opcodes of the common 6510 core, as x64 does: `$EE` for LXA and
+  `$EF` for ANE. `VICII/flibug/blackmail-ee` passes in C64 mode now.
+- Only one machine was measured. These opcodes are unstable, and another 8502 may
+  give something else.

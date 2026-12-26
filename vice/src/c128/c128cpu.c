@@ -155,28 +155,8 @@ static void memmap_mem_store_dummy(unsigned int addr, unsigned int value)
 #endif
 
 
-/* 8502 in fast mode always uses 0xee */
-#define ANE(value, pc_inc)                                              \
-    do {                                                                \
-        uint8_t tmp;                                                       \
-        if (vicii.fastmode != 0) {                                      \
-            tmp = ((reg_a_read | 0xee) & reg_x_read & ((uint8_t)(value))); \
-        } else {                                                        \
-            tmp = ((reg_a_read | 0xff) & reg_x_read & ((uint8_t)(value))); \
-        }                                                               \
-        reg_a_write(tmp);                                               \
-        LOCAL_SET_NZ(tmp);                                              \
-        INC_PC(pc_inc);                                                 \
-    } while (0)
-
-/* No OR takes place on 8502 */
-#define LXA(value, pc_inc)                           \
-    do {                                             \
-        uint8_t tmp = ((reg_a_read) & ((uint8_t)(value))); \
-        reg_x_write(tmp);                            \
-        reg_a_write(tmp);                            \
-        LOCAL_SET_NZ(tmp);                           \
-        INC_PC(pc_inc);                              \
-    } while (0)
+/* ANE and LXA are the ones of 6510core.c (constants $EF and $EE). A real 8502
+   (PAL C128) gave $EE for LXA in 65536 of 65536 tries, and $EE or $EF for ANE,
+   both at 1 and 2 MHz. */
 
 #include "../maincpu.c"
