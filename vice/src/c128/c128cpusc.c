@@ -162,10 +162,9 @@ static void run_z80(void)
     addr |= (LOAD(0xfffd) << 8);       \
     JUMP(addr);
 
-/* 8502: ANE and LXA as in c128cpu.c */
-#define ANE_MAGIC 0xff
-#define LXA_MAGIC 0x00
-#define LXA_RDY_MAGIC 0x00
+/* ANE and LXA use the constants of x64sc ($EF/$EE and $EE). A real 8502 (PAL
+   C128) gave $EE for LXA in 65536 of 65536 tries at 1 and 2 MHz, and $EE or $EF
+   for ANE. The old c128cpu.c has other values. */
 
 void c128cpusc_init(void)
 {

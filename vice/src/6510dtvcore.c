@@ -971,9 +971,7 @@ be found that works for both.
 FIXME: perhaps we really have to add some randomness to (some) bits
 */
 
-#ifndef ANE_MAGIC
 #define ANE_MAGIC       0xef
-#endif
 #define ANE_RDY_MAGIC   (0xee & ANE_MAGIC)
 
 #ifndef ANE_LOG_LEVEL
@@ -1428,10 +1426,8 @@ be found that works for both.
 FIXME: perhaps we really have to add some randomness to (some) bits
 */
 
-#ifndef LXA_MAGIC
 #define LXA_MAGIC       0xee    /* needs to be 0xee for wizball */
 #define LXA_RDY_MAGIC   0xee
-#endif
 
 #ifndef LXA_LOG_LEVEL
 #define LXA_LOG_LEVEL 0
