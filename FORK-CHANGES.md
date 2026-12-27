@@ -2923,3 +2923,22 @@ cycles apart or right after each other, and with 8 cases at 2 MHz:
 - 8563: R28 bit 5 reads as 1, and R37 as `$FF`.
 - Not emulated: what an access to R31 or R19 does to a running copy (the real chip mixes up its
   addresses). Here the copy is finished first.
+
+## 55. x128, x128sc: VDC registers that change its memory accesses
+
+File: `src/vdc/vdc-mem.c`
+
+R1, R25 and R36 counted from the next line on. Measured on the PAL C128 of section 53 with 36 tests
+(rows of 4, 8 and 16 lines, 40 to 80 columns, scrolling, registers changed just before a fill):
+
+- R1, R25, R27 and R36 count at once. If attributes are switched off, or bitmap mode on, the VDC
+  stops fetching them in the middle of a row.
+- The end of the display part and of a fetch is where a counter equals R1. A smaller R1 at the
+  wrong moment makes the VDC fetch on for hundreds of accesses.
+- With an address step per row (R27 not 0) a row's fetch takes about 5 accesses more. With 80
+  columns and attributes it needs a fifth line, and an access of the CPU can take 45 cycles longer.
+- A running fill can use the first free access of a row, before the fetch begins.
+- R16 (light pen row) is R4 + 1 in the lines of R5; it was 0.
+- Known differences: some fills with R27, and some just after a change of R1 or from bitmap to text
+  mode, end a line earlier or later than on the real chip (2 to 29 % of the fills in a test).
+  With R5 not 0 the emulated frame seems to be a line too long; that was so before.
