@@ -493,27 +493,16 @@ int vicii_cycle(void)
     vicii_draw_cycle();
 
     /* clear any collision registers as initiated by $d01e or $d01f reads */
-    if (vicii.viciie) {
-        /* done while drawing, see vicii-draw-cycle.c: collisions after it count as new */
-        if (vicii.clear_collisions & VICIIE_CLEAR_SS_NOW) {
+    /* done while drawing, see vicii-draw-cycle.c: collisions after it count as new */
+    if (vicii.clear_collisions) {
+        if (vicii.clear_collisions & VICII_CLEAR_SS_NOW) {
             can_sprite_sprite = 1;
         }
-        if (vicii.clear_collisions & VICIIE_CLEAR_SB_NOW) {
+        if (vicii.clear_collisions & VICII_CLEAR_SB_NOW) {
             can_sprite_background = 1;
         }
         /* reads in the cycle before this one: in the next */
-        vicii.clear_collisions = (uint8_t)((vicii.clear_collisions & (VICIIE_CLEAR_SS | VICIIE_CLEAR_SB)) << 2);
-    } else switch (vicii.clear_collisions) {
-        case 0x1e:
-            vicii.sprite_sprite_collisions = 0;
-            vicii.clear_collisions = 0;
-            break;
-        case 0x1f:
-            vicii.sprite_background_collisions = 0;
-            vicii.clear_collisions = 0;
-            break;
-        default:
-            break;
+        vicii.clear_collisions = (uint8_t)((vicii.clear_collisions & (VICII_CLEAR_SS | VICII_CLEAR_SB)) << 2);
     }
 
     /* Trigger collision IRQs */

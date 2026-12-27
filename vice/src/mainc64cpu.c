@@ -949,6 +949,28 @@ void maincpu_resync_limits(void)
 #endif
 
 /* This doesn't return. The thread will directly exit when requested. */
+/* Indexed addressing: the read before the high byte of the address is right. If BA
+   low stops the CPU in it, the address gets right in the meantime: when the bus is
+   free, the CPU reads the right address in this cycle too. So a register that a read
+   clears ($D01E, $D01F, $DC0D, $DD0D) is empty in the next one. (Measured with loads,
+   stores and read-modify-write instructions on a PAL C128 and two PAL C64s.) */
+static void load_dummy_indexed(unsigned int base, unsigned int index)
+{
+    unsigned int addr = ((base + index) & 0xff) | (base & 0xff00);
+
+    if (maincpu_ba_low_flags) {
+        CLOCK old_maincpu_clk = maincpu_clk;
+
+        CPU_READ_ADDR(addr);
+        check_ba();
+        if (maincpu_clk != old_maincpu_clk) {       /* (not with the CPU turbo) */
+            addr = (base + index) & 0xffff;
+        }
+    }
+    LOAD_DUMMY(addr);
+}
+#define LOAD_DUMMY_INDEXED(base, index) load_dummy_indexed((base), (index))
+
 void maincpu_mainloop(void)
 {
 #define ORIGIN_MEMSPACE (e_comp_space)

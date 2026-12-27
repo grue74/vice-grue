@@ -545,15 +545,11 @@ inline static uint8_t d01e_read(void)
     }
 
     vicii.regs[0x1e] = vicii.sprite_sprite_collisions;
-    if (vicii.viciie) {
-        if (vicii.clear_collisions & VICIIE_CLEAR_SS_NOW) {
-            /* second read in a row, see load_dummy_indexed() in c128cpusc.c */
-            vicii.regs[0x1e] = 0;
-        }
-        vicii.clear_collisions |= VICIIE_CLEAR_SS;
-    } else {
-        vicii.clear_collisions = 0x1e;
+    if (vicii.clear_collisions & VICII_CLEAR_SS_NOW) {
+        /* second read in a row, see load_dummy_indexed() in mainc64cpu.c */
+        vicii.regs[0x1e] = 0;
     }
+    vicii.clear_collisions |= VICII_CLEAR_SS;
     VICII_DEBUG_REGISTER(("Sprite-sprite collision mask: $%02X",
                           vicii.regs[0x1e]));
 
@@ -570,15 +566,11 @@ inline static uint8_t d01f_read(void)
     }
 
     vicii.regs[0x1f] = vicii.sprite_background_collisions;
-    if (vicii.viciie) {
-        if (vicii.clear_collisions & VICIIE_CLEAR_SB_NOW) {
-            /* second read in a row, see load_dummy_indexed() in c128cpusc.c */
-            vicii.regs[0x1f] = 0;
-        }
-        vicii.clear_collisions |= VICIIE_CLEAR_SB;
-    } else {
-        vicii.clear_collisions = 0x1f;
+    if (vicii.clear_collisions & VICII_CLEAR_SB_NOW) {
+        /* second read in a row, see load_dummy_indexed() in mainc64cpu.c */
+        vicii.regs[0x1f] = 0;
     }
+    vicii.clear_collisions |= VICII_CLEAR_SB;
     VICII_DEBUG_REGISTER(("Sprite-background collision mask: $%02X",
                           vicii.regs[0x1f]));
 

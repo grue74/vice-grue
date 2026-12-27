@@ -2768,8 +2768,7 @@ Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc
   Whether the C128 or the Ultimate makes the difference is not known. x64sc keeps its rules.
 - An interrupt right after `LD A,I` or `LD A,R` clears the Z80's P/V flag (x128 has this, too).
 - Sprite collisions: a read of `$D01E` or `$D01F` clears the register at pixel 4 of the second
-  cycle after it; collisions before that are lost, with their interrupt. (x64sc clears it a
-  cycle earlier; that was not measured on a C64.)
+  cycle after it; collisions before that are lost, with their interrupt. (x64sc: section 50.)
 - An instruction with a page crossing whose extra read is stopped by the VIC-IIe reads its
   register twice: `$D01E` or `$DC0D` is empty in the second read.
 - The light pen's X position (`$D013`) is that of the older VIC-II.
@@ -2781,8 +2780,8 @@ Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc
 - Measured on one PAL C128 with the 8502 at 1 and 2 MHz and with its Z80, with test programs
   that log CIA timers from many start cycles; REU with a 1541 Ultimate-II+ (corrected REU timing, see above), not a 17xx.
   About 5,000 random test programs in C64 mode, at 1 and 2 MHz, give the same results on it.
-  NTSC was not measured, and its timing at 2 MHz is known to be wrong: the demo NTSC128 shows
-  that the refresh cycles are elsewhere in the line. The VDC is the same as in x128, not cycle exact.
+  On an NTSC C128 the lost half cycles at 2 MHz were measured (one test program, 325 values):
+  the same as here. The demo NTSC128 still looks different; the reason isn't known. The VDC is the same as in x128, not cycle exact.
 - Settings are in the section `C128SC`, snapshots are only for x128sc.
 
 ## 46. x128: complete snapshots; REU transfer waiting for $FF00 in snapshots
@@ -2828,3 +2827,21 @@ Files: `src/c128/c128mem.c`
   swaps), it gets the RAM below. x128sc did this for the CIAs only. On a PAL C128 with a 1541
   Ultimate-II+ it is so for the whole area: VIC-IIe, SID, MMU, VDC, colour RAM, CIAs, `$DE00`.
 - x64sc keeps its rule (CIAs only, 85xx only): not measured on a C64.
+
+## 50. x64sc: sprite collision registers, page crossings held by the VIC-II
+
+Files: `src/viciisc/*`, `src/mainc64cpu.c`, `src/c128/c128cpusc.c`
+
+Two rules of x128sc (section 45) now apply to x64sc as well, and the collision rule to every
+emulator with this VIC-II code (xscpu64):
+
+- A read of `$D01E` or `$D01F` clears the register at pixel 4 of the second cycle after it, a
+  cycle later than before. Collisions before that are lost, with their interrupt.
+- If the VIC-II stops the CPU in the extra read of a page crossing, the register is read twice:
+  `$D01E`, `$D01F`, `$DC0D` or `$DD0D` is empty in the second read.
+- Measured with a test disk on two PAL C64s by Trurl (boards 250425 and 250407): both give the
+  results of the PAL C128 in the 900 cases for these rules; x64sc had 33 of them wrong. Now x64sc
+  agrees with both in 1,619 of the disk's 1,620 cases. The 250407 behaves like a 6569R1: with that
+  model set, its light pen interrupt agrees, too. An 8565 was not measured.
+- VICE's test program `spritevssprite` passes now.
+- Snapshots of older versions still load.

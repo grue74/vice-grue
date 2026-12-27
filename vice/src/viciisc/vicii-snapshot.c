@@ -296,6 +296,13 @@ int vicii_snapshot_read_module(snapshot_t *s)
         goto fail;
     }
 
+    /* older snapshots: the number of the register that was read */
+    if (vicii.clear_collisions == 0x1e) {
+        vicii.clear_collisions = VICII_CLEAR_SS;
+    } else if (vicii.clear_collisions == 0x1f) {
+        vicii.clear_collisions = VICII_CLEAR_SB;
+    }
+
     mem_color_ram_from_snapshot(color_ram);
     vicii.fastmode = vicii.viciie ? vicii.regs[0x30] & 1 : 0;
     vicii.testmode = vicii.viciie ? vicii.regs[0x30] & 2 : 0;

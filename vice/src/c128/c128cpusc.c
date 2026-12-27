@@ -608,24 +608,4 @@ void c128cpusc_init(void)
 
 #define HAVE_Z80_REGS
 
-/* Indexed addressing: the read before the high byte of the address is right. If BA
-   low stops the 8502 in it, the address gets right in the meantime: when the bus is
-   free, the CPU reads the right address in this cycle too. So a register that a read
-   clears ($D01E, $D01F, $DC0D, $DD0D) is empty in the next one. (Measured on a PAL
-   C128 with loads, stores and read-modify-write instructions.) */
-static void load_dummy_indexed(unsigned int base, unsigned int index);
-#define LOAD_DUMMY_INDEXED(base, index) load_dummy_indexed((base), (index))
-
 #include "../mainc64cpu.c"
-
-static void load_dummy_indexed(unsigned int base, unsigned int index)
-{
-    unsigned int addr = ((base + index) & 0xff) | (base & 0xff00);
-
-    if (maincpu_ba_low_flags) {
-        CPU_READ_ADDR(addr);
-        check_ba();
-        addr = (base + index) & 0xffff;
-    }
-    LOAD_DUMMY(addr);
-}

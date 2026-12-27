@@ -482,15 +482,15 @@ static DRAW_INLINE void update_sprite_xpos(void)
 
 
 
-/* A read of $d01e or $d01f clears the register. On the VIC-IIe this is at pixel 4 of
-   the second cycle after the read (measured on a PAL C128): collisions before that are
+/* A read of $d01e or $d01f clears the register at pixel 4 of the second cycle
+   after the read (measured on a PAL C128 and two PAL C64s): collisions before that are
    lost, and don't set the interrupt flag; those that go on set both again. */
-static DRAW_INLINE void clear_collisions_viciie(void)
+static DRAW_INLINE void clear_collisions(void)
 {
-    if (vicii.clear_collisions & VICIIE_CLEAR_SS_NOW) {
+    if (vicii.clear_collisions & VICII_CLEAR_SS_NOW) {
         vicii.sprite_sprite_collisions = 0;
     }
-    if (vicii.clear_collisions & VICIIE_CLEAR_SB_NOW) {
+    if (vicii.clear_collisions & VICII_CLEAR_SB_NOW) {
         vicii.sprite_background_collisions = 0;
     }
 }
@@ -535,8 +535,8 @@ static DRAW_INLINE void draw_sprites8(unsigned int cycle_flags)
         sprite_pending_bits = vicii.sprite_display_bits;
     }
     update_sprite_data(cycle_flags);
-    if (vicii.viciie) {
-        clear_collisions_viciie();
+    if (vicii.clear_collisions) {
+        clear_collisions();
     }
     trigger_sprites(xpos + 4, candidate_bits);
     draw_sprites(4);

@@ -361,7 +361,7 @@ REU transfers at 1 and 2 MHz.
 @end itemize
 
 The timing was measured on a PAL C128, the REU timing with the REU of a 1541
-Ultimate-II+. NTSC timing was not measured. @samp{x128sc} needs a faster computer
+Ultimate-II+. On NTSC only the 2 MHz mode was measured. @samp{x128sc} needs a faster computer
 than @samp{x128}. It takes the same options and ROMs, but it has its own
 section in the settings file (@samp{C128SC}), and the two can't load each
 other's snapshots. The 80 column VDC is the same in both; its timing is not

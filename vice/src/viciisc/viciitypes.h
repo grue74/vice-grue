@@ -166,12 +166,11 @@ struct vicii_s {
     uint8_t sprite_background_collisions;
 
     /* flag to signal collision clearing */
-    /* $1e or $1f: that register was read in the last cycle and gets cleared.
-       VIC-IIe: VICIIE_CLEAR_* bits, it takes a cycle more */
-#define VICIIE_CLEAR_SS     0x01    /* $d01e was read */
-#define VICIIE_CLEAR_SB     0x02    /* $d01f was read */
-#define VICIIE_CLEAR_SS_NOW 0x04    /* and in the cycle before */
-#define VICIIE_CLEAR_SB_NOW 0x08
+    /* VICII_CLEAR_* bits */
+#define VICII_CLEAR_SS     0x01    /* $d01e was read */
+#define VICII_CLEAR_SB     0x02    /* $d01f was read */
+#define VICII_CLEAR_SS_NOW 0x04    /* and in the cycle before */
+#define VICII_CLEAR_SB_NOW 0x08
     uint8_t clear_collisions;
 
     /* Flag: are we in idle state? */
