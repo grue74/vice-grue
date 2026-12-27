@@ -2817,5 +2817,14 @@ Three details were wrong, measured on a PAL C128 with 128K:
   RAM it goes to page 0/1 of bank 0.
 - x128's fast path to page 0 and 1 used bank 0 when the target page was in common RAM. Page 0
   is only common when the bottom is: with common RAM at the top, page 0 can be moved to `$1F000`.
-- Still open: `testprogs/c128/z80/mmu_zp_sp` (VICE bug 1825) fails as before. It writes to the
-  MMU with the Z80's `OUT` while the I/O area is switched off, which isn't measured yet.
+- Still open: `testprogs/c128/z80/mmu_zp_sp` (VICE bug 1825) fails as before; the
+  reason isn't known yet.
+
+## 49. x128sc: REU reads of the I/O area while the VIC-IIe takes the bus
+
+Files: `src/c128/c128mem.c`
+
+- When the REU reads `$D000`-`$DFFF` in a cycle in which BA has just gone low (it happens in
+  swaps), it gets the RAM below. x128sc did this for the CIAs only. On a PAL C128 with a 1541
+  Ultimate-II+ it is so for the whole area: VIC-IIe, SID, MMU, VDC, colour RAM, CIAs, `$DE00`.
+- x64sc keeps its rule (CIAs only, 85xx only): not measured on a C64.

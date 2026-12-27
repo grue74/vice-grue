@@ -1014,10 +1014,11 @@ uint8_t c128_mem_held_byte(uint16_t addr)
 
 /* A DMA read in a cycle with BA low, see mem_dma_read_ba_low() in c64memsc.c.
    A real PAL C128 in C64 mode reads the RAM below the CIAs too (reutiming2/e.prg
-   and e3.prg pass on it, e-m2.prg does not). */
+   and e3.prg pass on it, e-m2.prg does not), and the RAM below everything else from
+   $D000 to $DFFF: VIC-II, SID, VDC, colour RAM, $DE00 (c128hw/iobalow.asm). */
 uint8_t c128_mem_dma_read_ba_low(uint16_t addr)
 {
-    if ((addr & 0xfe00) == 0xdc00 && c128_mem_io_visible() && vicii_ba_low_hides_io()) {
+    if ((addr & 0xf000) == 0xd000 && c128_mem_io_visible() && vicii_ba_low_hides_io()) {
         return dma_bank[addr];
     }
     return mem_dma_read(addr);
