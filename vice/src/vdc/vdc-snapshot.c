@@ -279,6 +279,10 @@ int vdc_snapshot_read_module(snapshot_t *s)
     /* Re-enable interlace in the renderer if needed */
     vdc.raster.canvas->videoconfig->interlaced = (vdc.regs[8] & 1);
 
+    /* not in the snapshot: right again with the next frame */
+    vdc.pen_row = (uint8_t)vdc.row_counter;
+    vdc.pen_row_y = vdc.row_counter_y;
+
     /* the length of a line follows from the registers */
     vdc.xchars_total = vdc.regs[0] + 1;
     vdc_calculate_xsync();

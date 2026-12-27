@@ -2969,3 +2969,18 @@ Measured on the PAL C128 of section 53 with 18 modes: characters of 6 to 30 pixe
   characters of 30 pixels: the shortest ones take 295 cycles, 309 on the real chip. The mean is right.
 - Loading a snapshot sets the length of the line again.
 - A line is at least 128 pixels, so that a wrong value can't stall the emulator.
+
+## 58. x128, x128sc: the light pen's row with smooth scrolling
+
+Files: `src/vdc/vdc.c`, `src/vdc/vdc-mem.c`, `src/vdc/vdc-snapshot.c`, `src/vdc/vdctypes.h`
+
+Measured on the PAL C128 of section 53 with nine settings of R24, R9, R6, R25, R27 and interlace.
+
+- R16 shows the row of the scrolled picture: the counter begins each frame with R24's scroll, so the
+  first row is that much shorter, and the lines left at the end of the frame are one more row.
+  It showed the row without the scroll before.
+- With a scroll larger than R9 the first row lasts until the line counter wraps at 32.
+- The rows were fetched on the right line before, and the waiting times agree.
+- Also measured, no change needed: R6 = 0, 1, R4 + 1 and more than that, blanking with R34 and R35,
+  R7 larger than R4 (no sync).
+- Not emulated: with R1 = 0 or 1 the real R16 stayed at 26 (R6 was 25). R17 counts as usual.

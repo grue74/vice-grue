@@ -233,6 +233,11 @@ struct vdc_s {
     /* height of the vsync pulse in raster lines, this varies by video standard/video mode */
     unsigned int vsync_height;
 
+    /* The row counter that the light pen register shows, and its line counter: they begin a frame with the smooth
+       scroll of reg#24, so they count the rows of the scrolled picture */
+    uint8_t pen_row;
+    unsigned int pen_row_y;
+
     /* Row counter used by drawing code. Separate from row_counter above because the drawing can be asynch with the main video signal */
     unsigned int draw_counter;
 
@@ -282,6 +287,8 @@ void vdc_update_memory_ptrs(unsigned int cycle);
 void vdc_update_video_mode(unsigned int cycle);
 void vdc_set_set_canvas_refresh(int enable);
 void vdc_calculate_xsync(void);
+void vdc_pen_row_start(uint8_t *row, unsigned int *y);
+void vdc_pen_row_next(uint8_t *row, unsigned int *y);
 void vdc_slots_new_line(CLOCK clk, unsigned int frac);
 void vdc_slots_reset(void);
 void vdc_slots_finish(void);

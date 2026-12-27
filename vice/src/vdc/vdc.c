@@ -488,9 +488,32 @@ static void vdc_set_video_mode(void)
  The old code assumed a mostly static screen and couldn't cope.
  The new code is intended to function a bit more like the VDC does internally
  (or at least how we think it does).. */
+/* The light pen's row and line at the start of a frame */
+void vdc_pen_row_start(uint8_t *row, unsigned int *y)
+{
+    *row = 0;
+    *y = vdc.regs[24] & 0x1F;
+    if (vdc.interlaced & vdc.frame_counter) {
+        *y = (*y + 1) % ((vdc.regs[9] & 0x1F) + 1);
+    }
+}
+
+/* The next line. If the scroll is larger than reg#9 the line counter wraps at 32 first (measured on an 8563) */
+void vdc_pen_row_next(uint8_t *row, unsigned int *y)
+{
+    if (*y == (vdc.regs[9] & 0x1Fu) || (*y + vdc.interlaced) == (vdc.regs[9] & 0x1Fu)) {
+        *y = ~(*y ^ vdc.regs[9]) & vdc.interlaced;
+        (*row)++;
+    } else {
+        *y = (*y + 1 + vdc.interlaced) & 0x1F;
+    }
+}
+
 static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
 {
     unsigned int i, j;
+
+    vdc_pen_row_next(&vdc.pen_row, &vdc.pen_row_y);
 
     /*  Video signal handling section ----------------------------------------------------------------------------------------------------------*/
     if (vdc.row_counter_latch) {    /* latch is set if the previous raster line was the last of its character row */
@@ -530,6 +553,7 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                 vdc.row_counter = 0;
                 /* we reset the raster line counter to 0, except if we are interlaced (==1) and on an odd frame */
                 vdc.row_counter_y = vdc.interlaced & vdc.frame_counter;
+                vdc_pen_row_start(&vdc.pen_row, &vdc.pen_row_y);
                 vdc.prime_draw = 1;
 
                 /* FIXME fall through catch in case the attribute pointers didn't latch. Probably not exactly what the chip does... */

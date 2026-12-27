@@ -416,32 +416,46 @@ void vdc_slots_reset(void)
     slots.first_slot = -1;
 }
 
+/* 1 if the frame is over so many lines after the current one */
+static int slots_frame_end(int lines)
+{
+    unsigned int y = vdc.row_counter_y + lines * (1 + vdc.interlaced);
+    unsigned int extra = vdc.regs[5] & 0x1f;
+
+    if (vdc.vert_fine_adj == 1) {
+        return y >= extra;
+    }
+    return vdc.vert_fine_adj == 0
+           && vdc.row_counter + (y > (vdc.regs[9] & 0x1fu) ? 1 : 0) > vdc.regs[4]
+           && (!extra || extra == (vdc.regs[9] & 0x1fu));
+}
+
 /* The light pen line (CIA 1 port B, bit 4). The VDC takes its position when it
    goes high again: the VIC-II does so when it goes low. */
 void vdc_set_light_pen(CLOCK clk, int low)
 {
-    int column, y, row;
+    int column, line, lines = 1;
+    uint8_t row;
+    unsigned int y;
 
     if (vdc.light_pen.line_low && !low) {
         machine_handle_pending_alarms(0);
         /* the VDC's columns begin 3.55 slots before those of the line here */
         column = (slots_position(clk) + 4 * 65536) >> 16;
-        y = vdc.row_counter_y + 1 + vdc.interlaced;
         if (column >= slots.total) {
             column -= slots.total;
-            y += 1 + vdc.interlaced;
+            lines++;
         }
-        row = (int)vdc.row_counter + (y > (vdc.regs[9] & 0x1f) ? 1 : 0);
-        if (vdc.vert_fine_adj == 1) {
-            /* the lines of R5 are one more row */
-            if (y >= (vdc.regs[5] & 0x1f)) {
-                row = 0;
+        row = vdc.pen_row;
+        y = vdc.pen_row_y;
+        for (line = 1; line <= lines; line++) {
+            if (slots_frame_end(line) && !(line > 1 && slots_frame_end(line - 1))) {
+                vdc_pen_row_start(&row, &y);
+            } else {
+                vdc_pen_row_next(&row, &y);
             }
-        } else if (vdc.vert_fine_adj == 0 && row > vdc.regs[4]
-                   && (!(vdc.regs[5] & 0x1f) || !((vdc.regs[5] ^ vdc.regs[9]) & 0x1f))) {
-            row = 0;
         }
-        vdc.regs[16] = (uint8_t)row;
+        vdc.regs[16] = row;
         vdc.regs[17] = (uint8_t)column;
         vdc.light_pen.triggered = 1;
     }
