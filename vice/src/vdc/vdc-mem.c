@@ -381,15 +381,21 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac)
     slots.slot = 0;
     slots.line_clk = clk;
     slots.line_frac = frac;
-    /* a double width character takes two character clocks */
-    slots.total = (vdc.regs[25] & 0x10) ? vdc.xchars_total / 2 : vdc.xchars_total;
+    slots.total = vdc.xchars_total;
     slots.per_cycle = (unsigned int)(((uint64_t)slots.total << 32) / per_line);
     slots.in_border = !(vdc.display_enable && vdc.draw_active);
     slots.display = slots.in_border ? 0 : vdc.regs[1];
     slots.refresh_from = vdc.regs[1];
     slots.free_from = vdc.regs[1] + refresh + slots.in_border;
 
-    if (vdc.draw_active && (vdc.draw_counter_y | vdc.interlaced) == vdc.interlaced) {
+    if (vdc.regs[1] >= slots.total) {
+        /* the line ends before the counter gets to R1: no display, refresh or fetch at all */
+        slots.in_border = 1;
+        slots.display = 0;
+        slots.refresh_from = slots.free_from = slots.total;
+        slots.fetch_wanted[0] = slots.fetch_wanted[1] = 0;
+        slots.fetch = -1;
+    } else if (vdc.draw_active && (vdc.draw_counter_y | vdc.interlaced) == vdc.interlaced) {
         /* the first line of a row: get the next one */
         if (vdc.regs[1]) {
             slots.new_row = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
@@ -420,10 +426,10 @@ void vdc_set_light_pen(CLOCK clk, int low)
         machine_handle_pending_alarms(0);
         /* the VDC's columns begin 3.55 slots before those of the line here */
         column = (slots_position(clk) + 4 * 65536) >> 16;
-        y = vdc.row_counter_y + 1;
+        y = vdc.row_counter_y + 1 + vdc.interlaced;
         if (column >= slots.total) {
             column -= slots.total;
-            y++;
+            y += 1 + vdc.interlaced;
         }
         row = (int)vdc.row_counter + (y > (vdc.regs[9] & 0x1f) ? 1 : 0);
         if (vdc.vert_fine_adj == 1) {
@@ -532,10 +538,8 @@ void vdc_store(uint16_t addr, uint8_t value)
     switch (vdc.update_reg) {
         case 0:                 /* R00  Horizontal total (characters + 1) */
             if (vdc.regs[0] != oldval) {
-                if (vdc.regs[0] >= 120 && vdc.regs[0] <= 127) {
-                    vdc.xchars_total = vdc.regs[0] + 1;
-                    vdc_calculate_xsync();
-                }
+                vdc.xchars_total = vdc.regs[0] + 1;
+                vdc_calculate_xsync();
                 vdc.update_geometry = 1;
             }
 #ifdef REG_DEBUG
@@ -683,6 +687,7 @@ void vdc_store(uint16_t addr, uint8_t value)
         case 22:                /* R22 Character Horizontal Size Control */
             /* TODO - changes to this register are real time, so need raster_changes() type call, but why bother... */
             vdc_calculate_charwidth();
+            vdc_calculate_xsync();
 #ifdef REG_DEBUG
             log_message(vdc.log, "REG 22 only partially supported!");
 #endif
@@ -750,6 +755,7 @@ void vdc_store(uint16_t addr, uint8_t value)
                 vdc.update_geometry = 1;
             }
             vdc_calculate_charwidth();
+            vdc_calculate_xsync();
 #ifdef REG_DEBUG
             log_message(vdc.log, "Video mode: %s.",
                         (vdc.regs[25] & 0x80) ? "bitmap" : "text");

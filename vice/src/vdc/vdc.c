@@ -400,6 +400,16 @@ void vdc_trigger_light_pen(CLOCK mclk)
     vdc.regs[17] = vdc.light_pen.x;
 }
 
+/* A line is reg#0 + 1 characters of the width in reg#22 (measured on an 8563 with 32 to 256 characters
+   of 6 to 30 pixels) */
+static double vdc_pixels_per_line(void)
+{
+    unsigned int pixels = vdc.xchars_total * vdc.charwidth;
+
+    /* less than about 8 cycles per line would only make the emulation slow */
+    return (double)((pixels < 128) ? 128 : pixels);
+}
+
 /* Calculate lightpen pulse time based on x/y */
 CLOCK vdc_lightpen_timing(int x, int y)
 {
@@ -407,7 +417,7 @@ CLOCK vdc_lightpen_timing(int x, int y)
 
     double vdc_cycles_per_line, host_cycles_per_second;
     host_cycles_per_second = (double)machine_get_cycles_per_second();
-    vdc_cycles_per_line = (double)(vdc.xchars_total) * 8.0
+    vdc_cycles_per_line = vdc_pixels_per_line()
                           * host_cycles_per_second / VDC_DOT_CLOCK;
 
     /* FIXME - this doesn't work properly.. */
@@ -611,17 +621,13 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
 
     /* Check if this is the last raster line of the current row, and latch so */
     if (vdc.vert_fine_adj) {    /* vertical fine adjust area has a different comparison */
-        if (vdc.interlaced) {   /* FIXME not measured */
-            if (vdc.row_counter_y == (vdc.regs[5] & 0x1F) || (vdc.row_counter_y + vdc.interlaced) == (vdc.regs[5] & 0x1F)) {
-                vdc.row_counter_latch = 1;
-            }
-        } else if (vdc.row_counter_y == (vdc.regs[9] & 0x1F)) {
+        if (vdc.row_counter_y == (vdc.regs[9] & 0x1F) || (vdc.row_counter_y + vdc.interlaced) == (vdc.regs[9] & 0x1F)) {
             /* reg#5 > reg#9: a row ends before the extra lines do, and the VDC misses the end of the frame.
                It goes on until the row counter wraps: 256 rows (measured on an 8563) */
             vdc.row_counter_latch = 1;
             vdc.vert_fine_adj = 2;
-        } else if (vdc.vert_fine_adj == 1 && vdc.row_counter_y + 1 == (vdc.regs[5] & 0x1F)) {
-            /* there are as many extra lines as reg#5 says */
+        } else if (vdc.vert_fine_adj == 1 && vdc.row_counter_y + 1 + vdc.interlaced >= (vdc.regs[5] & 0x1F)) {
+            /* there are as many extra lines as reg#5 says (interlaced: half of them) */
             vdc.row_counter_latch = 1;
         }
     } else {    /* normal case, compare with reg #9 */
@@ -874,7 +880,7 @@ void vdc_calculate_xsync(void)
 
     host_cycles_per_second = (double)machine_get_cycles_per_second();
 
-    vdc_cycles_per_line = (double)(vdc.xchars_total) * 8.0
+    vdc_cycles_per_line = vdc_pixels_per_line()
                           * host_cycles_per_second / VDC_DOT_CLOCK;
 
     vdc.xsync_increment = (unsigned int)(vdc_cycles_per_line * 65536);

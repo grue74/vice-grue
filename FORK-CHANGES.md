@@ -2898,8 +2898,7 @@ accesses, as measured on a PAL C128 (8563, 16 KB):
   the frame; a fill of 255 bytes takes 556 and 555.
 - A pulse on the light pen line (CIA 1 port B, bit 4) now puts the VDC's position into R16 and R17
   and sets `$D600` bit 6, when the line goes high again. Before, only a light pen device did that.
-- Not measured: other VDC revisions, the 8568 of the C128DCR, interlace, double width characters
-  and smooth scrolling. The picture is drawn as before.
+- Not measured: other VDC revisions and the 8568 of the C128DCR. The picture is drawn as before.
 
 ## 54. x128, x128sc: accesses while the VDC is busy
 
@@ -2952,5 +2951,21 @@ Measured on the PAL C128 of section 53 with ten settings of R4, R5 and R9:
 - R5 equal to R9: no more lines, as before.
 - R5 greater than R9: the VDC misses the end of the frame and goes on until its row counter wraps,
   256 rows in all (2,048 lines with rows of 8). Before, that gave a normal picture.
-- The KERNAL uses 0, so normal screens don't change. Interlace is as before, it was not measured,
-  and neither was the 8568.
+- The KERNAL uses 0, so normal screens don't change. The 8568 was not measured.
+
+## 57. x128, x128sc: length of the VDC's lines, interlace
+
+Files: `src/vdc/vdc.c`, `src/vdc/vdc-mem.c`, `src/vdc/vdc-snapshot.c`
+
+Measured on the PAL C128 of section 53 with 18 modes: characters of 6 to 30 pixels, lines of 32 to
+256 characters, double width and interlace.
+
+- A line is always R0 + 1 characters of the width in R22. Before, only R0 from 120 to 127 counted,
+  and a character was always 8 pixels: 40 column modes with R0 = 63 had the right length by luck,
+  because VICE left the 128 characters of the KERNAL.
+- If R1 is more than the line has room for, the VDC fetches nothing and is always ready.
+- Interlace: R5 gives half as many extra lines in each field, and the light pen's row is right.
+- The busy times of sections 53 to 55 agree in all these modes, except a fill with double width
+  characters of 30 pixels: the shortest ones take 295 cycles, 309 on the real chip. The mean is right.
+- Loading a snapshot sets the length of the line again.
+- A line is at least 128 pixels, so that a wrong value can't stall the emulator.
