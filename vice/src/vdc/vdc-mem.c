@@ -46,8 +46,6 @@
 #include "videoarch.h"
 #include "vdc-resources.h"
 
-static CLOCK vdc_status_clear_clock = 0;
-
 /*#define REG_DEBUG*/
 
 /* bitmask to set the unused bits in returned register values */
@@ -58,6 +56,193 @@ static const uint8_t regmask[38] = {
     0x00, 0x00, 0x00, 0x00, 0x0f, 0xE0, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0xF0, 0x3F
 };
+
+/* ------------------------------------------------------------------------- */
+/* The VDC's memory accesses, one per character clock ("slot"), measured on a
+   real PAL C128 (8563 R8/R9). Every line begins (where the vertical blank bit
+   of $D600 changes, too) with the slots of the display, R1 of them, in the
+   border they are free. Then come R36 refresh slots, and in the border one lost
+   slot. On the first line of a row the VDC begins to fetch the characters and
+   then the attributes of the next row: that takes all slots the display leaves,
+   except for 1 slot at the beginning and 2 at the end of the free part of each
+   line, which are lost, until it is ready. (The first row of the picture is
+   fetched in the first border line below it, there the display's slots are
+   free.) What is left is for the CPU: 1 slot for a byte read or written through
+   R31 (a write to R19 reads one as well) and for every byte of a fill, 2 for
+   every byte of a copy. Until that is done $D600 bit 7 is 0. A fill or copy
+   can't use the slot right after a fetch. */
+
+#define SLOT_NOT_READY  0x7fffffff
+#define SLOT_LATENCY    5       /* ready so many slots after the last one began */
+#define SLOT_PHASE      29491   /* the slots begin 0.45 slots after the line (in 1/65536) */
+
+static struct {
+    CLOCK line_clk;             /* the line began here... */
+    unsigned int line_frac;     /* ... and so many 1/65536 cycles later */
+    unsigned int per_cycle;     /* slots per cycle, * 65536 */
+    int total;                  /* slots in this line */
+    int display;                /* display slots in this line */
+    int refresh_from;           /* first refresh slot */
+    int free_from;              /* first slot after display and refresh */
+    int in_border;
+    int slot;                   /* next slot to give away */
+    int fetch_wanted[2];        /* characters, attributes of the next row */
+    int fetch_columns;
+    int fetch;                  /* what is being fetched: 0, 1, -1: nothing */
+    int fetch_left;
+    int fetch_tail;             /* 1: this is the slot after a fetch */
+    int cpu_block;              /* it is a fill or copy */
+    int cpu_left;               /* slots the CPU's access, fill or copy still needs */
+    int ready;                  /* $D600 bit 7 is set from this slot on */
+} slots;
+
+/* Give away the slots of this line up to (not including) `end' */
+static void slots_run(int end)
+{
+    int s;
+
+    if (end > slots.total) {
+        end = slots.total;
+    }
+    for (s = slots.slot; s < end; s++) {
+        if (!slots.cpu_left && slots.fetch < 0 && !slots.fetch_wanted[0] && !slots.fetch_wanted[1]) {
+            slots.fetch_tail = 0;
+            s = end;
+            break;
+        }
+        if (s < slots.display) {
+            s = slots.display - 1;
+            continue;
+        }
+        if (s >= slots.refresh_from && s < slots.free_from) {
+            continue;
+        }
+        if (slots.fetch < 0 && (slots.fetch_wanted[0] || slots.fetch_wanted[1])) {
+            slots.fetch = slots.fetch_wanted[0] ? 0 : 1;
+            slots.fetch_left = slots.fetch_columns;
+        }
+        if (slots.fetch >= 0) {
+            if ((s > slots.free_from && s < slots.total - 2)
+                || (slots.in_border && s < slots.refresh_from)) {
+                if (--slots.fetch_left <= 0) {
+                    slots.fetch_wanted[slots.fetch] = 0;
+                    slots.fetch = -1;
+                    slots.fetch_tail = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
+                }
+            }
+        } else if (slots.fetch_tail && slots.cpu_block) {
+            slots.fetch_tail = 0;
+        } else if (slots.cpu_left) {
+            slots.fetch_tail = 0;
+            if (--slots.cpu_left == 0) {
+                slots.ready = s + SLOT_LATENCY;
+            }
+        }
+    }
+    if (s > slots.slot) {
+        slots.slot = s;
+    }
+}
+
+/* Where in the line is the VDC at `clk'? In 1/65536 slots */
+static int slots_position(CLOCK clk)
+{
+    int64_t cycles = ((int64_t)(clk - slots.line_clk) << 16) - slots.line_frac;
+
+    return (int)((cycles * slots.per_cycle) >> 16) - SLOT_PHASE;
+}
+
+/* The CPU's access, fill or copy needs `count' slots from now on */
+static void slots_request(int count, int block)
+{
+    slots_run((slots_position(maincpu_clk) + 0xffff) >> 16);
+    slots.cpu_left = count;
+    slots.cpu_block = block;
+    slots.ready = SLOT_NOT_READY;
+}
+
+static int slots_ready(void)
+{
+    int position;
+
+    if (slots.cpu_left == 0 && slots.ready < 0) {
+        return 1;
+    }
+    position = slots_position(maincpu_clk);
+    slots_run(position >> 16);
+    return slots.cpu_left == 0 && position >= slots.ready * 65536;
+}
+
+/* A new raster line begins at `clk' + `frac' / 65536 */
+void vdc_slots_new_line(CLOCK clk, unsigned int frac)
+{
+    int refresh = vdc.regs[36] & 0x0f;
+    unsigned int per_line = vdc.xsync_increment ? vdc.xsync_increment : 1;
+
+    slots_run(slots.total);
+    if (slots.ready != SLOT_NOT_READY) {
+        slots.ready = (slots.ready >= slots.total) ? slots.ready - slots.total : -1;
+    }
+    slots.slot = 0;
+    slots.line_clk = clk;
+    slots.line_frac = frac;
+    /* a double width character takes two character clocks */
+    slots.total = (vdc.regs[25] & 0x10) ? vdc.xchars_total / 2 : vdc.xchars_total;
+    slots.per_cycle = (unsigned int)(((uint64_t)slots.total << 32) / per_line);
+    slots.in_border = !(vdc.display_enable && vdc.draw_active);
+    slots.display = slots.in_border ? 0 : vdc.regs[1];
+    slots.refresh_from = vdc.regs[1];
+    slots.free_from = vdc.regs[1] + refresh + slots.in_border;
+
+    if (vdc.draw_active && (vdc.draw_counter_y | vdc.interlaced) == vdc.interlaced) {
+        /* the first line of a row: get the next one */
+        slots.fetch_columns = vdc.regs[1];
+        if (slots.fetch_columns) {
+            if (!(vdc.regs[25] & 0x80)) {
+                slots.fetch_wanted[0] = 1;
+            }
+            if (vdc.regs[25] & 0x40) {
+                slots.fetch_wanted[1] = 1;
+            }
+        }
+    }
+}
+
+void vdc_slots_reset(void)
+{
+    memset(&slots, 0, sizeof(slots));
+    slots.fetch = -1;
+    slots.ready = -1;
+    slots.line_clk = maincpu_clk;
+}
+
+/* The light pen line (CIA 1 port B, bit 4). The VDC takes its position when it
+   goes high again: the VIC-II does so when it goes low. */
+void vdc_set_light_pen(CLOCK clk, int low)
+{
+    int column, y, row;
+
+    if (vdc.light_pen.line_low && !low) {
+        machine_handle_pending_alarms(0);
+        /* the VDC's columns begin 3.55 slots before those of the line here */
+        column = (slots_position(clk) + 4 * 65536) >> 16;
+        y = vdc.row_counter_y + 1;
+        if (column >= slots.total) {
+            column -= slots.total;
+            y++;
+        }
+        row = (int)vdc.row_counter + (y > (vdc.regs[9] & 0x1f) ? 1 : 0);
+        if (row > vdc.regs[4]) {
+            row = 0;
+        }
+        vdc.regs[16] = (uint8_t)row;
+        vdc.regs[17] = (uint8_t)column;
+        vdc.light_pen.triggered = 1;
+    }
+    vdc.light_pen.line_low = low;
+}
+
+/* ------------------------------------------------------------------------- */
 
 static void vdc_write_data(void)
 {
@@ -101,8 +286,7 @@ static void vdc_perform_fillcopy(void)
         vdc.regs[31] = vdc_ram_read(ptr2 - 1);
         vdc.regs[32] = (ptr2 >> 8) & 0xff;
         vdc.regs[33] = ptr2 & 0xff;
-        /* Set the clock for when the vdc status will be clear after this operation */
-        vdc_status_clear_clock = maincpu_clk + (blklen*120/100);    /* Copies take longer than fills (below) */
+        slots_request(2 * blklen, 1);
     } else { /* FILL */
 #ifdef REG_DEBUG
         log_message(vdc.log, "Fill mem %04i, len %03i, data %02x",
@@ -111,8 +295,7 @@ static void vdc_perform_fillcopy(void)
         for (i = 0; i < blklen; i++) {
             vdc_ram_store((ptr + i), vdc.regs[31]);
         }
-        /* Set the clock for when the vdc status will be clear after this operation */
-        vdc_status_clear_clock = maincpu_clk + (blklen*66/100);
+        slots_request(blklen, 1);
     }
 
     ptr = ptr + blklen;
@@ -334,11 +517,9 @@ void vdc_store(uint16_t addr, uint8_t value)
         case 18:                /* R18/19 Update Address hi/lo */
         case 19:
             vdc.update_adr = ((vdc.regs[18] << 8) | vdc.regs[19]);
-            /* writing to 18/19 forces the vdc to go read its memory, which takes a while */
-            if (vdc.display_enable) {
-                vdc_status_clear_clock = maincpu_clk + 43;  /* The VDC is 'busier' when in the active display area */
-            } else {
-                vdc_status_clear_clock = maincpu_clk + 4;   /* And less busy in the top/bottom border */
+            /* writing to 19 makes the VDC read its memory, writing to 18 doesn't */
+            if (vdc.update_reg == 19) {
+                slots_request(1, 0);
             }
             break;
 
@@ -494,12 +675,7 @@ void vdc_store(uint16_t addr, uint8_t value)
 
         case 31:                /* Data for memory write */
             vdc_write_data();
-            /* Set the clock for when the vdc status will be clear after this operation */
-            if (vdc.display_enable) {
-                vdc_status_clear_clock = maincpu_clk + 43;  /* The VDC is 'busier' when in the active display area */
-            } else {
-                vdc_status_clear_clock = maincpu_clk + 4;   /* And less busy in the top/bottom border */
-            }
+            slots_request(1, 0);
             break;
 
         case 32:                /* R32/33 Block Start Address hi/lo */
@@ -548,12 +724,7 @@ uint8_t vdc_read(uint16_t addr)
             ptr = (1 + vdc.regs[19] + (vdc.regs[18] << 8));
             vdc.regs[18] = (ptr >> 8) & 0xff;
             vdc.regs[19] = ptr & 0xff;
-            /* Set the clock for when the vdc status will be clear after this operation */
-            if (vdc.display_enable) {
-                vdc_status_clear_clock = maincpu_clk + 43;  /* The VDC is 'busier' when in the active display area */
-            } else {
-                vdc_status_clear_clock = maincpu_clk + 4;   /* And less busy in the top/bottom border */
-            }
+            slots_request(1, 0);
             return retval;
         }
 
@@ -570,13 +741,9 @@ uint8_t vdc_read(uint16_t addr)
     } else { /* read $d600 (and mirrors $d602/4/6....$d6fe) */
         retval = vdc.revision;
 
-        /* Status ($80) is set when the VDC is ready for the next register access.
-           we use an (approximate) timer hack to see if it is ready yet. */
-        if (maincpu_clk > vdc_status_clear_clock) {
+        /* Status ($80) is set when the VDC is ready for the next register access. */
+        if (slots_ready()) {
             retval |= 0x80;
-        } else if (maincpu_clk + 10000 < vdc_status_clear_clock) {
-            /* safety check in case maincpu_clk overflows */
-            vdc_status_clear_clock = maincpu_clk;
         }
 
         /* Emulate lightpen flag. */
@@ -708,7 +875,7 @@ int vdc_dump(void)
     mon_out("\nLight Pen Triggered: ");
     mon_out(vdc.light_pen.triggered ? "Yes" : "No");
     mon_out("\nStatus         : ");
-    mon_out(maincpu_clk > vdc_status_clear_clock ? "Ready" : "Busy");
+    mon_out(slots_ready() ? "Ready" : "Busy");
     mon_out("\nActive Register: %d", vdc.update_reg);
     mon_out("\nAddress Mask   : $%04x",
             (unsigned int)vdc.vdc_address_mask);

@@ -2876,3 +2876,27 @@ Files: `src/c128/c128cpusc.c`, `src/c128/z80.c`, `src/mainc64cpu.c`
   timing of all its 208 tests now (one of them reads a byte that no chip drives). The NMI of a new
   CIA 2 is taken to be alike.
 - With old CIAs nothing changes: same timing as the first C128.
+
+## 53. x128, x128sc: when the VDC is busy, and its light pen registers
+
+Files: `src/vdc/vdc-mem.c`, `src/vdc/vdc.c`, `src/c128/c128cia1.c`
+
+`$D600` bit 7 (ready) came from a rough estimate: 43 cycles after an access in the picture, 4 in
+the border, and a fixed time per byte for fills and copies. Now it follows the VDC's memory
+accesses, as measured on a PAL C128 (8563, 16 KB):
+
+- One memory access per character clock. Every picture line begins with the accesses of the
+  display (R1 of them), then come the refresh accesses (R36).
+- On the first line of a row the VDC begins to fetch the characters and attributes of the next row.
+  With 80 columns and attributes that takes everything that is left for almost four lines: an
+  access of the CPU can take more than 230 cycles.
+- The CPU gets the rest: one access for a byte read or written through R31, for a write to R19 and
+  for each byte of a fill, two for each byte of a copy. Other registers and the write to R18 never
+  make the VDC busy.
+- R1, R25 (text or bitmap, attributes) and R36 count, as on the real chip.
+- 256 writes through R31 take 10,276 cycles on the real C128 and 10,270 in x128sc, on average over
+  the frame; a fill of 255 bytes takes 556 and 555.
+- A pulse on the light pen line (CIA 1 port B, bit 4) now puts the VDC's position into R16 and R17
+  and sets `$D600` bit 6, when the line goes high again. Before, only a light pen device did that.
+- Not measured: other VDC revisions, the 8568 of the C128DCR, interlace, double width characters,
+  smooth scrolling and accesses while the VDC is busy. The picture is drawn as before.

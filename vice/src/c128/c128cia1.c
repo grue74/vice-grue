@@ -47,6 +47,7 @@
 #include "maincpu.h"
 #include "types.h"
 #include "userport.h"
+#include "vdc.h"
 #include "vicii.h"
 
 #ifdef HAVE_MOUSE
@@ -136,6 +137,7 @@ static void cia1_internal_lightpen_check(uint8_t pa, uint8_t pb)
     m = val & pb & read_joyport_dig(JOYPORT_1);
 
     vicii_set_light_pen(maincpu_clk, !(m & 0x10));
+    vdc_set_light_pen(maincpu_clk, !(m & 0x10));
 }
 
 void cia1_check_lightpen(void)

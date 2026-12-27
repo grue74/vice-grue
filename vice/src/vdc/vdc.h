@@ -51,6 +51,7 @@ struct video_canvas_s *vdc_get_canvas(void);
 
 void vdc_reset(void);
 void vdc_trigger_light_pen(CLOCK mclk);
+void vdc_set_light_pen(CLOCK clk, int low);
 CLOCK vdc_lightpen_timing(int x, int y);
 void vdc_snapshot_prepare(void);
 void vdc_powerup(void);

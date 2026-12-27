@@ -276,6 +276,9 @@ int vdc_snapshot_read_module(snapshot_t *s)
     /* Re-enable interlace in the renderer if needed */
     vdc.raster.canvas->videoconfig->interlaced = (vdc.regs[8] & 1);
 
+    /* the memory slots are not in the snapshot: they are right again after a row */
+    vdc_slots_reset();
+
     /* Reset the draw alarm handler so the vdc doesn't freeze up due to a clock mismatch */
     alarm_set(vdc.raster_draw_alarm, maincpu_clk + qw);
 

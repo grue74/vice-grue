@@ -81,6 +81,7 @@ typedef enum vdc_video_mode_s vdc_video_mode_t;
 
 struct vdc_light_pen_s {
     int triggered;
+    int line_low;       /* state of the light pen line: 1 = low */
     int x, y;
 };
 typedef struct vdc_light_pen_s vdc_light_pen_t;
@@ -281,5 +282,7 @@ void vdc_update_memory_ptrs(unsigned int cycle);
 void vdc_update_video_mode(unsigned int cycle);
 void vdc_set_set_canvas_refresh(int enable);
 void vdc_calculate_xsync(void);
+void vdc_slots_new_line(CLOCK clk, unsigned int frac);
+void vdc_slots_reset(void);
 
 #endif

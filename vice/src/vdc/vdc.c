@@ -232,10 +232,12 @@ struct video_canvas_s *vdc_get_canvas(void)
 }
 
 
+/* the next line begins so many 1/65536 cycles after its alarm */
+static unsigned int next_line_accu = 0;
+
 static void vdc_set_next_alarm(CLOCK offset)
 {
     unsigned int next_alarm;
-    static unsigned int next_line_accu = 0;
 
     next_line_accu += vdc.xsync_increment;
     next_alarm = next_line_accu >> 16;
@@ -344,7 +346,8 @@ void vdc_reset(void)
     vdc.attribute_offset = 0;
     vdc.border_height = 59;
     vdc.bytes_per_char = 16;
-    vdc.light_pen.x = vdc.light_pen.y = vdc.light_pen.triggered = 0;
+    vdc.light_pen.x = vdc.light_pen.y = vdc.light_pen.triggered = vdc.light_pen.line_low = 0;
+    vdc_slots_reset();
 
     /* set reasonable defaults depending on video standard */
     resources_get_int("MachineVideoStandard", &video);
@@ -842,6 +845,8 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
         vdc.row_counter, vdc.row_counter_y, vdc.row_counter * ((vdc.regs[9] & 0x1fu)+1) + vdc.row_counter_y, vdc.row_counter, vdc.row_counter_y,
         vdc.draw_counter, vdc.draw_counter_y, vdc.raster.current_line, vdc.draw_active, vdc.vsync, vdc.mem_counter, vdc.bitmap_counter,
         (vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask, (vdc.screen_adr + vdc.bitmap_counter) & vdc.vdc_address_mask, vdc.frame_counter); */
+
+    vdc_slots_new_line(maincpu_clk - offset, next_line_accu);
 
     /* actually draw the current raster line */
     raster_line_emulate(&vdc.raster);
