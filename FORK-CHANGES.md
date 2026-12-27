@@ -2898,5 +2898,28 @@ accesses, as measured on a PAL C128 (8563, 16 KB):
   the frame; a fill of 255 bytes takes 556 and 555.
 - A pulse on the light pen line (CIA 1 port B, bit 4) now puts the VDC's position into R16 and R17
   and sets `$D600` bit 6, when the line goes high again. Before, only a light pen device did that.
-- Not measured: other VDC revisions, the 8568 of the C128DCR, interlace, double width characters,
-  smooth scrolling and accesses while the VDC is busy. The picture is drawn as before.
+- Not measured: other VDC revisions, the 8568 of the C128DCR, interlace, double width characters
+  and smooth scrolling. The picture is drawn as before.
+
+## 54. x128, x128sc: accesses while the VDC is busy
+
+Files: `src/vdc/vdc-mem.c`, `src/vdc/vdc-snapshot.c`, `src/vdc/vdctypes.h`
+
+An access, fill or copy took effect at once, so a program that doesn't wait for `$D600` bit 7
+worked in the emulator and failed on a C128. Now each byte is read or written when the VDC gives it
+its memory access. Measured on the PAL C128 of section 53 with 36 pairs of accesses, 13 to 76
+cycles apart or right after each other, and with 8 cases at 2 MHz:
+
+- A byte read through R31 was read in advance: after a write to R19, and after every access to R31
+  from the next address. A write to R18 alone doesn't change what R31 gives.
+- Two writes to R31, or two reads, while the first one still waits count as one: the first byte
+  written is lost, or the same byte is read twice. A read and a write only read in advance.
+- Changes of R18, R19, R24, R30 and R33 during a fill or copy work from the next byte on, and reads of
+  R18, R19 and R33 show how far it is. It ends when the number of bytes done is R30. A read or
+  write of R31 or R19 during a fill costs it a byte.
+- After a copy, R31 holds the last byte copied. After a write to R31 it can be read back.
+- Two accesses 2 cycles apart (2 MHz): the byte read in advance comes about 2 cycles after its
+  memory access, and a byte that gets its memory access at once is never seen as busy.
+- 8563: R28 bit 5 reads as 1, and R37 as `$FF`.
+- Not emulated: what an access to R31 or R19 does to a running copy (the real chip mixes up its
+  addresses). Here the copy is finished first.

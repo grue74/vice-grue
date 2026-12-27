@@ -284,5 +284,6 @@ void vdc_set_set_canvas_refresh(int enable);
 void vdc_calculate_xsync(void);
 void vdc_slots_new_line(CLOCK clk, unsigned int frac);
 void vdc_slots_reset(void);
+void vdc_slots_finish(void);
 
 #endif

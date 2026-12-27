@@ -110,6 +110,9 @@ int vdc_snapshot_write_module(snapshot_t *s)
     int i;
     snapshot_module_t *m;
 
+    /* a fill or access that still waits for memory slots is not in the snapshot */
+    vdc_slots_finish();
+
     m = snapshot_module_create (s, snap_module_name, SNAP_MAJOR, SNAP_MINOR);
     if (m == NULL) {
         return -1;
