@@ -426,10 +426,13 @@ void vdc_set_light_pen(CLOCK clk, int low)
             y++;
         }
         row = (int)vdc.row_counter + (y > (vdc.regs[9] & 0x1f) ? 1 : 0);
-        if (vdc.vert_fine_adj) {
+        if (vdc.vert_fine_adj == 1) {
             /* the lines of R5 are one more row */
-            row = (y > (vdc.regs[5] & 0x1f)) ? 0 : vdc.regs[4] + 1;
-        } else if (row > vdc.regs[4] && !(vdc.regs[5] & 0x1f)) {
+            if (y >= (vdc.regs[5] & 0x1f)) {
+                row = 0;
+            }
+        } else if (vdc.vert_fine_adj == 0 && row > vdc.regs[4]
+                   && (!(vdc.regs[5] & 0x1f) || !((vdc.regs[5] ^ vdc.regs[9]) & 0x1f))) {
             row = 0;
         }
         vdc.regs[16] = (uint8_t)row;

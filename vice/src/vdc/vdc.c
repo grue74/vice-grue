@@ -511,7 +511,9 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
 
         /* Check if we've hit past the last char row and we should restart
             FIXME comparison looks wrong, probably not a > ?    */
-        if (vdc.row_counter > (vdc.regs[4])) {
+        if (vdc.vert_fine_adj == 2 && vdc.row_counter < 256) {
+            /* the end of the frame was missed: nothing until the row counter wraps */
+        } else if (vdc.row_counter > (vdc.regs[4])) {
             /* FIXME handle vertical fine adjust (reg#5>0) a bit cleaner and handle edge cases */
             if (vdc.vert_fine_adj || (vdc.regs[5] & 0x1F) == 0 || (vdc.regs[5] & 0x1F) == (vdc.regs[9] & 0x1F)) {
                 vdc.vert_fine_adj = 0;
@@ -609,7 +611,17 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
 
     /* Check if this is the last raster line of the current row, and latch so */
     if (vdc.vert_fine_adj) {    /* vertical fine adjust area has a different comparison */
-        if (vdc.row_counter_y == (vdc.regs[5] & 0x1F) || (vdc.row_counter_y + vdc.interlaced) == (vdc.regs[5] & 0x1F)) {
+        if (vdc.interlaced) {   /* FIXME not measured */
+            if (vdc.row_counter_y == (vdc.regs[5] & 0x1F) || (vdc.row_counter_y + vdc.interlaced) == (vdc.regs[5] & 0x1F)) {
+                vdc.row_counter_latch = 1;
+            }
+        } else if (vdc.row_counter_y == (vdc.regs[9] & 0x1F)) {
+            /* reg#5 > reg#9: a row ends before the extra lines do, and the VDC misses the end of the frame.
+               It goes on until the row counter wraps: 256 rows (measured on an 8563) */
+            vdc.row_counter_latch = 1;
+            vdc.vert_fine_adj = 2;
+        } else if (vdc.vert_fine_adj == 1 && vdc.row_counter_y + 1 == (vdc.regs[5] & 0x1F)) {
+            /* there are as many extra lines as reg#5 says */
             vdc.row_counter_latch = 1;
         }
     } else {    /* normal case, compare with reg #9 */

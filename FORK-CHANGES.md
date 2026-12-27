@@ -2941,4 +2941,16 @@ R1, R25 and R36 counted from the next line on. Measured on the PAL C128 of secti
 - R16 (light pen row) is R4 + 1 in the lines of R5; it was 0.
 - Known differences: some fills with R27, and some just after a change of R1 or from bitmap to text
   mode, end a line earlier or later than on the real chip (2 to 29 % of the fills in a test).
-  With R5 not 0 the emulated frame seems to be a line too long; that was so before.
+
+## 56. x128, x128sc: length of the VDC's frame with R5
+
+Files: `src/vdc/vdc.c`, `src/vdc/vdc-mem.c`
+
+Measured on the PAL C128 of section 53 with ten settings of R4, R5 and R9:
+
+- R5 (vertical fine adjust) smaller than R9: the frame has R5 more lines. It had R5 + 1 more.
+- R5 equal to R9: no more lines, as before.
+- R5 greater than R9: the VDC misses the end of the frame and goes on until its row counter wraps,
+  256 rows in all (2,048 lines with rows of 8). Before, that gave a normal picture.
+- The KERNAL uses 0, so normal screens don't change. Interlace is as before, it was not measured,
+  and neither was the 8568.
