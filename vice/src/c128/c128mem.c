@@ -298,6 +298,13 @@ void c128_mem_set_mmu_zp_sp_shared(uint8_t val)
     c128_mem_mmu_zp_sp_shared = val;
 }
 
+/* The RAM bank for an access to the target page of page 0/1, which goes to page 0/1 itself. The shared RAM is
+   decided by the address of the access, not by page 0/1 (measured on a C128, mmupage.asm and mmupage2.asm). */
+static uint8_t c128_mem_mmu_target_bank(uint16_t address, uint8_t bank)
+{
+    return (address > top_shared_limit || address < bottom_shared_limit) ? 0 : bank;
+}
+
 /* returns 0x100 if normal read needs to be done, or <0x100 if the read was remapped */
 static uint16_t z80_mem_mmu_wrap_read_zero(uint16_t address)
 {
@@ -335,7 +342,7 @@ static uint16_t z80_mem_mmu_wrap_read_zero(uint16_t address)
     /* check if the address page is page 0 target and if it is current RAM, ifso replace addr with page 0 and bank 0 */
     } else if (addr_page == c128_mem_mmu_page_0 && c128_mem_mmu_page_0_target_ram) {
         addr_page = 0;
-        addr_bank = c128_mem_mmu_page_0_bank;
+        addr_bank = c128_mem_mmu_target_bank(address, c128_mem_mmu_page_0_bank);
         use_ram_only = 1;
     }
 
@@ -414,7 +421,7 @@ static uint16_t c128_mem_mmu_wrap_read(uint16_t address)
     /* check if the address page is page 1 target and if it is current RAM, ifso replace addr with page 1 and bank 0 */
     } else if (addr_page == c128_mem_mmu_page_1 && c128_mem_mmu_page_1_target_ram) {
         addr_page = 1;
-        addr_bank = c128_mem_mmu_page_1_bank;
+        addr_bank = c128_mem_mmu_target_bank(address, c128_mem_mmu_page_1_bank);
         use_ram_only = 1;
     /* check if the address page is page 0 and replace addr with mmu given page and bank */
     } else if (addr_page == 0) {
@@ -429,7 +436,7 @@ static uint16_t c128_mem_mmu_wrap_read(uint16_t address)
     /* check if the address page is page 0 target and if it is current RAM, ifso replace addr with page 0 and bank 0 */
     } else if (addr_page == c128_mem_mmu_page_0 && c128_mem_mmu_page_0_target_ram) {
         addr_page = 0;
-        addr_bank = c128_mem_mmu_page_0_bank;
+        addr_bank = c128_mem_mmu_target_bank(address, c128_mem_mmu_page_0_bank);
         use_ram_only = 1;
     }
 
@@ -495,7 +502,7 @@ static uint8_t z80_mem_mmu_wrap_store(uint16_t address, uint8_t value)
     /* check if the address page is page 1 target and if it is current RAM, ifso replace addr with page 1 and bank 0 */
     } else if (addr_page == c128_mem_mmu_page_1 && c128_mem_mmu_page_1_target_ram) {
         addr_page = 1;
-        addr_bank = c128_mem_mmu_page_1_bank;
+        addr_bank = c128_mem_mmu_target_bank(address, c128_mem_mmu_page_1_bank);
         use_ram_only = 1;
     /* check if the address page is page 0 and replace addr with mmu given page and bank */
     } else if (addr_page == 0) {
@@ -510,7 +517,7 @@ static uint8_t z80_mem_mmu_wrap_store(uint16_t address, uint8_t value)
     /* check if the address page is page 0 target and if it is current RAM, ifso replace addr with page 0 and bank 0 */
     } else if (addr_page == c128_mem_mmu_page_0 && c128_mem_mmu_page_0_target_ram) {
         addr_page = 0;
-        addr_bank = c128_mem_mmu_page_0_bank;
+        addr_bank = c128_mem_mmu_target_bank(address, c128_mem_mmu_page_0_bank);
         use_ram_only = 1;
     }
 

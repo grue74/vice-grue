@@ -2803,3 +2803,19 @@ Files: `src/c128/c128mem.c`
   filled for 224 of the MMU's 256 configurations. A program that selected RAM bank 3 made
   x128 and x128sc crash at its next opcode. The same loop is in official VICE.
 - Found with random test programs in C128 mode (`$FF00` configurations, banks, common areas).
+
+## 48. x128, x128sc: moved zero page and stack, and the RAM they change places with
+
+Files: `src/c128/c128mmu.c`, `src/c128/c128mem.c`
+
+When `$D507`-`$D50A` move page 0 or 1, an access to the target page goes to page 0/1 instead.
+Three details were wrong, measured on a PAL C128 with 128K:
+
+- The two pages only change places if the RAM bank in `$FF00` is the pointer's bank, and the MMU
+  compares both bank bits. Bank 2 is bank 0's RAM, but not the same bank for this.
+- Such an access follows the common RAM setting for the address the program uses: in common
+  RAM it goes to page 0/1 of bank 0.
+- x128's fast path to page 0 and 1 used bank 0 when the target page was in common RAM. Page 0
+  is only common when the bottom is: with common RAM at the top, page 0 can be moved to `$1F000`.
+- Still open: `testprogs/c128/z80/mmu_zp_sp` (VICE bug 1825) fails as before. It writes to the
+  MMU with the Z80's `OUT` while the I/O area is switched off, which isn't measured yet.

@@ -300,28 +300,32 @@ static void mmu_update_page01_pointers(void)
     /* (shared window has priority over P0H/P1H) */
     uint8_t page_zero_bank, page_one_bank, current_bank;
 
-    if (c128_full_banks) {
-        page_zero_bank = (mmu[0x8] & 0x3);
-        page_one_bank  = (mmu[0xa] & 0x3);
-        current_bank = ((mmu[0] >> 6) & 0x3);
-    } else {
-        page_zero_bank = (mmu[0x8] & 0x1);
-        page_one_bank  = (mmu[0xa] & 0x1);
-        current_bank = ((mmu[0] >> 6) & 0x1);
-    }
+    page_zero_bank = (mmu[0x8] & 0x3);
+    page_one_bank  = (mmu[0xa] & 0x3);
+    current_bank = ((mmu[0] >> 6) & 0x3);
 
+    /* An access to the target page goes to page 0/1 when the bank of the
+       configuration is the bank of the pointer. The MMU compares both bits,
+       also when there is no RAM in banks 2 and 3: bank 2 is bank 0's RAM, but
+       it is not the same bank here (measured on a 128K C128, mmupage2.asm). */
     c128_mem_set_mmu_page_0_target_ram(mmu_is_valid_ram(mmu[0x7], page_zero_bank, current_bank));
     c128_mem_set_mmu_page_1_target_ram(mmu_is_valid_ram(mmu[0x9], page_one_bank, current_bank));
+
+    if (!c128_full_banks) {
+        page_zero_bank &= 0x1;
+        page_one_bank &= 0x1;
+    }
 
     c128_mem_set_mmu_page_0_bank(page_zero_bank);
     c128_mem_set_mmu_page_1_bank(page_one_bank);
 
     c128_mem_set_mmu_zp_sp_shared(mmu_is_in_shared_ram(0));
 
-    if (mmu_is_in_shared_ram(mmu[0x7] << 8)) {
+    /* Shared RAM is decided by the address of the access ($00xx/$01xx), not by
+       where the pointer goes: page 0 can be in the shared part of bank 1
+       (measured on a C128, mmupage2.asm). */
+    if (mmu_is_in_shared_ram(0)) {
         page_zero_bank = 0;
-    }
-    if (mmu_is_in_shared_ram(mmu[0x9] << 8)) {
         page_one_bank = 0;
     }
     mem_page_zero = mem_ram + (page_zero_bank << 16) + (mmu[0x7] << 8);
