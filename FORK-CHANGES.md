@@ -2793,3 +2793,12 @@ Files: `src/c128/c128memsnapshot.c`, `src/c128/c128mmu.c`, `src/c128/z80.c`,
   Z80's registers. They are in a new module `C128EXTRA`; older snapshots still load.
 - A snapshot can be loaded while the other CPU is running.
 - All emulators with an REU: a transfer that waited for the write to `$FF00` was lost.
+
+## 47. x128: crash with RAM bank 3 (`$E0`-`$FF` in `$FF00`)
+
+Files: `src/c128/c128mem.c`
+
+- VICE's new table for opcode fetches (kernal traps, svn r46515, see section 16) was only
+  filled for 224 of the MMU's 256 configurations. A program that selected RAM bank 3 made
+  x128 and x128sc crash at its next opcode. The same loop is in official VICE.
+- Found with random test programs in C128 mode (`$FF00` configurations, banks, common areas).
