@@ -38,8 +38,9 @@
 void vicii_set_light_pen(CLOCK mclk, int state)
 {
     if (state) {
-        /* add offset depending on chip model (FIXME use proper variable) */
-        vicii.light_pen.x_extra_bits = (vicii.color_latency ? 2 : 1);
+        /* add offset depending on chip model (FIXME use proper variable);
+           the C128's 8566 was measured (c128hw/fuzz) */
+        vicii.light_pen.x_extra_bits = ((vicii.color_latency || vicii.viciie) ? 2 : 1);
         /* delay trigger by 1 clock */
         vicii.light_pen.trigger_cycle = mclk + 1;
     }

@@ -2749,6 +2749,7 @@ Files: `src/c128/c128cpu.c`
 ## 45. x128sc: a cycle exact C128 emulator
 
 Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc64cpu.c`,
+`src/6510dtvcore.c`,
 `src/z80core.c`, `src/c64/cart/reu.c`, `src/c128/Makefile.am`, `src/Makefile.am`
 
 - A new program beside x128, with the CPU and VIC-II code of x64sc. x128 stays as it was.
@@ -2765,14 +2766,22 @@ Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc
   of `REU/reutiming2/c3` on it is not the reference for a C64, so x128sc fails that test.
   Whether the C128 or the Ultimate makes the difference is not known. x64sc keeps its rules.
 - An interrupt right after `LD A,I` or `LD A,R` clears the Z80's P/V flag (x128 has this, too).
+- Sprite collisions: a read of `$D01E` or `$D01F` clears the register at pixel 4 of the second
+  cycle after it; collisions before that are lost, with their interrupt. (x64sc clears it a
+  cycle earlier; that was not measured on a C64.)
+- An instruction with a page crossing whose extra read is stopped by the VIC-IIe reads its
+  register twice: `$D01E` or `$DC0D` is empty in the second read.
+- The light pen's X position (`$D013`) is that of the older VIC-II.
 - Measured, but not emulated: a REU transfer started by the Z80 does not stop it on the real
   C128, the Z80 takes the transferred bytes for instructions (here the transfer waits for the
   8502). A test program that handed over to the Z80 with the 8502 at 2 MHz crashed the
   computer (here it works).
-- The rules are in the comments at the start of `c128cpusc.c` and in `z80.c`.
+- The rules are in the comments of `c128cpusc.c` and `z80.c`.
 - Measured on one PAL C128 with the 8502 at 1 and 2 MHz and with its Z80, with test programs
   that log CIA timers from many start cycles; REU with a 1541 Ultimate-II+, not a 17xx.
-  NTSC was not measured. The VDC is the same as in x128, not cycle exact.
+  About 5,000 random test programs in C64 mode, at 1 and 2 MHz, give the same results on it.
+  NTSC was not measured, and its timing at 2 MHz is known to be wrong: the demo NTSC128 shows
+  that the refresh cycles are elsewhere in the line. The VDC is the same as in x128, not cycle exact.
 - Settings are in the section `C128SC`, snapshots are only for x128sc.
 
 ## 46. x128: complete snapshots; REU transfer waiting for $FF00 in snapshots

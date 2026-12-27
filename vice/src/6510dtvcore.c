@@ -614,6 +614,12 @@
 /* Addressing modes.  For convenience, page boundary crossing cycles and
    ``idle'' memory reads are handled here as well. */
 
+/* The read before the high byte of base + index is right */
+#ifndef LOAD_DUMMY_INDEXED
+#define LOAD_DUMMY_INDEXED(base, index) \
+    LOAD_DUMMY((((base) + (index)) & 0xff) | ((base) & 0xff00))
+#endif
+
 #define GET_TEMP(dest) dest = new_value;
 
 #define GET_IMM(dest) dest = (uint8_t)(p1);
@@ -643,13 +649,13 @@
 
 #define INT_ABS_I_R(reg_i)                                     \
     if (!SKIP_CYCLE && ((((p2) & 0xff) + reg_i) > 0xff)) {     \
-        LOAD_DUMMY((((p2) + reg_i) & 0xff) | ((p2) & 0xff00)); \
+        LOAD_DUMMY_INDEXED(p2, reg_i);                         \
         CLK_INC();                                             \
     }
 
 #define INT_ABS_I_W(reg_i)                                     \
     if (!SKIP_CYCLE) {                                         \
-        LOAD_DUMMY((((p2) + reg_i) & 0xff) | ((p2) & 0xff00)); \
+        LOAD_DUMMY_INDEXED(p2, reg_i);                         \
         CLK_INC();                                             \
     }
 
@@ -796,7 +802,7 @@
     tmpa |= (LOAD_ZERO(p1 + 1) << 8);                          \
     CLK_INC();                                                 \
     if (!SKIP_CYCLE && ((((tmpa) & 0xff) + reg_y) > 0xff)) {   \
-        LOAD_DUMMY((tmpa & 0xff00) | ((tmpa + reg_y) & 0xff)); \
+        LOAD_DUMMY_INDEXED(tmpa, reg_y);                       \
         CLK_INC();                                             \
     }                                                          \
     addr = (tmpa + reg_y) & 0xffff;                            \
@@ -808,7 +814,7 @@
     tmpa |= (LOAD_ZERO(p1 + 1) << 8);                          \
     CLK_INC();                                                 \
     if (!SKIP_CYCLE) {                                         \
-        LOAD_DUMMY((tmpa & 0xff00) | ((tmpa + reg_y) & 0xff)); \
+        LOAD_DUMMY_INDEXED(tmpa, reg_y);                       \
         CLK_INC();                                             \
     }                                                          \
     addr = (tmpa + reg_y) & 0xffff;
