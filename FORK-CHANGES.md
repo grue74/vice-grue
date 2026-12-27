@@ -2920,8 +2920,7 @@ cycles apart or right after each other, and with 8 cases at 2 MHz:
 - Two accesses 2 cycles apart (2 MHz): the byte read in advance comes about 2 cycles after its
   memory access, and a byte that gets its memory access at once is never seen as busy.
 - 8563: R28 bit 5 reads as 1, and R37 as `$FF`.
-- Not emulated: what an access to R31 or R19 does to a running copy (the real chip mixes up its
-  addresses). Here the copy is finished first.
+- What an access to R31 or R19 does to a running copy: see section 59.
 
 ## 55. x128, x128sc: VDC registers that change its memory accesses
 
@@ -2984,3 +2983,23 @@ Measured on the PAL C128 of section 53 with nine settings of R24, R9, R6, R25, R
 - Also measured, no change needed: R6 = 0, 1, R4 + 1 and more than that, blanking with R34 and R35,
   R7 larger than R4 (no sync).
 - Not emulated: with R1 = 0 or 1 the real R16 stayed at 26 (R6 was 25). R17 counts as usual.
+
+## 59. x128, x128sc: accesses to the VDC's memory while a copy runs
+
+File: `src/vdc/vdc-mem.c`
+
+Measured on the PAL C128 of section 53: a copy of 36 bytes, disturbed 13 to 76 cycles after its start,
+768 samples with both target areas read back. Before, the emulator finished the copy first.
+
+- A copy reads and writes a byte in turn. An access to R31 in between puts the source and the target
+  address on the VDC's address bus at once, which gives source AND target.
+- If the copy would read next, the access is done at that address, and both addresses go on from there
+  together: the rest of the copy copies bytes to themselves.
+- If it would write next, it does so, but goes on reading at source AND target.
+- Data written to R31 while the copy puts a byte there is ANDed with it.
+- A write to R19 changes the source address to source AND new target if the copy would read next.
+  If it would write, the target address doesn't step on after that byte.
+- Reading R31 during a copy gives the byte that was read 5 slots before.
+- Known differences: in about 1 of 12 samples a copy stops one slot earlier or later in the line than on the real
+  chip, so the other of the two cases happens. In the picture, the second byte written after a disturbed
+  read is sometimes another value (the real chip has the last byte of the display there).

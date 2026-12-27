@@ -87,6 +87,7 @@ static const uint8_t regmask[38] = {
    to a running copy. Here the copy is finished before it.) */
 
 #define SLOT_NOT_READY  0x7fffffff
+#define SLOT_LONG_AGO   (-1000)
 
 #define CPU_NOTHING     0
 #define CPU_AHEAD       1       /* read in advance */
@@ -95,6 +96,9 @@ static const uint8_t regmask[38] = {
 #define CPU_BLOCK       4       /* fill or copy */
 
 #define SLOT_LATENCY    5       /* ready so many slots after the last one began */
+#define COPY_BYTES      3       /* bytes of a copy that are on their way to the CPU */
+#define COPY_TIED       2
+#define COPY_HIT_DELAY  1       /* an access disturbs a copy not before so many slots after the next one */
 #define SLOTS_STEP      5       /* more slots per row if R27 isn't 0 */
 #define SLOT_PHASE      29491   /* the slots begin 0.45 slots after the line (in 1/65536) */
 
@@ -116,7 +120,13 @@ static struct {
     int fetch_tail;             /* 1: this is the slot after a fetch */
     int cpu;                    /* what waits for a slot: CPU_... */
     int block_lost;             /* fill: the next slot is lost */
-    int block_write;            /* copy: a byte is read and has to be written */
+    int block_write;            /* copy: a byte is read and has to be written. COPY_TIED: see copy_slot() */
+    int copy_hit;               /* copy: an access of the CPU that disturbs it (CPU_...) */
+    int copy_hit_from;          /* the first slot where it does */
+    int copy_and;               /* copy: the next source address is disturbed */
+    int copy_read_slot;         /* copy: the last slot that read a byte */
+    int copy_slots[COPY_BYTES]; /* copy: the last bytes read, newest first: when they arrive, */
+    uint8_t copy_bytes[COPY_BYTES];     /* what */
     uint8_t block_count;        /* bytes done */
     uint8_t read_ahead;         /* what a read of R31 gets */
     uint8_t read_next;          /* the same from slot `read_slot' on */
@@ -140,9 +150,19 @@ static uint16_t next_address(int reg, int step)
 /* The byte a read of R31 gets, at slot `position' (in 1/65536) */
 static void read_ahead_update(int position)
 {
+    int i;
+
     if (slots.read_slot >= 0 && position >= slots.read_slot * 65536) {
         slots.read_ahead = slots.read_next;
         slots.read_slot = -1;
+    }
+    for (i = 0; i < COPY_BYTES; i++) {
+        if (slots.copy_slots[i] != SLOT_NOT_READY && position >= slots.copy_slots[i] * 65536) {
+            slots.read_ahead = slots.copy_bytes[i];
+            for (; i < COPY_BYTES; i++) {
+                slots.copy_slots[i] = SLOT_NOT_READY;
+            }
+        }
     }
 }
 
@@ -152,6 +172,79 @@ static void read_in_advance(uint16_t address, int s)
     read_ahead_update(s * 65536);
     slots.read_next = vdc_ram_read(address);
     slots.read_slot = s + SLOT_LATENCY;
+}
+
+/* No bytes of a copy are on their way to the CPU */
+static void copy_forget(void)
+{
+    int i;
+
+    for (i = 0; i < COPY_BYTES; i++) {
+        slots.copy_slots[i] = SLOT_NOT_READY;
+    }
+}
+
+/* A copy has read `value' in slot `s' */
+static void copy_got(uint8_t value, int s)
+{
+    int i;
+
+    read_ahead_update(s * 65536);
+    for (i = COPY_BYTES - 1; i > 0; i--) {
+        slots.copy_slots[i] = slots.copy_slots[i - 1];
+        slots.copy_bytes[i] = slots.copy_bytes[i - 1];
+    }
+    slots.copy_slots[0] = s + SLOT_LATENCY;
+    slots.copy_read_slot = s;
+    slots.copy_bytes[0] = vdc.regs[31] = value;
+}
+
+/* A copy gets slot `s': it reads and writes in turn. Returns 1 if a byte is done.
+   An access to R31, or a write to R19, while the copy runs puts both addresses on the VDC's address bus at once,
+   which gives source AND target (measured on an 8563):
+   - when the copy would read: the access is done at that address, and both addresses go on from there together.
+     The rest of the copy copies bytes to themselves. After a write to R19 only the source address is changed.
+   - when it would write: it does so, but the next source address is source AND target. After a write to R19
+     the target address doesn't step on, so the next byte overwrites this one. */
+static int copy_slot(int s)
+{
+    int hit = CPU_NOTHING;
+    uint16_t address;
+
+    if (slots.copy_hit && s >= slots.copy_hit_from) {
+        hit = slots.copy_hit;
+        slots.copy_hit = CPU_NOTHING;
+    }
+    if (slots.block_write) {
+        vdc_ram_store(next_address(18, (hit == CPU_AHEAD) ? 0 : 1), vdc.regs[31]);
+        if (slots.block_write == COPY_TIED) {
+            vdc.regs[32] = vdc.regs[18];
+            vdc.regs[33] = vdc.regs[19];
+        }
+        slots.block_write = 0;
+        slots.copy_and = (hit == CPU_READ || hit == CPU_WRITE);
+        return 1;
+    }
+    if (slots.copy_and || hit != CPU_NOTHING) {
+        vdc.regs[32] &= vdc.regs[18];
+        vdc.regs[33] &= vdc.regs[19];
+        slots.copy_and = 0;
+    }
+    address = next_address(32, 1);
+    if (hit == CPU_READ || hit == CPU_WRITE) {
+        if (hit == CPU_WRITE) {
+            vdc_ram_store(address, vdc.regs[31]);
+        } else {
+            copy_got(vdc_ram_read(address), s);
+        }
+        vdc.regs[18] = vdc.regs[32];
+        vdc.regs[19] = vdc.regs[33];
+        slots.block_write = COPY_TIED;
+        return 1;
+    }
+    copy_got(vdc_ram_read(address), s);
+    slots.block_write = 1;
+    return 0;
 }
 
 /* The CPU's access, fill or copy gets slot `s'. Returns 1 if it is done */
@@ -168,14 +261,10 @@ static int cpu_slot(int s)
             if (slots.block_lost) {
                 slots.block_lost = 0;
                 read_in_advance(next_address(18, 0), s);
-            } else if (slots.block_write) {
-                vdc_ram_store(next_address(18, 1), vdc.regs[31]);
-                slots.block_write = 0;
-            } else if (vdc.regs[24] & 0x80) {
-                vdc.regs[31] = slots.read_ahead = vdc_ram_read(next_address(32, 1));
-                slots.read_slot = -1;
-                slots.block_write = 1;
-                return 0;
+            } else if (slots.block_write || (vdc.regs[24] & 0x80)) {
+                if (!copy_slot(s)) {
+                    return 0;
+                }
             } else {
                 vdc_ram_store(next_address(18, 1), vdc.regs[31]);
             }
@@ -315,10 +404,7 @@ void vdc_slots_finish(void)
             slots.ready = -1;
         }
     }
-    if (slots.read_slot >= 0) {
-        slots.read_ahead = slots.read_next;
-        slots.read_slot = -1;
-    }
+    read_ahead_update(SLOT_NOT_READY);
 }
 
 /* The CPU asks for `what'. The old request is done as far as it is due */
@@ -331,8 +417,14 @@ static void slots_request(int what)
             slots.block_lost = (slots.cpu != CPU_NOTHING);
             slots.block_write = 0;
             slots.block_count = 0;
+            slots.copy_hit = CPU_NOTHING;
+            slots.copy_and = 0;
+            slots.copy_read_slot = SLOT_LONG_AGO;
             slots.cpu = CPU_BLOCK;
         }
+    } else if (slots.cpu == CPU_BLOCK && (vdc.regs[24] & 0x80)) {
+        slots.copy_hit = what;
+        slots.copy_hit_from = slots.slot + COPY_HIT_DELAY;
     } else if (slots.cpu == CPU_BLOCK) {
         slots.block_lost = 1;
     } else if (slots.cpu == CPU_NOTHING || slots.cpu == what) {
@@ -366,6 +458,7 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac)
 {
     int refresh = vdc.regs[36] & 0x0f;
     unsigned int per_line = vdc.xsync_increment ? vdc.xsync_increment : 1;
+    int i;
 
     slots_run(slots.total);
     if (slots.ready != SLOT_NOT_READY) {
@@ -376,6 +469,13 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac)
     } else {
         read_ahead_update(slots.total * 65536);
     }
+    for (i = 0; i < COPY_BYTES; i++) {
+        if (slots.copy_slots[i] != SLOT_NOT_READY) {
+            slots.copy_slots[i] -= slots.total;
+        }
+    }
+    slots.copy_read_slot = (slots.copy_read_slot == slots.total - 1) ? -1 : SLOT_LONG_AGO;
+    slots.copy_hit_from = (slots.copy_hit_from > slots.total) ? slots.copy_hit_from - slots.total : 0;
     slots.first_slot = -1;
     slots.new_row = 0;
     slots.slot = 0;
@@ -414,6 +514,8 @@ void vdc_slots_reset(void)
     slots.read_ahead = vdc_ram_read((uint16_t)((vdc.regs[18] << 8) | vdc.regs[19]));
     slots.read_slot = -1;
     slots.first_slot = -1;
+    slots.copy_read_slot = SLOT_LONG_AGO;
+    copy_forget();
 }
 
 /* 1 if the frame is over so many lines after the current one */
@@ -502,9 +604,6 @@ void vdc_store(uint16_t addr, uint8_t value)
         slots_new_width(vdc.update_reg, value);
     } else {
         slots_update();
-    }
-    if (slots.cpu == CPU_BLOCK && (vdc.regs[24] & 0x80) && (vdc.update_reg == 19 || vdc.update_reg == 31)) {
-        vdc_slots_finish();
     }
     oldval = vdc.regs[vdc.update_reg];
 
@@ -843,8 +942,13 @@ void vdc_store(uint16_t addr, uint8_t value)
             break;
 
         case 31:                /* Data for memory write */
+            if (slots.cpu == CPU_BLOCK && slots.copy_read_slot == slots.slot - 1) {
+                /* a copy puts a byte into this register at the same time: the result is both, ANDed */
+                vdc.regs[31] &= oldval;
+            }
             slots_request(CPU_WRITE);
             slots.read_ahead = value;
+            copy_forget();
             slots.read_slot = -1;
             break;
 
@@ -892,9 +996,6 @@ uint8_t vdc_read(uint16_t addr)
         if (vdc.update_reg == 31) {
             read_ahead_update(slots_position(maincpu_clk));
             retval = slots.read_ahead;
-            if (slots.cpu == CPU_BLOCK && (vdc.regs[24] & 0x80)) {
-                vdc_slots_finish();
-            }
             slots_request(CPU_READ);
             return retval;
         }
