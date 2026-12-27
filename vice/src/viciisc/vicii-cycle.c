@@ -506,11 +506,28 @@ int vicii_cycle(void)
     }
 
     /* Trigger collision IRQs */
-    if (can_sprite_sprite && vicii.sprite_sprite_collisions) {
-        vicii_irq_sscoll_set();
-    }
-    if (can_sprite_background && vicii.sprite_background_collisions) {
-        vicii_irq_sbcoll_set();
+    vicii.irq_late = 0;
+    if ((can_sprite_sprite && vicii.sprite_sprite_collisions)
+        || (can_sprite_background && vicii.sprite_background_collisions)) {
+        int old_irq_status = vicii.irq_status;
+        int new_flags = 0;
+
+        if (can_sprite_sprite && vicii.sprite_sprite_collisions) {
+            vicii_irq_sscoll_set();
+            new_flags |= 4;
+        }
+        if (can_sprite_background && vicii.sprite_background_collisions) {
+            vicii_irq_sbcoll_set();
+            new_flags |= 2;
+        }
+        /* If the collision is at the last pixel, a read of $d019 in this cycle has the
+           collision's bit, but on a 6569 not yet bit 7. Measured on three PAL C64s: late at
+           pixel 7, not at pixel 1 (2 to 6 weren't measured). Two 8565s and three 8566s
+           have both bits. */
+        if (vicii.color_latency && !vicii.viciie
+            && !(new_flags & vicii.early_collisions & vicii.regs[0x1a])) {
+            vicii.irq_late = vicii.irq_status & ~old_irq_status & 0x80;
+        }
     }
 
     /*

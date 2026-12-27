@@ -1288,6 +1288,7 @@ uint8_t cia_read_(cia_context_t *cia_context, uint16_t addr)
         case CIA_ICR:           /* Interrupt Control/Mask/Flag Register */
             {
                 uint8_t result = 0;
+                uint8_t hidden = 0;
 
                 CIAT_LOGIN(("read_icr: A rclk=%lu, rdi=%lu", rclk, cia_context->rdi));
 
@@ -1297,6 +1298,14 @@ uint8_t cia_read_(cia_context_t *cia_context, uint16_t addr)
                 cia_ifr_catchup(cia_context, rclk);
                 cia_ifr_current(cia_context, rclk, CIA_IFR_CURRENT);
 
+                /* New CIA: flags that a read in the cycle before this one has seen are
+                   still waiting to be cleared, but don't show again. (Measured on two PAL
+                   C64Cs: the VIC-II stopped the CPU in the extra read of a page crossing,
+                   which makes it read the register twice in a row.) They do show again if
+                   that read had bit 7, see CIA/dd0dtest, tests 18 and 19. */
+                if (cia_context->rdi == rclk - 1 && !(cia_context->last_read & CIA_IM_SET)) {
+                    hidden = (uint8_t)(cia_context->last_read & cia_context->ack_irqflags);
+                }
                 cia_context->rdi = rclk;
 
                 (cia_context->read_ciaicr)(cia_context);
@@ -1338,7 +1347,7 @@ uint8_t cia_read_(cia_context_t *cia_context, uint16_t addr)
                     cia_context->ifr_delay |= CIA_IRQ_ACK1;
                     cia_context->ifr_delay &= ~(CIA_IRQ_RAISE0);
                     cia_context->ifr_delay &= ~(CIA_IRQ_D7SET0);
-                    result = cia_context->irqflags;
+                    result = cia_context->irqflags & ~hidden;
                 } else {
                     cia_context->ifr_delay |= CIA_IRQ_ACK1;
                     cia_context->ifr_delay &= ~(CIA_IRQ_RAISE0);

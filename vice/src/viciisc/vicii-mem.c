@@ -532,7 +532,7 @@ inline static uint8_t d01112_read(uint16_t addr)
 
 inline static uint8_t d019_read(void)
 {
-    return vicii.irq_status | 0x70;
+    return (uint8_t)((vicii.irq_status & ~vicii.irq_late) | 0x70);
 }
 
 inline static uint8_t d01e_read(void)

@@ -118,8 +118,9 @@ int check_ba_low = 0;
 
 /* The CPU has seen an interrupt that comes in this cycle one CPU cycle earlier
    (x128sc at 2 MHz) */
-#ifndef INTERRUPT_SEEN_EARLY
-#define INTERRUPT_SEEN_EARLY() 0
+#ifndef IRQ_SEEN_EARLY
+#define IRQ_SEEN_EARLY() 0
+#define NMI_SEEN_EARLY() 0
 #endif
 
 inline static void interrupt_delay(void)
@@ -129,14 +130,14 @@ inline static void interrupt_delay(void)
     }
 
     if (maincpu_int_status->irq_clk <= maincpu_clk) {
-        if (INTERRUPT_SEEN_EARLY() && maincpu_int_status->irq_delay_cycles == 0) {
+        if (IRQ_SEEN_EARLY() && maincpu_int_status->irq_delay_cycles == 0) {
             maincpu_int_status->irq_delay_cycles++;
         }
         maincpu_int_status->irq_delay_cycles++;
     }
 
     if (maincpu_int_status->nmi_clk <= maincpu_clk) {
-        if (INTERRUPT_SEEN_EARLY() && maincpu_int_status->nmi_delay_cycles == 0) {
+        if (NMI_SEEN_EARLY() && maincpu_int_status->nmi_delay_cycles == 0) {
             maincpu_int_status->nmi_delay_cycles++;
         }
         maincpu_int_status->nmi_delay_cycles++;

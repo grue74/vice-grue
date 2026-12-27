@@ -116,6 +116,12 @@ struct vicii_s {
     /* Interrupt register.  */
     int irq_status;             /* = 0; */
 
+    /* 0x80 in a cycle in which bit 7 of $d019 can't be read yet, see vicii-cycle.c */
+    int irq_late;
+
+    /* sprite collisions before the last pixel of the cycle: interrupt bits as in $d019 */
+    int early_collisions;
+
     /* Line for raster compare IRQ.  */
     unsigned int raster_irq_line;
 

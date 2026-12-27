@@ -59,6 +59,9 @@ void vicii_irq_raster_set(CLOCK mclk)
 {
     vicii.irq_status |= 0x1;
     vicii_irq_set_line_clk(mclk);
+    if (vicii.regs[0x1a] & 0x1) {
+        vicii.irq_late = 0;
+    }
 }
 
 void vicii_irq_raster_clear(CLOCK mclk)

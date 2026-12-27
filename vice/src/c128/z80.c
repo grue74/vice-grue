@@ -557,8 +557,9 @@ static unsigned int pending_interrupts(interrupt_cpu_status_t *cpu_int_status, u
     if (interrupt_acknowledged) {
         return pending | IK_IRQ;
     }
-    /* an opcode that has been fetched is executed first; or the interrupt was too late */
-    if (opcode_fetched || cpu_int_status->irq_clk > ((z80_t_int - 2) >> 1)) {
+    /* an opcode that has been fetched is executed first; or the interrupt was too late
+       (one from a new CIA is half a cycle, 1 T, later than irq_clk) */
+    if (opcode_fetched || 2 * cpu_int_status->irq_clk + (c128cpusc_irq_is_late() ? 1 : 0) > z80_t_int - 2) {
         return pending & ~(unsigned int)IK_IRQ;
     }
     return pending;

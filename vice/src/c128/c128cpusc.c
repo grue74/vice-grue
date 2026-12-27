@@ -44,7 +44,10 @@
      is low in the first 2 MHz system cycle, the 8502 loses one CPU cycle.
    - An interrupt (IRQ or NMI) needs the same number of CPU cycles as at 1 MHz. If
      the 8502 did two cycles in the system cycle before, the second of them counts
-     already; not if it only waited there for an I/O access (fastirq.asm).
+     already; not if it only waited there for an I/O access (fastirq.asm). With a
+     new CIA (8521, 6526A) the second one does not count: at 1 MHz its interrupt
+     comes a cycle earlier than from an old one, but really it is only half a cycle.
+     (Measured on a PAL C128 with a new CIA 1; the NMI of CIA 2 is taken to be alike.)
    - A REU transfer runs at 1 MHz and doesn't wait for bad lines or sprites at
      2 MHz. It has the bus from the write that starts it: the 8502 stops at its
      next read, the first byte goes in the next system cycle, and the read is done
@@ -60,7 +63,9 @@
 
 #include "alarm.h"
 #include "c128cpusc.h"
+#include "c128.h"
 #include "c64turbo.h"
+#include "cia.h"
 #include "interrupt.h"
 #include "mainc64cpu.h"
 #include "maincpu.h"
@@ -174,7 +179,26 @@ static unsigned int cpu_read_addr = 0;
 #define CPU_READ_ADDR(addr) (cpu_read_addr = (unsigned int)(addr))
 #define CPU_BUS(value) (vicii.last_cpu_val = (value))
 
-#define INTERRUPT_SEEN_EARLY() (two_cycles_before && maincpu_turbo_cycle == 0)
+#define IRQ_SEEN_EARLY() (two_cycles_before && maincpu_turbo_cycle == 0 && !c128cpusc_irq_is_late())
+#define NMI_SEEN_EARLY() (two_cycles_before && maincpu_turbo_cycle == 0 && !nmi_is_late())
+
+/* The interrupt comes from a new CIA: half a cycle later than irq_clk tells */
+int c128cpusc_irq_is_late(void)
+{
+    cia_context_t *cia1 = machine_context.cia1;
+
+    return cia1->model != CIA_MODEL_6526
+           && (maincpu_int_status->pending_int[cia1->int_num] & IK_IRQ)
+           && !(maincpu_int_status->pending_int[vicii.int_num] & IK_IRQ);
+}
+
+static int nmi_is_late(void)
+{
+    cia_context_t *cia2 = machine_context.cia2;
+
+    return cia2->model != CIA_MODEL_6526
+           && (maincpu_int_status->pending_int[cia2->int_num] & IK_NMI);
+}
 
 /* The next system cycle */
 inline static void system_cycle(void)

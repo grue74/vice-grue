@@ -556,6 +556,8 @@ static DRAW_INLINE void draw_sprites8(unsigned int cycle_flags)
         update_sprite_mc_bits_6569();
     }
     sprite_halt_bits &= ~dma_cycle_2;
+    vicii.early_collisions = (vicii.sprite_background_collisions ? 2 : 0)
+                             | (vicii.sprite_sprite_collisions ? 4 : 0);
     trigger_sprites(xpos + 7, candidate_bits);
     draw_sprites(7);
 

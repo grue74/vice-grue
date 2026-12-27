@@ -2842,6 +2842,37 @@ emulator with this VIC-II code (xscpu64):
 - Measured with a test disk on two PAL C64s by Trurl (boards 250425 and 250407): both give the
   results of the PAL C128 in the 900 cases for these rules; x64sc had 33 of them wrong. Now x64sc
   agrees with both in 1,619 of the disk's 1,620 cases. The 250407 behaves like a 6569R1: with that
-  model set, its light pen interrupt agrees, too. An 8565 was not measured.
+  model set, its light pen interrupt agrees, too. For the newer chips see section 51.
 - VICE's test program `spritevssprite` passes now.
 - Snapshots of older versions still load.
+
+## 51. x64sc: reading the interrupt flags in two special cycles
+
+Files: `src/core/ciacore.c`, `src/viciisc/*`
+
+Found with the same test disk on five PAL C64s (boards 250425, 250407, SX-64 251102, two C64Cs
+250469 with an 8565 and new CIAs), run by Trurl:
+
+- New CIA (6526A, 8521), all emulators: a flag that a read of `$DC0D` or `$DD0D` has seen doesn't
+  show again in a read in the very next cycle. The CPU reads like that when the VIC-II stops it in
+  the extra read of a page crossing. If the first read has bit 7 (the interrupt is enabled), the
+  flag does show again, as before: VICE's `CIA/dd0dtest` expects that. The old CIA was right.
+- 6569: when a sprite collision comes at the last pixel of a cycle, a read of `$D019` in that
+  cycle has the collision's bit, but not yet bit 7. At pixel 1 it has both; pixels 2 to 6 were not
+  measured. On the 8565 and the 8566 both bits come together, as before.
+- x64sc now agrees with the three older machines in all 1,620 cases, and with the C64Cs in all but
+  those that read the light pen's X position.
+- The light pen's X position on the 8565 is as before (`$F1` in the test, as VICE's `lp-trigger`
+  expects it). One of the C64Cs gives `$F2`, like a 6569, the other gives both.
+
+## 52. x128sc: interrupts of a new CIA at 2 MHz and for the Z80
+
+Files: `src/c128/c128cpusc.c`, `src/c128/z80.c`, `src/mainc64cpu.c`
+
+- The interrupt of a new CIA (8521, 6526A) comes half a cycle earlier than that of an old one. The
+  CPU at 1 MHz sees that as a whole cycle, and so did x128sc at 2 MHz and with the Z80.
+- Measured with a test disk on a PAL C128 of Trurl (board 310381 rev 9). Its IRQs come as from a
+  new CIA 1 and its NMIs as from an old CIA 2; with `-cia1model 1 -cia2model 0` x128sc has the
+  timing of all its 208 tests now (one of them reads a byte that no chip drives). The NMI of a new
+  CIA 2 is taken to be alike.
+- With old CIAs nothing changes: same timing as the first C128.

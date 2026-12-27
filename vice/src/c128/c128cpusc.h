@@ -34,6 +34,9 @@
 /* One system cycle while the Z80 has the bus */
 int c128cpusc_z80_cycle(int *ba_late);
 
+/* The IRQ comes from a new CIA: half a cycle later than irq_clk tells */
+int c128cpusc_irq_is_late(void);
+
 /* What a snapshot needs besides the common modules (c128memsnapshot.c) */
 struct snapshot_module_s;
 int c128cpusc_snapshot_write(struct snapshot_module_s *m);
