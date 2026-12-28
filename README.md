@@ -1,5 +1,21 @@
 # vice-grue: a personal fork of VICE
 
+> [!IMPORTANT]
+> ## Do you have a real C64 or C128? Please help!
+>
+> The emulators in this fork are made from measurements of real machines, and
+> **your machine may be one that is still missing**. Run a test, send the
+> result:
+>
+> | You have | Please run | Time |
+> |---|---|---|
+> | **NTSC C128 or C128D** | [NTSC lock test](https://voidhole.com/~grue/x128sc/#ntsc) | 2 minutes |
+> | **C128DCR** (metal case) | [VDC test](https://voidhole.com/~grue/x128sc/#vdc) | 10 minutes |
+> | **Commodore REU** 1700, 1764 or 1750 | [REU test](https://voidhole.com/~grue/x128sc/#reu) | 5 to 12 minutes |
+> | **6581 SID chip** and a way to record sound | [SID chip test](https://voidhole.com/~grue/sidtest/) | 13 minutes |
+>
+> ### ➡️ [Get the C64 and C128 test disks](https://voidhole.com/~grue/x128sc/)
+
 ## About this fork (vice-grue)
 
 > **Formerly vice-gsync.** Same fork, new name since VICE 3.11: it does much
