@@ -49,6 +49,21 @@ measured so far, and the
 [player page](https://voidhole.com/~grue/sidtest/vsid.html) lets you listen
 to them all in VSID.
 
+### Help wanted: run a test disk on your C128 or REU
+
+x128sc and x64sc follow measurements of real machines, and some machines are
+still missing. If you have one of these, please run a small test on it:
+
+- an **NTSC C128 or C128D**
+- a **C128DCR** (metal case), PAL or NTSC, for its VDC (80 columns)
+- a **PAL C128DCR**, or a PAL C128 with two newer CIAs (8521 or 6526A)
+- a real Commodore **REU** (1700, 1764 or 1750), on a C64 or C128
+
+The disks, the instructions and an upload form are on the
+**[C64 and C128 test page](https://voidhole.com/~grue/x128sc/)**. The tests run
+by themselves and save their results. A C128 program that behaves differently
+in x128sc than on your real machine is just as welcome there.
+
 ### CPU use of the chip profiles
 
 The 6581 chip profiles are heavy on the CPU, and there is no easy way around
