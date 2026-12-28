@@ -313,6 +313,7 @@ void vicii_reset(void)
     vicii.testmode_delay = 0;
     vicii.line_counter_ran = 0;
     vicii.line_counter_skip = 0;
+    vicii.row_cut = 0;
     vicii.phi1_from_cpu = 0;
     vicii.phi2_from_cpu = 0;
     vicii.matrix_from_cpu = -1;

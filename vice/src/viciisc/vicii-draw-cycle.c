@@ -283,9 +283,10 @@ static DRAW_INLINE void draw_graphics8(unsigned int cycle_flags)
         gbuf_pipe0_reg = 0;
     }
 
-    /* Only update vbuf and cbuf registers in the display state. */
+    /* Only update vbuf and cbuf registers in the display state, or in the rest of a line
+       in which the test bit of the VIC-IIe has ended a text row. */
     if (vis_en && vicii.vborder == 0) {
-        if (!vicii.idle_state) {
+        if (!vicii.idle_state || vicii.row_cut) {
             vbuf_pipe0_reg = vicii.vbuf[dmli];
             cbuf_pipe0_reg = vicii.cbuf[dmli];
             dmli++;

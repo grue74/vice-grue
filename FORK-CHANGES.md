@@ -3006,19 +3006,21 @@ Measured on the PAL C128 of section 53: a copy of 36 bytes, disturbed 13 to 76 c
 
 ## 60. x128sc: the picture after the test bit of $D030
 
-File: `src/viciisc/vicii-cycle.c`
+Files: `src/viciisc/vicii-cycle.c`, `vicii-draw-cycle.c`, `vicii.c`, `viciitypes.h`
 
 Found with the demo "Risen from Oblivion" (Crest/Oxyron, VIC-II version): its last part rolled upwards and
-was garbled, and the painting part lost about every third frame. Both run the raster line counter with the
+was garbled, and the painting part lost about every third frame and had a thin black line. Both run the raster line counter with the
 test bit several times per frame. Measured on the PAL C128 of section 53.
 
 - The VIC-IIe makes bad lines on lines 48-247 only. x128sc ended this area only at the start of a line, so a
   counter that ran past line 247 in the middle of a line kept making bad lines up to line 0. They took
   cycles from the CPU, and the counter ran up to 6 lines too far.
 - Line 0 resets the row's base counter (VCBASE) only, not the counter itself (VC).
-- A text row that is still being drawn when the counter goes to 0 ends at cycle 58 of that line or cycle 14 of
-  the next one. Before, it went on and could move the next picture by one row.
+- A text row that is still being drawn when the counter reaches the last line (311) ends there at once, also in
+  the middle of a line: the chip reads $3FFF from then on. The rest of that line keeps the colours of the row's
+  characters; the lines after it are drawn as usual in idle state. Before, the row went on and could move the
+  next picture by one row. The demo has a pattern in $3FFF for this line.
 - Test program: `d030test` (C64 mode, PAL C128, about 45 seconds) checks 2,560 values recorded on the
   real C128. All are the same now; 1,065 were wrong before.
-- Known difference: the demo's painting part has a black line, 1 pixel high and about 20 characters
-  wide, that the real C128 does not show.
+- Two more programs read which byte of the bitmap is shown, with the sprite collision register, at up to 40
+  places of that line. All 1,280 and 3,072 values are the same as on the real C128. The colours were compared by eye with a picture of the real C128.
