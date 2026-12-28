@@ -275,7 +275,7 @@ struct vicii_s {
     /* The V switch of the PAL monitor, see vicii_pal_switch() */
     int pal_switch_known;
     unsigned int pal_switch;
-    unsigned int pal_switch_wrong;
+    int pal_switch_wrong;
     int pal_switch_last;
 
     /* VIC-IIe: the counter reached the last line in the middle of a text row. The

@@ -439,52 +439,71 @@ void vicii_update_memory_ptrs_external(void)
    more, and the monitor shows the colours with V inverted: red and green are swapped.
    "Risen from Oblivion" gets eleven new colours for its lower picture this way.
 
+   If the lines are wrong about as often as right, the monitor finds no colour signal that
+   it can use and switches the colour off. "It's Greyt" does this: its frames have 281
+   lines, so every other frame is wrong, and its picture has "16 grey tones instead of
+   colours".
+
    A PAL monitor averages the colours of each line with the line before, so a single wrong
-   line only gets paler. It keeps its normal colours here (the painting in the same demo).
+   line only gets paler. It keeps its normal colours here (the painting in the same demo). */
 
-   Returns 1 if the line that ends now has inverted colours. */
+/* How the colours of a line look, the number of the set of 16 colours in the palette, see
+   video_color_update_palette() */
+#define PAL_COLORS_NORMAL  0
+#define PAL_COLORS_SWAPPED 1
+#define PAL_COLORS_NONE    2
 
-/* So many wrong lines more than right ones make the monitor change its switch. Not
-   measured. The demo needs more than 89; its picture has 223 right lines after them. */
-#define PAL_SWITCH_LINES 156
+/* The share of the wrong lines, a running average. The time (four frames) and the limits
+   are not measured: "Risen from Oblivion" (0.29) must keep its colours, "It's Greyt" (0.5)
+   must lose them. */
+#define PAL_SWITCH_ONE   (1 << 24)
+#define PAL_SWITCH_LINES (4 * 312)
+#define PAL_SWITCH_LOW   (PAL_SWITCH_ONE / 10 * 4)
+#define PAL_SWITCH_HIGH  (PAL_SWITCH_ONE / 10 * 6)
 
+/* Returns the colours (PAL_COLORS_...) of the line that ends now. */
 static int vicii_pal_switch(void)
 {
     unsigned int chip = vicii.raster_line & 1;
     int last = vicii.pal_switch_last;
-
-    vicii.pal_switch_last = 0;
+    int wrong;
 
     if (!vicii.pal_switch_known) {
         vicii.pal_switch_known = 1;
         vicii.pal_switch = chip;
         vicii.pal_switch_wrong = 0;
-        return 0;
+        vicii.pal_switch_last = 0;
+        return PAL_COLORS_NORMAL;
     }
+
     vicii.pal_switch ^= 1;
-    if (vicii.pal_switch == chip) {
-        if (vicii.pal_switch_wrong > 0) {
-            vicii.pal_switch_wrong--;
-        }
-        return 0;
+    wrong = (vicii.pal_switch != chip);
+    vicii.pal_switch_wrong += ((wrong ? PAL_SWITCH_ONE : 0) - vicii.pal_switch_wrong) / PAL_SWITCH_LINES;
+
+    if (vicii.pal_switch_wrong > PAL_SWITCH_HIGH) {
+        /* the monitor changes its switch */
+        vicii.pal_switch ^= 1;
+        vicii.pal_switch_wrong = PAL_SWITCH_ONE - vicii.pal_switch_wrong;
+        wrong = !wrong;
     }
-    if (++vicii.pal_switch_wrong >= PAL_SWITCH_LINES) {
-        vicii.pal_switch_wrong = 0;
-        vicii.pal_switch = chip;
-        return 0;
+    vicii.pal_switch_last = wrong;
+
+    if (!vicii_resources.pal_switch_enabled) {
+        return PAL_COLORS_NORMAL;
     }
-    vicii.pal_switch_last = 1;
-    return last && vicii_resources.pal_switch_enabled;
+    if (vicii.pal_switch_wrong >= PAL_SWITCH_LOW) {
+        return PAL_COLORS_NONE;
+    }
+    return (wrong && last) ? PAL_COLORS_SWAPPED : PAL_COLORS_NORMAL;
 }
 
-/* The second set of 16 colours in the palette has V inverted, see
-   vicii_color_update_palette() */
-static void vicii_switch_colors(int on)
+/* Use another set of the 16 colours for the current line. */
+static void vicii_switch_colors(int set)
 {
     int i;
 
     for (i = 0; i < VICII_DRAW_BUFFER_SIZE; i++) {
-        vicii.dbuf[i] = (uint8_t)((vicii.dbuf[i] & 15) | (on ? 16 : 0));
+        vicii.dbuf[i] = (uint8_t)((vicii.dbuf[i] & 15) | (set << 4));
     }
 }
 
@@ -492,6 +511,8 @@ static void vicii_switch_colors(int on)
    of each line.  */
 void vicii_raster_draw_handler(void)
 {
+    int colors = PAL_COLORS_NORMAL;
+
 #if 0
     int in_visible_area;
 
@@ -507,10 +528,13 @@ void vicii_raster_draw_handler(void)
     }
 #endif
     /* PAL only: all PAL models have 312 lines */
-    if (machine_class == VICE_MACHINE_C128 && vicii.screen_height == 312 && vicii_pal_switch()) {
-        vicii_switch_colors(1);
+    if (machine_class == VICE_MACHINE_C128 && vicii.screen_height == 312) {
+        colors = vicii_pal_switch();
+    }
+    if (colors != PAL_COLORS_NORMAL) {
+        vicii_switch_colors(colors);
         raster_line_emulate(&vicii.raster);
-        vicii_switch_colors(0);
+        vicii_switch_colors(PAL_COLORS_NORMAL);
     } else {
         raster_line_emulate(&vicii.raster);
     }

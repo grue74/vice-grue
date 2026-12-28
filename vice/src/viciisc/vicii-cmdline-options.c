@@ -164,7 +164,7 @@ static const cmdline_option_t cmdline_options_c128[] =
 {
     { "-VICIIpalswitch", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
       NULL, NULL, "VICIIPALSwitch", (void *)1,
-      NULL, "Show swapped PAL colors where a program shifts the lines, like a simple monitor" },
+      NULL, "Show swapped or no PAL colors where a program shifts the lines, like a simple monitor" },
     { "+VICIIpalswitch", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
       NULL, NULL, "VICIIPALSwitch", (void *)0,
       NULL, "Show normal PAL colors where a program shifts the lines" },

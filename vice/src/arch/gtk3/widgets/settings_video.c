@@ -271,11 +271,11 @@ static GtkWidget *create_pal_switch_widget(void)
     GtkWidget *check;
 
     check = vice_gtk3_resource_check_button_new("VICIIPALSwitch",
-                                                "Swapped PAL colors on shifted lines");
+                                                "PAL monitor colors on shifted lines");
     gtk_widget_set_tooltip_text(check,
             "A program can shift the raster lines with $D030. A simple PAL monitor then"
             " shows red and green swapped, for example the lower picture at the end of"
-            " \"Risen from Oblivion\". Some monitors and video scalers show the normal"
+            " \"Risen from Oblivion\", or no color at all, as in \"It's Greyt\". Some monitors and video scalers show the normal"
             " colors.");
     return check;
 }

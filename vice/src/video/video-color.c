@@ -885,14 +885,21 @@ static palette_t *video_load_palette(const video_cbm_palette_t *p,
 }
 
 /* Add the colors again after the first `num' ones, with V (Cr) inverted: what a PAL
-   monitor shows on lines where its V switch is the wrong way round. */
+   monitor shows on lines where its V switch is the wrong way round. Then once more
+   without color: what it shows if it can't use the color signal at all. */
 static void video_ycbcr_add_pal_switched(video_ycbcr_palette_t *p, unsigned int num)
 {
     unsigned int i;
 
-    for (i = 0; i < num && num + i < p->num_entries; i++) {
+    if (p->num_entries < num * 3) {
+        return;
+    }
+    for (i = 0; i < num; i++) {
         p->entries[num + i] = p->entries[i];
         p->entries[num + i].cr = -p->entries[i].cr;
+        p->entries[num * 2 + i] = p->entries[i];
+        p->entries[num * 2 + i].cb = 0;
+        p->entries[num * 2 + i].cr = 0;
     }
 }
 
@@ -921,7 +928,7 @@ int video_color_update_palette(struct video_canvas_s *canvas)
 
 
     num = canvas->videoconfig->cbm_palette->num_entries;
-    total = canvas->videoconfig->pal_switch ? num * 2 : num;
+    total = canvas->videoconfig->pal_switch ? num * 3 : num;
 
     /*resources_get_int("MachineVideoStandard", &video);*/
     video = canvas->viewport->crt_type;
