@@ -452,6 +452,9 @@ typedef struct ui_statusbar_s {
     /** \brief  CPU turbo on/off checkbox (x64, x64sc) */
     GtkWidget *cputurbo_check;
 
+    /** \brief  VDC window open/closed checkbox (x128, x128sc) */
+    GtkWidget *vdc_check;
+
     /** \brief  Widget displaying CPU speed and FPS
      *
      * Also used to set refresh rate, CPU speed, pause, warp and adv-frame
@@ -1273,6 +1276,7 @@ static void destroy_statusbar_cb(GtkWidget *sb, gpointer index)
     bar->supercpu_jiffy_led = NULL;
     bar->cputurbo_led = NULL;
     bar->cputurbo_check = NULL;
+    bar->vdc_check = NULL;
     bar->speed = NULL;
     bar->msg = NULL;
     bar->record = NULL;
@@ -2570,6 +2574,56 @@ static GtkWidget *cputurbo_check_create(void)
     return check;
 }
 
+/** \brief  Handler for the 'toggled' event of the VDC window checkbox
+ *
+ * \param[in]   widget  checkbox triggering the event
+ * \param[in]   data    extra event data (unused)
+ */
+static void on_vdc_toggled(GtkWidget *widget, gpointer data)
+{
+    ui_vdc_window_open(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(widget)));
+}
+
+/** \brief  Create the VDC window checkbox
+ *
+ * \return  GtkCheckButton
+ */
+static GtkWidget *vdc_check_create(void)
+{
+    GtkWidget *check = gtk_check_button_new_with_label("VDC");
+
+    gtk_widget_set_can_focus(check, FALSE);
+    gtk_widget_set_halign(check, GTK_ALIGN_START);
+    gtk_widget_set_valign(check, GTK_ALIGN_START);
+    gtk_widget_set_hexpand(check, FALSE);
+    gtk_widget_set_vexpand(check, FALSE);
+    gtk_widget_set_tooltip_text(check,
+            "Open or close the VDC window (80 columns)."
+            " To have it open at every start: Settings, Display, VDC.");
+    gtk_widget_show_all(check);
+    g_signal_connect(check, "toggled", G_CALLBACK(on_vdc_toggled), NULL);
+    return check;
+}
+
+/** \brief  Show in the status bars if the VDC window is open
+ *
+ * \param[in]   open    VDC window is open
+ */
+void ui_statusbar_set_vdc_window_open(gboolean open)
+{
+    int i;
+
+    for (i = 0; i < MAX_STATUS_BARS; i++) {
+        GtkWidget *check = allocated_bars[i].vdc_check;
+
+        if (check != NULL) {
+            g_signal_handlers_block_by_func(check, G_CALLBACK(on_vdc_toggled), NULL);
+            gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(check), open);
+            g_signal_handlers_unblock_by_func(check, G_CALLBACK(on_vdc_toggled), NULL);
+        }
+    }
+}
+
 /** \brief  Callback for a click on the CPU turbo LED
  *
  * Opens the settings dialog at the CPU turbo page, like the drive
@@ -2899,6 +2953,13 @@ GtkWidget *ui_statusbar_create(int window_identity)
             gtk_widget_set_margin_start(allocated_bars[i].cputurbo_check, 8);
             gtk_grid_attach(GTK_GRID(checkboxes),
                             allocated_bars[i].cputurbo_check, 1, 0, 1, 1);
+        }
+        if (machine_class == VICE_MACHINE_C128) {
+            /* VDC window, next to "CRT" */
+            allocated_bars[i].vdc_check = vdc_check_create();
+            gtk_widget_set_margin_start(allocated_bars[i].vdc_check, 8);
+            gtk_grid_attach(GTK_GRID(checkboxes),
+                            allocated_bars[i].vdc_check, 1, 0, 1, 1);
         }
     }
 

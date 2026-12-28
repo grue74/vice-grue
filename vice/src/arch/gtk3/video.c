@@ -317,6 +317,10 @@ void video_canvas_refresh(struct video_canvas_s *canvas,
     if (console_mode || video_disabled_mode || !canvas) {
         return;
     }
+    if (canvas->event_box && !gtk_widget_get_realized(canvas->event_box)) {
+        /* C128: the VDC window hasn't been opened yet */
+        return;
+    }
 
     xi *= canvas->videoconfig->scalex;
     w *= canvas->videoconfig->scalex;

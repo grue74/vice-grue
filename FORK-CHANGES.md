@@ -3024,3 +3024,17 @@ test bit several times per frame. Measured on the PAL C128 of section 53.
   real C128. All are the same now; 1,065 were wrong before.
 - Two more programs read which byte of the bitmap is shown, with the sprite collision register, at up to 40
   places of that line. All 1,280 and 3,072 values are the same as on the real C128. The colours were compared by eye with a picture of the real C128.
+
+## 61. x128, x128sc: VDC window on demand
+
+Files: `src/arch/gtk3/ui.c`, `uistatusbar.c`, `c128ui.c`, `video.c`, `widgets/settings_video.c`,
+`src/c128/c128-resources.c`
+
+- `x128sc` (GTK3) starts without the VDC window (`C128HideVDC` is 1 by default there; `x128` still opens both).
+- A **VDC** checkbox on the status bar, next to "CRT", opens and closes the window at any time. It does not change
+  the setting.
+- Settings, video settings of the VDC: "Show the VDC window (80 columns)" is the setting for the next start, and
+  opens or closes the window at once. It replaces "Hide VDC display".
+- If the C128 starts with 80 columns (40/80 key), the window opens anyway.
+- The close button of the VDC window closes only that window. It quit the emulator before.
+- The window isn't created on the screen until it is opened, so it doesn't flash at start.

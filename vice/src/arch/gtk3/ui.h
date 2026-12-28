@@ -100,6 +100,7 @@ void ui_set_create_controls_widget_func(GtkWidget *(*func)(int));
 
 void ui_create_main_window(video_canvas_t *canvas);
 void ui_display_main_window(int index);
+void ui_vdc_window_open(gboolean open);
 void ui_destroy_main_window(int index);
 
 void ui_dispatch_events(void);

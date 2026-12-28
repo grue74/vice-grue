@@ -527,6 +527,10 @@ static int enter_monitor_while_paused = 0;
  */
 static int active_win_index = -1;
 
+/** \brief  Main windows that have been on the screen
+ */
+static gboolean window_displayed[NUM_WINDOWS];
+
 /** \brief  Function to handle files dropped on a main window
  */
 static int (*handle_dropped_files_func)(const char *) = NULL;
@@ -1125,7 +1129,7 @@ static void on_drag_data_received(GtkWidget        *widget,
 
 /** \brief  Handler for the 'delete-event' of a main window
  *
- * \param[in]   widget      window triggering the event (unused)
+ * \param[in]   widget      window triggering the event
  * \param[in]   event       event details (unused)
  * \param[in]   user_data   extra data for the event (unused)
  *
@@ -1135,6 +1139,15 @@ static gboolean on_delete_event(GtkWidget *widget,
                                 GdkEvent *event,
                                 gpointer user_data)
 {
+    GtkWidget *vicii = ui_resources.window_widget[PRIMARY_WINDOW];
+
+    if (machine_class == VICE_MACHINE_C128
+            && widget == ui_resources.window_widget[SECONDARY_WINDOW]
+            && vicii != NULL && gtk_widget_get_visible(vicii)) {
+        /* C128: this only closes the VDC window */
+        ui_vdc_window_open(FALSE);
+        return TRUE;
+    }
     ui_action_trigger(ACTION_QUIT);
     return TRUE;
 }
@@ -2637,13 +2650,11 @@ static void canvas_queue_redraw(GdkFrameClock *clock, video_canvas_t *canvas)
     canvas->renderer_backend->queue_redraw(clock, canvas);
 }
 
-/** \brief  Makes a main window visible once it's been initialized
+/** \brief  Shows a main window for the first time
  *
  * \param[in]   index   which window to display
- *
- * \sa      ui_resources_s::window_widget
  */
-void ui_display_main_window(int index)
+static void display_main_window(int index)
 {
     GtkWidget *window;
     GdkFrameClock *frame_clock;
@@ -2678,7 +2689,68 @@ void ui_display_main_window(int index)
         g_signal_connect_unlocked(frame_clock, "update", G_CALLBACK(canvas_queue_redraw), canvas);
         gdk_frame_clock_begin_updating(frame_clock);
     }
+    window_displayed[index] = TRUE;
+}
 
+/** \brief  Makes a main window visible once it's been initialized
+ *
+ * The VDC window of the C128 emulators stays closed if C128HideVDC is set,
+ * unless the C128 starts with 80 columns: then the picture is there.
+ *
+ * \param[in]   index   which window to display
+ *
+ * \sa      ui_resources_s::window_widget
+ */
+void ui_display_main_window(int index)
+{
+    if (machine_class == VICE_MACHINE_C128 && index == SECONDARY_WINDOW) {
+        int hide = 0;
+        int forty = 1;
+
+        resources_get_int("C128HideVDC", &hide);
+        resources_get_int("C128ColumnKey", &forty);
+        if (hide && forty) {
+            return;
+        }
+        ui_statusbar_set_vdc_window_open(TRUE);
+    }
+    display_main_window(index);
+}
+
+/** \brief  Open or close the VDC window of the C128 emulators
+ *
+ * The VDC is emulated in any case. This doesn't change the C128HideVDC
+ * resource, which is for the start of the emulator.
+ *
+ * \param[in]   open    open the window
+ */
+void ui_vdc_window_open(gboolean open)
+{
+    static gint xpos;
+    static gint ypos;
+    GtkWidget *vdc = ui_resources.window_widget[SECONDARY_WINDOW];
+    GtkWidget *vicii = ui_resources.window_widget[PRIMARY_WINDOW];
+
+    if (machine_class != VICE_MACHINE_C128 || vdc == NULL) {
+        return;
+    }
+    if (open != gtk_widget_get_visible(vdc)) {
+        if (!open) {
+            gtk_window_get_position(GTK_WINDOW(vdc), &xpos, &ypos);
+            gtk_widget_hide(vdc);
+            active_win_index = PRIMARY_WINDOW;
+            if (vicii != NULL) {
+                gtk_window_present(GTK_WINDOW(vicii));
+            }
+        } else if (!window_displayed[SECONDARY_WINDOW]) {
+            display_main_window(SECONDARY_WINDOW);
+        } else {
+            /* window managers forget the place of a hidden window */
+            gtk_window_move(GTK_WINDOW(vdc), xpos, ypos);
+            gtk_window_present(GTK_WINDOW(vdc));
+        }
+    }
+    ui_statusbar_set_vdc_window_open(open);
 }
 
 /** \brief  Destroy a main window
@@ -2703,8 +2775,8 @@ void ui_destroy_main_window(int index)
 
     /* Explicitly shut down the frame clock based rendering updates - not sure if necessary but cleaner. */
     canvas = ui_resources.canvas[index];
-    if (canvas->event_box) {
-        /* no canvas for vsid */
+    if (canvas->event_box && window_displayed[index]) {
+        /* no canvas for vsid, and the VDC window may never have been open */
         frame_clock = gdk_window_get_frame_clock(gtk_widget_get_window(window));
         gdk_frame_clock_end_updating(frame_clock);
     }

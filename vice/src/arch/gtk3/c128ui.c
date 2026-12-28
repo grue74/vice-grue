@@ -126,7 +126,6 @@ int c128ui_init(void)
 {
     GtkWidget *window;
     int        forty = 0;
-    int        hide_vdc = 0;
 
     machine_model_widget_getter(c128model_get);
     machine_model_widget_setter(c128model_set);
@@ -139,7 +138,8 @@ int c128ui_init(void)
     /* set model getter for the model settings dialog */
     settings_model_widget_set_model_func(c128model_get);
 
-    /* push VDC display to front depending on 40/80 key */
+    /* push VDC display to front depending on 40/80 key (with 80 columns the VDC window is
+     * always open here, see ui_display_main_window()) */
     resources_get_int("C128ColumnKey", &forty);
     if (forty) {
         window = ui_get_window_by_index(PRIMARY_WINDOW); /* VICIIe */
@@ -148,15 +148,6 @@ int c128ui_init(void)
     }
     if (window != NULL) {
         gtk_window_present(GTK_WINDOW(window));
-    }
-
-    /* Hide VDC window, ignoring the stuff before this */
-    resources_get_int("C128HideVDC", &hide_vdc);
-    if (hide_vdc) {
-        window = ui_get_window_by_index(SECONDARY_WINDOW); /* VDC */
-        if (window != NULL) {
-            gtk_widget_hide(window);
-        }
     }
 
     return 0;

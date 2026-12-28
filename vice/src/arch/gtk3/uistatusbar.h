@@ -48,6 +48,7 @@ gboolean ui_statusbar_set_visible_for_window(GtkWidget *window, gboolean visible
 gboolean ui_statusbar_crt_controls_enabled(GtkWidget *window);
 gboolean ui_statusbar_mixer_controls_enabled(GtkWidget *window);
 void ui_statusbar_recreate_crt_controls(void);
+void ui_statusbar_set_vdc_window_open(gboolean open);
 
 
 void ui_statusbar_set_kbd_debug_for_window(GtkWidget *window, gboolean state);

@@ -14981,7 +14981,10 @@ used to determine the tick frequency for the TOD clocks.
 
 @vindex C128HideVDC
 @item C128HideVDC
-Boolean to enable/disable the VDC display window.
+Boolean to start without the VDC display window (all interfaces). In the GTK3
+interface the @samp{VDC} checkbox on the status bar opens and closes it at any
+time, and it always opens if the C128 starts with 80 columns.
+(Default: 0; GTK3 @code{x128sc}: 1)
 
 @vindex DualWindow
 @item DualWindow

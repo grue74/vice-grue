@@ -638,6 +638,14 @@ static int set_c128_hide_vdc(int val, void *param)
     return 0;
 }
 
+/* The GTK3 x128sc starts without the VDC window: it is one click away on the status bar.
+   It opens by itself if the C128 starts with 80 columns. */
+#if defined(X128SC) && defined(USE_GTK3UI)
+#define HIDE_VDC_DEFAULT 1
+#else
+#define HIDE_VDC_DEFAULT 0
+#endif
+
 static const resource_string_t resources_string[] = {
     { "ChargenIntName", C128_CHARGEN_NAME, RES_EVENT_NO, NULL,
       &chargen_int_rom_name, set_chargen_int_rom_name, NULL },
@@ -715,7 +723,7 @@ static const resource_int_t resources_int[] = {
       (int *)&sid10_address_start, sid_set_sid10_address, NULL },
     { "C128FullBanks", 0, RES_EVENT_NO, NULL,
       (int *)&c128_full_banks, set_c128_full_banks, NULL },
-    { "C128HideVDC", 0, RES_EVENT_NO, NULL,
+    { "C128HideVDC", HIDE_VDC_DEFAULT, RES_EVENT_NO, NULL,
         &c128_hide_vdc, set_c128_hide_vdc, NULL },
     RESOURCE_INT_LIST_END
 };

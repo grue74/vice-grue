@@ -58,6 +58,7 @@
 
 #include "debug_gtk3.h"
 #include "machine.h"
+#include "resources.h"
 #include "ui.h"
 #include "uivideo.h"
 #include "vice_gtk3.h"
@@ -129,32 +130,21 @@ static void double_size_callback(GtkWidget *widget, gboolean state)
     }
 }
 
-/** \brief  Event handler for the 'Hide VDC Window' checkbox
+/** \brief  Event handler for the 'Show the VDC window' checkbox
  *
  * \param[in]   check   checkbutton triggering the event
  * \param[in]   data    settings dialog
  */
-static void on_hide_vdc_toggled(GtkWidget *check, gpointer data)
+static void on_show_vdc_toggled(GtkWidget *check, gpointer data)
 {
-    GtkWidget *window;
-    gboolean   hide;
+    gboolean show = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check));
 
-    hide = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check));
-    window = ui_get_window_by_index(SECONDARY_WINDOW);  /* VDC */
-    if (window != NULL) {
-        if (hide) {
-            /* close setting dialog on VDC window */
-            if (ui_get_main_window_index() == SECONDARY_WINDOW) {
-                gtk_window_close(GTK_WINDOW(data));
-            }
-            /* hide VDC window and show VICII window */
-            gtk_widget_hide(window);
-            window = ui_get_window_by_index(PRIMARY_WINDOW);    /* VICII */
-            gtk_window_present(GTK_WINDOW(window));
-        } else {
-            gtk_widget_show(window);
-        }
+    resources_set_int("C128HideVDC", !show);
+    if (!show && ui_get_main_window_index() == SECONDARY_WINDOW) {
+        /* close setting dialog on VDC window */
+        gtk_window_close(GTK_WINDOW(data));
     }
+    ui_vdc_window_open(show);
 }
 
 
@@ -371,7 +361,8 @@ static GtkWidget *create_layout(GtkWidget *parent, const char *chip, int index)
     GtkWidget *filter;
     GtkWidget *border;
     GtkWidget *misc;
-    GtkWidget *hide_vdc;
+    GtkWidget *show_vdc;
+    int        hide_vdc = 0;
     char       title[64];
     int        row = 0;
 
@@ -413,16 +404,20 @@ static GtkWidget *create_layout(GtkWidget *parent, const char *chip, int index)
     gtk_grid_attach(GTK_GRID(layout), misc, 2, row, 1, 1);
     row++;
 
-    /* Hide VDC checkbox (x128 only) */
+    /* Show VDC window checkbox (x128, x128sc) */
     if (machine_class == VICE_MACHINE_C128 && g_strcmp0(chip, "VDC") == 0) {
-        hide_vdc = vice_gtk3_resource_check_button_new("C128HideVDC",
-                                                       "Hide VDC display");
-        gtk_widget_set_margin_top(hide_vdc, 16);
-        g_signal_connect_unlocked(G_OBJECT(hide_vdc),
-                                  "toggled",
-                                  G_CALLBACK(on_hide_vdc_toggled),
-                                  (gpointer)parent);
-        gtk_grid_attach(GTK_GRID(layout), hide_vdc, 0, row, 3, 1);
+        resources_get_int("C128HideVDC", &hide_vdc);
+        show_vdc = gtk_check_button_new_with_label("Show the VDC window (80 columns)");
+        gtk_widget_set_tooltip_text(show_vdc,
+                "Also when the emulator starts, if the settings are saved."
+                " It always opens if the C128 starts with 80 columns.");
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(show_vdc), !hide_vdc);
+        gtk_widget_set_margin_top(show_vdc, 16);
+        g_signal_connect(G_OBJECT(show_vdc),
+                         "toggled",
+                         G_CALLBACK(on_show_vdc_toggled),
+                         (gpointer)parent);
+        gtk_grid_attach(GTK_GRID(layout), show_vdc, 0, row, 3, 1);
     }
     gtk_widget_show_all(layout);
     return layout;
