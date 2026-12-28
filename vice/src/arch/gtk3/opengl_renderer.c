@@ -424,6 +424,7 @@ static void vice_opengl_refresh_rect(video_canvas_t *canvas,
 
     video_canvas_render(canvas, backbuffer->pixel_data, w, h, xs, ys, xi, yi, backbuffer->width * 4);
     backbuffer->completed_time_ms = opengl_pacing_now_ms();
+    backbuffer->emulated_time_ms = vsync_get_emulated_ms();
 
     CANVAS_LOCK();
     if (context->render_thread) {
@@ -1361,9 +1362,8 @@ static bool beam_prepare(context_t *context)
  */
 static int beam_subframe_count(context_t *context)
 {
-    /* the nominal frame rate: the measured one jitters, the count must not */
-    double refresh = vsync_get_refresh_frequency();
-    double period_ms = refresh > 1.0 ? 1000.0 / refresh : context->pacing.period_ms;
+    /* the emulated frame length: the measured one jitters, the count must not */
+    double period_ms = context->pacing.frame_ms;
     int display_hz = context->pacing.display_hz;
     int subframes;
 
@@ -1711,6 +1711,7 @@ static void render(void *job_data, void *pool_data)
     double present_at_ms = 0.0;
     bool showing_repeat = false;
     double completed_ms = 0.0;
+    double emulated_ms = 0.0;
     unsigned int queued = 0;
     unsigned int dropped;
     double ready_ms;
@@ -1758,6 +1759,7 @@ static void render(void *job_data, void *pool_data)
     dropped = context->dropped_frames;
     if (backbuffer) {
         completed_ms = backbuffer->completed_time_ms;
+        emulated_ms = backbuffer->emulated_time_ms;
         queued = render_queue_length(context->render_queue);
     }
 
@@ -1784,7 +1786,8 @@ static void render(void *job_data, void *pool_data)
         && !vsync_get_warp_mode()) {
         double refresh = vsync_get_refresh_frequency();
         present_at_ms = opengl_pacing_schedule(&context->pacing, completed_ms, queued,
-            opengl_pacing_now_ms(), refresh > 1.0 ? 1000.0 / refresh : 20.0,
+            opengl_pacing_now_ms(),
+            opengl_pacing_frame_ms(&context->pacing, emulated_ms, refresh > 1.0 ? 1000.0 / refresh : 20.0),
             RENDER_QUEUE_MAX_BACKBUFFERS);
 #ifdef OPENGL_BEAM_SIM
         if (canvas->videoconfig->crt_beam_sim && !context->gl_context_is_legacy

@@ -49,6 +49,7 @@ void vsync_init(void (*hook)(void));
 void vsync_shutdown(void);
 void vsync_set_machine_parameter(double refresh_rate, long cycles);
 double vsync_get_refresh_frequency(void);
+double vsync_get_emulated_ms(void);
 void vsync_do_end_of_line(void);
 bool vsync_should_skip_frame(struct video_canvas_s *canvas);
 void vsync_do_vsync(struct video_canvas_s *c);

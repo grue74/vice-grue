@@ -47,6 +47,7 @@
 #include "resources.h"
 #include "ui.h"
 #include "uistatusbar.h"
+#include "vsync.h"
 
 #define CANVAS_LOCK() pthread_mutex_lock(&canvas->lock)
 #define CANVAS_UNLOCK() pthread_mutex_unlock(&canvas->lock)
@@ -311,6 +312,7 @@ static void vice_directx_refresh_rect(video_canvas_t *canvas,
 
     video_canvas_render(canvas, backbuffer->pixel_data, w, h, xs, ys, xi, yi, backbuffer->width * 4);
     backbuffer->completed_time_ms = vice_directx_now_ms();
+    backbuffer->emulated_time_ms = vsync_get_emulated_ms();
 
     CANVAS_LOCK();
     render_queue_enqueue_for_display(context->render_queue, backbuffer);

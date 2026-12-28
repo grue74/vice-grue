@@ -3038,3 +3038,18 @@ Files: `src/arch/gtk3/ui.c`, `uistatusbar.c`, `c128ui.c`, `video.c`, `widgets/se
 - If the C128 starts with 80 columns (40/80 key), the window opens anyway.
 - The close button of the VDC window closes only that window. It quit the emulator before.
 - The window isn't created on the screen until it is opened, so it doesn't flash at start.
+
+## 62. Frame pacing follows the length of the frames
+
+Files: `src/vsync.c`, `src/arch/gtk3/directx_renderer_impl.cc`, `directx_renderer.c`, `opengl_pacing.c`,
+`opengl_renderer.c`, `metal_renderer_macos.m`, `render_queue.h`, `tests/pacing_sim.c`
+
+- With VSync on, the frame pacing showed the frames at the normal rate of the machine (50.12 Hz on PAL). A program
+  can change it: parts of "Risen from Oblivion" (C128) run at 59.9 Hz and 49.2 Hz with the test bit of `$D030`. The
+  picture jittered there, and an interlaced picture made of two frames flickered unevenly.
+- Every frame now carries its emulated time, and the next one is planned with the real length of the frame. A change
+  works from the first frame. The slow measurement is only used for the speed of the emulator (for example 90 %).
+- Frame doubling and the number of CRT beam subframes follow the real frame length too.
+- Measured on Linux (OpenGL) over 11 seconds of each part, frames shown more than 2 ms off: 59.9 Hz part 559 of 583
+  before (and 76 frames dropped), 0 of 659 now; 49.2 Hz part 54 of 540 before, 0 now. Normal PAL frames are paced as
+  before. The DirectX and Metal versions use the same method, but were not measured.

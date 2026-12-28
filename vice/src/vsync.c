@@ -329,6 +329,27 @@ double vsync_get_refresh_frequency(void)
     return refresh_frequency;
 }
 
+/** \brief  Emulated time, for the length of the frames
+ *
+ * A program can change the length of the frames, for example with the test bit
+ * of the C128's $D030, so the refresh frequency isn't always the real one.
+ * Emulation thread only.
+ *
+ * \return  time the emulated machine has run at the current speed setting (ms)
+ */
+double vsync_get_emulated_ms(void)
+{
+    static double emulated_ms = 0.0;
+    static CLOCK last_clk = 0;
+
+    /* the clock goes back when a snapshot is loaded */
+    if (maincpu_clk > last_clk && emulated_clk_per_second > 0.0) {
+        emulated_ms += (double)(maincpu_clk - last_clk) * 1000.0 / emulated_clk_per_second;
+    }
+    last_clk = maincpu_clk;
+    return emulated_ms;
+}
+
 void vsync_init(void (*hook)(void))
 {
     vsync_log = log_open("VSync");

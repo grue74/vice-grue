@@ -175,7 +175,7 @@ typedef struct vice_directx_renderer_context_s {
     /*
      * Frame pacing. The emulator is paced by the audio device and delivers
      * frames in bursts (several ms of jitter). With VSync on, presents are
-     * spread out evenly at the measured emulated frame rate instead, so a
+     * spread out evenly at the emulated frame rate instead, so a
      * variable refresh rate display gets a steady rhythm.
      */
 
@@ -197,8 +197,14 @@ typedef struct vice_directx_renderer_context_s {
     /** \brief time between emulated frames used for pacing (ms) */
     double pacing_period_ms;
 
-    /** \brief measured time between emulated frames, slowly averaged (ms) */
-    double pacing_measured_ms;
+    /** \brief emulated length of the current frame (ms) */
+    double pacing_frame_ms;
+
+    /** \brief emulated time of the current frame (ms) */
+    double pacing_last_emulated_ms;
+
+    /** \brief slowly measured real time per emulated time, 1 = full speed, 0 = not started */
+    double pacing_measured_ratio;
 
     /** \brief clock shift still to be done, positive = later (ms) */
     double pacing_adjust_ms;

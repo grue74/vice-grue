@@ -523,6 +523,7 @@ static void metal_worker(void *job_data, void *pool_data)
         context->frame_width = buffer->width;
         double refresh = vsync_get_refresh_frequency();
         frame.nominal = refresh > 1 ? 1000 / refresh : 20;
+        double emulated_ms = buffer->emulated_time_ms;
         BOOL paced = canvas->videoconfig->vsync && canvas->videoconfig->frame_pacing
                      && !vsync_get_warp_mode();
         int doubling = canvas->videoconfig->frame_doubling;
@@ -585,7 +586,9 @@ static void metal_worker(void *job_data, void *pool_data)
         pthread_mutex_unlock(&canvas->lock);
         if (is_new && paced) {
             frame.target = opengl_pacing_schedule(&context->pacing, frame.completed,
-                frame.queued, metal_now(), frame.nominal, RENDER_QUEUE_MAX_BACKBUFFERS);
+                frame.queued, metal_now(),
+                opengl_pacing_frame_ms(&context->pacing, emulated_ms, frame.nominal),
+                RENDER_QUEUE_MAX_BACKBUFFERS);
             frame.planned = context->pacing.planned_ms;
         } else {
             opengl_pacing_stop(&context->pacing);
@@ -783,6 +786,7 @@ static void metal_refresh(video_canvas_t *canvas, unsigned int xs, unsigned int 
     buffer->frame_tag = screenshot_frame_counter();
     video_canvas_render(canvas, buffer->pixel_data, width, height, xs, ys, xi, yi, w * 4);
     buffer->completed_time_ms = metal_now();
+    buffer->emulated_time_ms = vsync_get_emulated_ms();
     render_queue_enqueue_for_display(context->queue, buffer);
     render_thread_push_job(context->thread, render_thread_render);
     pthread_mutex_unlock(&canvas->lock);

@@ -81,6 +81,20 @@ int main(void)
         if (target - arrival > peak) peak = target - arrival;
     }
     assert(peak > 40 && target - p.last_completed_ms < 3);
-    puts("pacing: bursts, pressure, pause/warp restart, speed and delayed feedback passed");
+    /* a program changes the length of the frames (C128 $D030): follow it at once, also
+       when long and short frames take turns */
+    opengl_pacing_init(&p);
+    double emulated = 1000;
+    double previous_target = 0;
+    for (int i = 0; i < 6000; i++) {
+        double length = i < 1500 ? 19.95 : i < 3000 ? 16.69 : i < 4500 ? 20.33 : i % 2 ? 19 : 21;
+        emulated += length;
+        double arrived = ceil(emulated / 10) * 10;
+        double frame = opengl_pacing_frame_ms(&p, emulated, 19.95);
+        target = opengl_pacing_schedule(&p, arrived, 0, arrived, frame, 4);
+        if (i > 500) assert(fabs(target - previous_target - length) < 0.051);
+        previous_target = target;
+    }
+    puts("pacing: bursts, pressure, pause/warp restart, speed, frame length and delayed feedback passed");
     return 0;
 }

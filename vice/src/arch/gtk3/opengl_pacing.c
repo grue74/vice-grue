@@ -71,7 +71,7 @@
 /** \brief Most the clock moves later per frame after a late frame */
 #define PACING_SLEW_LATER_MS        0.5
 
-/** \brief Emulated frame rate this far from the nominal one is a speed change, not drift */
+/** \brief Real time per emulated time this far from 1 is a speed change, not drift */
 #define PACING_SPEED_CHANGE         0.01
 
 /**
@@ -113,6 +113,8 @@ void opengl_pacing_init(opengl_pacing_t *pacing)
 {
     memset(pacing, 0, sizeof(*pacing));
     pacing->period_ms = 20.0;
+    pacing->frame_ms = 20.0;
+    pacing->measured_ratio = 1.0;
     pacing->logged_display_hz = -1;
 }
 
@@ -213,6 +215,26 @@ unsigned int opengl_pacing_metal_drawable_count(opengl_pacing_t *pacing, int mod
 
 
 /**
+ * \brief Emulated length of a new frame
+ *
+ * Programs can change it, for example with the test bit of the C128's $D030.
+ *
+ * \param[in,out]   pacing          pacing state
+ * \param[in]       emulated_ms     emulated time when the frame was finished
+ * \param[in]       nominal         normal length of a frame (ms)
+ *
+ * \return  emulated time since the previous frame (ms); \a nominal if there is none
+ */
+double opengl_pacing_frame_ms(opengl_pacing_t *pacing, double emulated_ms, double nominal)
+{
+    double length = emulated_ms - pacing->last_emulated_ms;
+
+    pacing->last_emulated_ms = emulated_ms;
+    return length > 0.0 && length < nominal * 4.0 ? length : nominal;
+}
+
+
+/**
  * \brief Decide when to present a new frame
  *
  * Presents follow a steady clock at the emulated frame rate. The emulator
@@ -233,33 +255,40 @@ unsigned int opengl_pacing_metal_drawable_count(opengl_pacing_t *pacing, int mod
  * \param[in,out]   pacing          pacing state
  * \param[in]       completed_ms    when the emulator finished the frame
  * \param[in]       queued          frames waiting behind this one
+ * \param[in]       now_ms          current time
+ * \param[in]       frame_ms        emulated length of the frame, see opengl_pacing_frame_ms()
+ * \param[in]       capacity        frames the queue can hold
  *
  * \return  time to present the frame at (ms)
  */
 double opengl_pacing_schedule(opengl_pacing_t *pacing, double completed_ms, unsigned int queued,
-                             double now_ms, double nominal, unsigned int capacity)
+                             double now_ms, double frame_ms, unsigned int capacity)
 {
     double planned;
     double target;
     double slack;
     double step;
+    double expected = pacing->period_ms;
 
-    /* Measure the actual frame rate (slowly), to notice speed changes */
-    if (pacing->measured_ms <= 0.0) {
-        pacing->measured_ms = nominal;
-    } else if (pacing->last_completed_ms > 0.0) {
+    /* Measure the actual speed (slowly), to notice speed changes */
+    if (pacing->last_completed_ms > 0.0) {
         double interval = completed_ms - pacing->last_completed_ms;
-        if (interval > 0.0 && interval < nominal * 4.0) {
-            pacing->measured_ms += (interval - pacing->measured_ms) * 0.002;
+        if (interval > 0.0 && interval < frame_ms * 4.0) {
+            pacing->measured_ratio += (interval / frame_ms - pacing->measured_ratio) * 0.002;
         }
     }
     pacing->last_completed_ms = completed_ms;
 
-    /* The nominal rate, unless the emulator clearly runs at another speed */
-    if (fabs(pacing->measured_ms - nominal) > nominal * PACING_SPEED_CHANGE) {
-        pacing->period_ms = pacing->measured_ms;
-    } else {
-        pacing->period_ms = nominal;
+    /* The emulated length, unless the emulator clearly runs at another speed */
+    pacing->frame_ms = frame_ms;
+    pacing->period_ms = frame_ms;
+    if (fabs(pacing->measured_ratio - 1.0) > PACING_SPEED_CHANGE) {
+        pacing->period_ms *= pacing->measured_ratio;
+    }
+
+    /* The plan for this frame was made with the length of the one before */
+    if (pacing->next_ms > 0.0) {
+        pacing->next_ms += pacing->period_ms - expected;
     }
 
     if (pacing->next_ms <= 0.0 || completed_ms > pacing->next_ms + PACING_RESET_MS) {

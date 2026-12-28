@@ -94,7 +94,7 @@ extern "C" {
 /** \brief Most the clock moves later per frame after a late frame */
 #define PACING_SLEW_LATER_MS        0.5
 
-/** \brief Emulated frame rate this far from the nominal one is a speed change, not drift */
+/** \brief Real time per emulated time this far from 1 is a speed change, not drift */
 #define PACING_SPEED_CHANGE         0.01
 
 /**
@@ -568,9 +568,8 @@ static void crt_draw_subframe(vice_directx_renderer_context_t *context, int subf
  */
 static int crt_subframes(vice_directx_renderer_context_t *context)
 {
-    /* the nominal frame rate: the measured one jitters, the count must not */
-    double refresh = vsync_get_refresh_frequency();
-    double period_ms = refresh > 1.0 ? 1000.0 / refresh : context->pacing_period_ms;
+    /* the emulated frame length: the measured one jitters, the count must not */
+    double period_ms = context->pacing_frame_ms;
     int subframes;
 
     if (context->pacing_display_hz <= 1 || period_ms <= 0.0) {
@@ -1322,6 +1321,25 @@ static bool pacing_should_double(vice_directx_renderer_context_t *context)
 }
 
 /**
+ * \brief Emulated length of a new frame
+ *
+ * Programs can change it, for example with the test bit of the C128's $D030.
+ *
+ * \param[in,out]   context         renderer context
+ * \param[in]       emulated_ms     emulated time when the frame was finished
+ * \param[in]       nominal         normal length of a frame (ms)
+ *
+ * \return  emulated time since the previous frame (ms); \a nominal if there is none
+ */
+static double pacing_frame_ms(vice_directx_renderer_context_t *context, double emulated_ms, double nominal)
+{
+    double length = emulated_ms - context->pacing_last_emulated_ms;
+
+    context->pacing_last_emulated_ms = emulated_ms;
+    return length > 0.0 && length < nominal * 4.0 ? length : nominal;
+}
+
+/**
  * \brief Decide when to present a new frame
  *
  * Presents follow a steady clock at the emulated frame rate. The emulator
@@ -1340,35 +1358,43 @@ static bool pacing_should_double(vice_directx_renderer_context_t *context)
  *
  * \param[in]   context         renderer context
  * \param[in]   completed_ms    when the emulator finished the frame
+ * \param[in]   emulated_ms     the same moment in emulated time
  * \param[in]   queued          frames waiting behind this one
  *
  * \return  time to present the frame at (ms)
  */
-static double pacing_schedule(vice_directx_renderer_context_t *context, double completed_ms, unsigned int queued)
+static double pacing_schedule(vice_directx_renderer_context_t *context, double completed_ms, double emulated_ms,
+                              unsigned int queued)
 {
     double refresh = vsync_get_refresh_frequency();
-    double nominal = refresh > 1.0 ? 1000.0 / refresh : 20.0;
+    double frame_ms = pacing_frame_ms(context, emulated_ms, refresh > 1.0 ? 1000.0 / refresh : 20.0);
+    double expected = context->pacing_period_ms;
     double planned;
     double target;
     double slack;
     double step;
 
-    /* Measure the actual frame rate (slowly), to notice speed changes */
-    if (context->pacing_measured_ms <= 0.0) {
-        context->pacing_measured_ms = nominal;
+    /* Measure the actual speed (slowly), to notice speed changes */
+    if (context->pacing_measured_ratio <= 0.0) {
+        context->pacing_measured_ratio = 1.0;
     } else if (context->pacing_last_completed_ms > 0.0) {
         double interval = completed_ms - context->pacing_last_completed_ms;
-        if (interval > 0.0 && interval < nominal * 4.0) {
-            context->pacing_measured_ms += (interval - context->pacing_measured_ms) * 0.002;
+        if (interval > 0.0 && interval < frame_ms * 4.0) {
+            context->pacing_measured_ratio += (interval / frame_ms - context->pacing_measured_ratio) * 0.002;
         }
     }
     context->pacing_last_completed_ms = completed_ms;
 
-    /* The nominal rate, unless the emulator clearly runs at another speed */
-    if (fabs(context->pacing_measured_ms - nominal) > nominal * PACING_SPEED_CHANGE) {
-        context->pacing_period_ms = context->pacing_measured_ms;
-    } else {
-        context->pacing_period_ms = nominal;
+    /* The emulated length, unless the emulator clearly runs at another speed */
+    context->pacing_frame_ms = frame_ms;
+    context->pacing_period_ms = frame_ms;
+    if (fabs(context->pacing_measured_ratio - 1.0) > PACING_SPEED_CHANGE) {
+        context->pacing_period_ms *= context->pacing_measured_ratio;
+    }
+
+    /* The plan for this frame was made with the length of the one before */
+    if (context->pacing_next_ms > 0.0) {
+        context->pacing_next_ms += context->pacing_period_ms - expected;
     }
 
     if (context->pacing_next_ms <= 0.0 || completed_ms > context->pacing_next_ms + PACING_RESET_MS) {
@@ -2098,7 +2124,7 @@ void vice_directx_impl_async_render(void *job_data, void *pool_data)
 
     backbuffer = render_queue_dequeue_for_display(context->render_queue);
     if (backbuffer && vsync && !vsync_get_warp_mode()) {
-        present_at_ms = pacing_schedule(context, backbuffer->completed_time_ms,
+        present_at_ms = pacing_schedule(context, backbuffer->completed_time_ms, backbuffer->emulated_time_ms,
                                         render_queue_length(context->render_queue));
         /* also keeps the display refresh rate up to date */
         show_twice = pacing_should_double(context);

@@ -33,11 +33,17 @@
 
 /** \brief Frame pacing state of one canvas (render thread only, except display_hz) */
 typedef struct opengl_pacing_s {
-    /** \brief nominal time between presents (ms) */
+    /** \brief time between presents (ms) */
     double period_ms;
 
-    /** \brief slowly measured time between emulated frames (ms) */
-    double measured_ms;
+    /** \brief emulated length of the current frame (ms) */
+    double frame_ms;
+
+    /** \brief emulated time of the current frame (ms) */
+    double last_emulated_ms;
+
+    /** \brief slowly measured real time per emulated time, 1 = full speed */
+    double measured_ratio;
 
     /** \brief planned present time of the next frame (ms), 0 = not running */
     double next_ms;
@@ -87,8 +93,9 @@ typedef struct opengl_pacing_s {
 double opengl_pacing_now_ms(void);
 void   opengl_pacing_init(opengl_pacing_t *pacing);
 void   opengl_pacing_stop(opengl_pacing_t *pacing);
+double opengl_pacing_frame_ms(opengl_pacing_t *pacing, double emulated_ms, double nominal_ms);
 double opengl_pacing_schedule(opengl_pacing_t *pacing, double completed_ms, unsigned int queued,
-                             double now_ms, double nominal_ms, unsigned int capacity);
+                             double now_ms, double frame_ms, unsigned int capacity);
 void   opengl_pacing_ready(opengl_pacing_t *pacing, double planned_ms,
                           double completed_ms, double draw_ms);
 bool   opengl_pacing_should_double(opengl_pacing_t *pacing, int mode);
