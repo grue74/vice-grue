@@ -3132,20 +3132,16 @@ Files: `src/c128/cart/generic.c`, `src/c128/cart/warpspeed128.c`
 - ROMs that need the command interface of the Ultimate (C128 Device Manager, CP/M U2 tools) start, but say that it is
   missing. Bank switching of images with more than one 32 KiB block isn't emulated: the first block is used.
 
-## 68. x128sc: no colour if a PAL monitor can't follow the lines
+## 68. x128sc: the PAL monitor gets back in step at the vertical sync
 
-Files: `src/viciisc/vicii.c`, `viciitypes.h`, `vicii-cmdline-options.c`, `src/video/video-color.c`, `src/video.h`,
-`src/arch/gtk3/widgets/settings_video.c`
+Files: `src/viciisc/vicii.c`, `src/viciisc/viciitypes.h`
 
-- "It's Grey(t)" (Digital Crackers, 1988, C64 mode of a C128) says in its scroll text: "count the grey tones [...] 16 grey
-  tones instead of colours". `x128sc` showed the upper half of its picture with red and green swapped (section 64) and
-  the lower half with normal colours.
-- The demo makes frames of 281 lines with the test bit of `$D030`. The number is odd, so the PAL switch of a simple
-  monitor is wrong in every other frame. The model of section 64 followed the signal within half a picture. Now it uses
-  the share of wrong lines over about four frames: mostly wrong = the monitor changes its switch, about half wrong
-  (40 to 60 %) = it switches the colour off, less = the wrong lines are swapped as before.
-- "C128 Demo #2" (C64 mode) and the 8 seconds of 261 line frames in the 60 Hz painting of "Risen from Oblivion" had the
-  same fault and are grey now. The last part of "Risen from Oblivion" keeps its swapped lower picture.
-- Not measured: the four frames and the limits. The Extron scaler on the real C128 shows "It's Grey(t)" in normal colours,
-  as it does with section 64; for that switch `VICIIPALSwitch` off.
-- Screenshots of `x128sc` have a palette of 48 colours now: normal, swapped, grey.
+- Since section 64 the family picture of "Risen from Oblivion" (the 60 Hz part) was green in its upper half. A real CRT
+  on a PAL C128 shows normal colours on the whole picture (seen by the owner). "It's Grey(t)" and "C128 Demo #2" (both
+  in C64 mode) had the same fault.
+- These programs make frames with an odd number of lines, but move the line counter outside the picture, before the
+  vertical sync. The modelled monitor needed 156 lines to follow. Now it gets back in step at the vertical sync.
+- The last part of "Risen from Oblivion" moves the counter in the middle of the frame, so its lower picture keeps the
+  swapped colours.
+- "It's Grey(t)" says "16 grey tones instead of colours" in its scroll text: its author's monitor must have switched
+  the colour off. That isn't modelled. A real C128 with a video scaler (Extron) shows it in colour.

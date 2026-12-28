@@ -12468,8 +12468,7 @@ Boolean specifying whether the "VSP Bug" must be emulated
 @item VICIIPALSwitch
 Boolean specifying whether the colors are shown like on a simple PAL monitor
 when a program moves the raster line counter by an odd number of lines with
-the test bit of @code{$D030}: red and green are swapped there, or there is no
-color at all if about half of the lines are wrong. If disabled,
+the test bit of @code{$D030}: red and green are swapped there. If disabled,
 the colors are always the normal ones. On by default (x128sc only).
 
 @vindex VICIIVideoCache
@@ -12640,7 +12639,7 @@ Enable/disable emulation of the "VSP bug"
 @findex -VICIIpalswitch, +VICIIpalswitch
 @item -VICIIpalswitch
 @itemx +VICIIpalswitch
-Enable/disable swapped or missing PAL colors where a program shifts the raster lines
+Enable/disable swapped PAL colors where a program shifts the raster lines
 (@code{VICIIPALSwitch=1}, @code{VICIIPALSwitch=0})
 (x128sc only).
 
