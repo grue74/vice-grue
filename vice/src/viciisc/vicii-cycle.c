@@ -234,6 +234,7 @@ static inline void vicii_sync_picture(void)
     if (vicii.testmode_delay
         ? (vicii.raster_line >= VICII_PAL_SYNC_LINE && vicii.raster_line <= VICII_PAL_SYNC_LAST)
         : (vicii.raster_line == VICII_PAL_SYNC_LINE && vicii.raster_cycle == VICII_PAL_CYCLE(1))) {
+        vicii_blank_skipped_lines(VICII_PAL_SYNC_LINE);
         vicii.raster.current_line = VICII_PAL_SYNC_LINE;
     }
 }

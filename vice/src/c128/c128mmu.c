@@ -294,8 +294,22 @@ static void mmu_set_dma_bank(uint8_t value)
     }
 }
 
+/* Is page 0 or 1 reached through the other page's pointer? When the pointer of one of the two pages goes to the other
+   one, in the bank of the configuration, the swap comes before the other page's own pointer, but only if that pointer
+   is for bank 0 or the configuration is for bank 1. Measured on a C128 for all combinations with banks 0 and 1, with
+   and without shared RAM, mmupage3.asm. With both pointers on the same page and bank, page 0 is
+   different from run to run on the real machine: no swap here. */
+static int mmu_page_is_swapped(int page, uint8_t own_low, uint8_t own_bank, uint8_t other_low, uint8_t other_bank, uint8_t current_bank)
+{
+    if (other_low != page || other_bank != current_bank || (own_low == page && own_bank == other_bank)) {
+        return 0;
+    }
+    return !(own_bank & 1) || (current_bank & 1);
+}
+
 static void mmu_update_page01_pointers(void)
 {
+    int page_zero_swapped, page_one_swapped;
     /* update pointers for page 0/1 in case they or the shared RAM settings changed */
     /* (shared window has priority over P0H/P1H) */
     uint8_t page_zero_bank, page_one_bank, current_bank;
@@ -310,6 +324,10 @@ static void mmu_update_page01_pointers(void)
        it is not the same bank here (measured on a 128K C128, mmupage2.asm). */
     c128_mem_set_mmu_page_0_target_ram(mmu_is_valid_ram(mmu[0x7], page_zero_bank, current_bank));
     c128_mem_set_mmu_page_1_target_ram(mmu_is_valid_ram(mmu[0x9], page_one_bank, current_bank));
+
+    page_zero_swapped = mmu_page_is_swapped(0, mmu[0x7], page_zero_bank, mmu[0x9], page_one_bank, current_bank);
+    page_one_swapped = mmu_page_is_swapped(1, mmu[0x9], page_one_bank, mmu[0x7], page_zero_bank, current_bank);
+    c128_mem_set_mmu_page_01_swapped(page_zero_swapped, page_one_swapped);
 
     if (!c128_full_banks) {
         page_zero_bank &= 0x1;
@@ -330,6 +348,12 @@ static void mmu_update_page01_pointers(void)
     }
     mem_page_zero = mem_ram + (page_zero_bank << 16) + (mmu[0x7] << 8);
     mem_page_one  = mem_ram + (page_one_bank << 16) + (mmu[0x9] << 8);
+    if (page_zero_swapped) {
+        mem_page_zero = mem_ram + (page_one_bank << 16) + 0x100;
+    }
+    if (page_one_swapped) {
+        mem_page_one = mem_ram + (page_zero_bank << 16);
+    }
 }
 
 /* returns 1 if MMU is in C64 mode */

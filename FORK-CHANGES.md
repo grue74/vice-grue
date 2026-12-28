@@ -3095,3 +3095,26 @@ Files: `src/viciisc/vicii.c`, `vicii-color.c`, `vicii-resources.c`, `vicii-cmdli
 - Screenshots of `x128sc` have a palette of 32 colours now, the second 16 are the swapped ones.
 - Compared with the version before in nine parts of the demo: only the lower picture of the last part is different, and
   nothing is with the setting off.
+
+## 65. x128sc: lines skipped by a short frame are black
+
+Files: `src/viciisc/vicii.c`, `vicii-cycle.c`, `viciitypes.h`
+
+- With the test bit of `$D030` the line counter runs fast and the sync comes early, so some lines are never drawn.
+  `x128sc` kept the picture of an older frame there: "C128 Demo #2" had a brown strip near the bottom that is black on
+  a PAL C128. These lines are now black.
+
+## 66. x128, x128sc: page 0 and page 1 moved onto each other
+
+Files: `src/c128/c128mmu.c`, `c128mmu.h`, `c128mem.c`
+
+- Section 48 measured page 0 and 1 moved to other pages. New are the cases where the page 1 pointer (`$D509`) goes to
+  page 0, or the page 0 pointer (`$D507`) to page 1. All 192 combinations of the two pointers (pages 0, 1, `$20`,
+  `$21`), banks 0 and 1 and common RAM were measured on a PAL C128, reads and writes (`mmupage3.asm`).
+- If the other pointer goes to the page of the access, in the bank of the configuration, the access goes to that other
+  page and the page's own pointer is not used. This is so when the own pointer is for bank 0, or the configuration for
+  bank 1. Before, the own pointer always won.
+- A write to page 0 went to page 1 in some of these cases, while a read was right.
+- Four combinations are still open: both pointers on page 0 in the same bank. There the real machine gives other
+  results from run to run.
+- Not measured: banks 2 and 3, the Z80 and C64 mode in these cases.

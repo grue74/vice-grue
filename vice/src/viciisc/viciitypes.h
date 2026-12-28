@@ -311,6 +311,7 @@ extern vicii_t vicii;
 
 /* Private function calls, used by the other VIC-II modules.  */
 void vicii_raster_draw_handler(void);
+void vicii_blank_skipped_lines(unsigned int sync_line);
 
 /* Debugging options.  */
 

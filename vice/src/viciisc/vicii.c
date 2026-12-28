@@ -532,6 +532,24 @@ void vicii_raster_draw_handler(void)
     }
 }
 
+/* The sync comes early in a short frame, so the lines before sync_line are never drawn. They would
+   keep the picture of an older frame; on a monitor they are black. */
+void vicii_blank_skipped_lines(unsigned int sync_line)
+{
+    raster_t *raster = &vicii.raster;
+    struct draw_buffer_s *buffer = raster->canvas->draw_buffer;
+    unsigned int line = raster->current_line;
+    unsigned int end = raster->geometry->last_displayed_line + 1;
+
+    if (end > sync_line) {
+        end = sync_line;
+    }
+    if (buffer->draw_buffer != NULL && line < end) {
+        memset(buffer->draw_buffer + line * buffer->draw_buffer_pitch, 0,
+               (size_t)(end - line) * buffer->draw_buffer_pitch);
+    }
+}
+
 void vicii_set_canvas_refresh(int enable)
 {
     raster_set_canvas_refresh(&vicii.raster, enable);
