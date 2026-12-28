@@ -102,7 +102,16 @@ int c128generic_crt_attach(FILE *fd, uint8_t *rawcart)
     }
 
     DBG(("chip1 at %02x len %02x\n", chip.start, chip.size));
-    if (chip.start == 0x8000 && chip.size > 0 && chip.size <= 0x4000) {
+    if (chip.start == 0x8000 && chip.size == EXTERNAL_FUNCTION_ROM_SIZE) {
+        /* the whole 32KiB in one chip, like the images for the 1541 Ultimate */
+        if (crt_read_chip(rawcart, 0, &chip, fd)) {
+            return -1;
+        }
+        if (c128generic_common_attach() < 0) {
+            return -1;
+        }
+        return CARTRIDGE_C128_GENERIC;
+    } else if (chip.start == 0x8000 && chip.size > 0 && chip.size <= 0x4000) {
         if (crt_read_chip(rawcart, 0, &chip, fd)) {
             return -1;
         }

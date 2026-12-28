@@ -3118,3 +3118,16 @@ Files: `src/c128/c128mmu.c`, `c128mmu.h`, `c128mem.c`
 - Four combinations are still open: both pointers on page 0 in the same bank. There the real machine gives other
   results from run to run.
 - Not measured: banks 2 and 3, the Z80 and C64 mode in these cases.
+
+## 67. x128, x128sc: C128 cartridge images with 32 KiB blocks
+
+Files: `src/c128/cart/generic.c`, `src/c128/cart/warpspeed128.c`
+
+- The `.crt` files made for the C128 with a 1541 Ultimate (Mach 128, Warp Speed 128, The Servant, Basic 8 and others)
+  have the whole 32 KiB ROM in one block. VICE refused them ("invalid CRT CHIP size: $8000"). They work now, as type 0
+  (function ROM) and as type 1 (Warp Speed 128: function ROM that also shows at `$DE00-$DFFF`).
+- With 32 KiB, `$DE00-$DFFF` shows the bytes of `$DE00-$DFFF` in the ROM, as in the 1541 Ultimate firmware. For the
+  original 16 KiB cartridge nothing changes.
+- Snapshots of a Warp Speed 128 cartridge now have both 16 KiB halves. Older snapshots can still be loaded.
+- ROMs that need the command interface of the Ultimate (C128 Device Manager, CP/M U2 tools) start, but say that it is
+  missing. Bank switching of images with more than one 32 KiB block isn't emulated: the first block is used.

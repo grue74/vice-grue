@@ -55,9 +55,15 @@
     be selected with a switch. We implement them as if these two ROMs were
     different cartridges - this way they can be selected by using the other
     .crt file, instead of having to flip the switch in the user interface.
+
+    The images for the 1541 Ultimate have a 32KiB ROM. $DE00-$DFFF shows the
+    ROM at $DE00-$DFFF, address line 14 included. The original 16KiB ROM is
+    there twice, so for that one it is the same as $9E00-$9FFF.
 */
 
 #define WARPSPEED_ROM_SIZE  0x4000
+#define WARPSPEED_IO1_OFFSET 0x5e00
+#define WARPSPEED_IO2_OFFSET 0x5f00
 
 /* ---------------------------------------------------------------------*/
 
@@ -122,28 +128,28 @@ static uint8_t warpspeed128_io1_read(uint16_t addr)
 {
     uint8_t value;
 
-    value = ext_function_rom[0x1e00 + (addr & 0xff)];
+    value = ext_function_rom[WARPSPEED_IO1_OFFSET + (addr & 0xff)];
     DBG(("warpspeed128_io1_read %04x %02x\n", addr, value));
     return value;
 }
 
 static uint8_t warpspeed128_io1_peek(uint16_t addr)
 {
-    return ext_function_rom[0x1e00 + (addr & 0xff)];
+    return ext_function_rom[WARPSPEED_IO1_OFFSET + (addr & 0xff)];
 }
 
 static uint8_t warpspeed128_io2_read(uint16_t addr)
 {
     uint8_t value;
 
-    value = ext_function_rom[0x1f00 + (addr & 0xff)];
+    value = ext_function_rom[WARPSPEED_IO2_OFFSET + (addr & 0xff)];
     DBG(("warpspeed128_io2_read %04x %02x\n", addr, value));
     return value;
 }
 
 static uint8_t warpspeed128_io2_peek(uint16_t addr)
 {
-    return ext_function_rom[0x1f00 + (addr & 0xff)];
+    return ext_function_rom[WARPSPEED_IO2_OFFSET + (addr & 0xff)];
 }
 
 static void warpspeed128_io2_store(uint16_t addr, uint8_t value)
@@ -205,6 +211,12 @@ int warpspeed128_crt_attach(FILE *fd, uint8_t *rawcart)
         memcpy(rawcart + WARPSPEED_ROM_SIZE, rawcart, WARPSPEED_ROM_SIZE);
         return warpspeed128_common_attach();
     }
+    if (chip.start == 0x8000 && chip.size == EXTERNAL_FUNCTION_ROM_SIZE) {
+        if (crt_read_chip(rawcart, 0, &chip, fd)) {
+            return -1;
+        }
+        return warpspeed128_common_attach();
+    }
     return -1;
 }
 
@@ -232,12 +244,12 @@ void warpspeed128_reset(void)
 
    type  | name                 | description
    ------------------------------------------
-   ARRAY | ext_function_rom     | 0x4000 bytes of ROM data
+   ARRAY | ext_function_rom     | 0x8000 bytes of ROM data (0x4000 before version 0.2)
 */
 
 static char snap_module_name[] = "WARPSPEED128";
 #define SNAP_MAJOR   0
-#define SNAP_MINOR   1
+#define SNAP_MINOR   2
 
 int warpspeed128_snapshot_write_module(snapshot_t *s)
 {
@@ -250,7 +262,7 @@ int warpspeed128_snapshot_write_module(snapshot_t *s)
     }
 
     if (0
-        || (SMW_BA(m, ext_function_rom, WARPSPEED_ROM_SIZE) < 0)) {
+        || (SMW_BA(m, ext_function_rom, EXTERNAL_FUNCTION_ROM_SIZE) < 0)) {
         snapshot_module_close(m);
         return -1;
     }
@@ -275,9 +287,15 @@ int warpspeed128_snapshot_read_module(snapshot_t *s)
         goto fail;
     }
 
-    if (0
-        || (SMR_BA(m, ext_function_rom, WARPSPEED_ROM_SIZE) < 0)) {
-        goto fail;
+    if (snapshot_version_is_smaller(vmajor, vminor, 0, 2)) {
+        if (SMR_BA(m, ext_function_rom, WARPSPEED_ROM_SIZE) < 0) {
+            goto fail;
+        }
+        memcpy(ext_function_rom + WARPSPEED_ROM_SIZE, ext_function_rom, WARPSPEED_ROM_SIZE);
+    } else {
+        if (SMR_BA(m, ext_function_rom, EXTERNAL_FUNCTION_ROM_SIZE) < 0) {
+            goto fail;
+        }
     }
 
     snapshot_module_close(m);
