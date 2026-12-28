@@ -12464,6 +12464,13 @@ detection must be emulated.
 Boolean specifying whether the "VSP Bug" must be emulated
 (x64sc, xscpu64 only).
 
+@vindex VICIIPALSwitch
+@item VICIIPALSwitch
+Boolean specifying whether the colors are shown like on a simple PAL monitor
+when a program moves the raster line counter by an odd number of lines with
+the test bit of @code{$D030}: red and green are swapped there. If disabled,
+the colors are always the normal ones. On by default (x128sc only).
+
 @vindex VICIIVideoCache
 @item VICIIVideoCache
 Boolean specifying whether the video cache is turned on.
@@ -12628,6 +12635,13 @@ Enable/disable emulation of hardware sprite-background collision detection
 Enable/disable emulation of the "VSP bug"
 (@code{VICIIVSPBug=1}, @code{VICIIVSPBug=0})
 (x64sc, xscpu64 only).
+
+@findex -VICIIpalswitch, +VICIIpalswitch
+@item -VICIIpalswitch
+@itemx +VICIIpalswitch
+Enable/disable swapped PAL colors where a program shifts the raster lines
+(@code{VICIIPALSwitch=1}, @code{VICIIPALSwitch=0})
+(x128sc only).
 
 @findex -VICIIvcache, +VICIIvcache
 @item -VICIIvcache

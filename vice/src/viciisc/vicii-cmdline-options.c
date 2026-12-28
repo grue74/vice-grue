@@ -160,9 +160,24 @@ static const cmdline_option_t cmdline_options[] =
     CMDLINE_LIST_END
 };
 
+static const cmdline_option_t cmdline_options_c128[] =
+{
+    { "-VICIIpalswitch", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+      NULL, NULL, "VICIIPALSwitch", (void *)1,
+      NULL, "Show swapped PAL colors where a program shifts the lines, like a simple monitor" },
+    { "+VICIIpalswitch", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+      NULL, NULL, "VICIIPALSwitch", (void *)0,
+      NULL, "Show normal PAL colors where a program shifts the lines" },
+    CMDLINE_LIST_END
+};
+
 int vicii_cmdline_options_init(void)
 {
     if (raster_cmdline_options_chip_init("VICII", vicii.video_chip_cap) < 0) {
+        return -1;
+    }
+
+    if (machine_class == VICE_MACHINE_C128 && cmdline_register_options(cmdline_options_c128) < 0) {
         return -1;
     }
 

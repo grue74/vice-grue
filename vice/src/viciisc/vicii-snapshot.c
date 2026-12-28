@@ -242,6 +242,8 @@ int vicii_snapshot_read_module(snapshot_t *s)
         goto fail;
     }
 
+    vicii.pal_switch_known = 0;
+
     if (0
         /* state from vicii_s, in the same order */
         || SMR_BA(m, vicii.regs, 0x40) < 0

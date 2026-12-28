@@ -25,6 +25,7 @@
  * $VICERES VICIICheckSbColl    x64 x64sc x64dtv xscpu64 x128 xcbm5x0
  * $VICERES VICIICheckSsColl    x64 x64sc x64dtv xscpu64 x128 xcbm5x0
  * $VICERES VICIIVSPBug         x64sc xscpu64
+ * $VICERES VICIIPALSwitch      x128
  * $VICERES C128HideVDC         x128
  *
  *  (see included widgets for more resources)
@@ -259,6 +260,26 @@ static GtkWidget *create_vsp_bug_widget(const char *chip)
                                                        chip);
 }
 
+/** \brief  Create checkbox for the swapped PAL colors of a simple monitor
+ *
+ * x128sc only: the test bit of $D030 can shift the raster lines.
+ *
+ * \return  GtkCheckButton
+ */
+static GtkWidget *create_pal_switch_widget(void)
+{
+    GtkWidget *check;
+
+    check = vice_gtk3_resource_check_button_new("VICIIPALSwitch",
+                                                "Swapped PAL colors on shifted lines");
+    gtk_widget_set_tooltip_text(check,
+            "A program can shift the raster lines with $D030. A simple PAL monitor then"
+            " shows red and green swapped, for example the lower picture at the end of"
+            " \"Risen from Oblivion\". Some monitors and video scalers show the normal"
+            " colors.");
+    return check;
+}
+
 /** \brief  Create widget for double size, double scan and vertical stretch
  *
  * \param[in]   index   chip index (using in x128)
@@ -339,6 +360,10 @@ static GtkWidget *create_misc_widget(int index, const char *chip)
         GtkWidget *vsp_bug = create_vsp_bug_widget(chip);
 
         gtk_grid_attach(GTK_GRID(grid), vsp_bug, 0, row, 1, 1);
+        row++;
+    }
+    if (g_strcmp0(chip, "VICII") == 0 && resources_exists("VICIIPALSwitch")) {
+        gtk_grid_attach(GTK_GRID(grid), create_pal_switch_widget(), 0, row, 1, 1);
     }
     gtk_widget_show_all(grid);
     return grid;

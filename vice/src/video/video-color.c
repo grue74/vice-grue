@@ -884,12 +884,25 @@ static palette_t *video_load_palette(const video_cbm_palette_t *p,
     return palette;
 }
 
+/* Add the colors again after the first `num' ones, with V (Cr) inverted: what a PAL
+   monitor shows on lines where its V switch is the wrong way round. */
+static void video_ycbcr_add_pal_switched(video_ycbcr_palette_t *p, unsigned int num)
+{
+    unsigned int i;
+
+    for (i = 0; i < num && num + i < p->num_entries; i++) {
+        p->entries[num + i] = p->entries[i];
+        p->entries[num + i].cr = -p->entries[i].cr;
+    }
+}
+
 /* Calculate or load a palette, depending on configuration.  */
 int video_color_update_palette(struct video_canvas_s *canvas)
 {
     palette_t *palette;
     video_ycbcr_palette_t *ycbcr;
     video_resources_t *video_resources;
+    unsigned int num, total;
     int video;
 
     DBG(("video_color_update_palette canvas: %p", (void*)canvas));
@@ -906,6 +919,9 @@ int video_color_update_palette(struct video_canvas_s *canvas)
         return 0;
     }
 
+
+    num = canvas->videoconfig->cbm_palette->num_entries;
+    total = canvas->videoconfig->pal_switch ? num * 2 : num;
 
     /*resources_get_int("MachineVideoStandard", &video);*/
     video = canvas->viewport->crt_type;
@@ -937,8 +953,9 @@ int video_color_update_palette(struct video_canvas_s *canvas)
             canvas->videoconfig->external_palette = 0;
         } else {
             video_calc_gammatable(&canvas->videoconfig->color_tables, video_resources, video);
-            ycbcr = video_ycbcr_palette_create(palette->num_entries);
+            ycbcr = video_ycbcr_palette_create(total);
             video_palette_to_ycbcr(palette, ycbcr, video);
+            video_ycbcr_add_pal_switched(ycbcr, num);
             video_calc_ycbcrtable(video_resources, ycbcr, &canvas->videoconfig->color_tables, video);
             /* if (canvas->videoconfig->filter == VIDEO_FILTER_CRT) */ {
                 palette_free(palette);
@@ -953,12 +970,14 @@ int video_color_update_palette(struct video_canvas_s *canvas)
        it can be used as fallback when the above fails. */
     if (canvas->videoconfig->external_palette == 0) {
         video_calc_gammatable(&canvas->videoconfig->color_tables, video_resources, video);
-        ycbcr = video_ycbcr_palette_create(canvas->videoconfig->cbm_palette->num_entries);
+        ycbcr = video_ycbcr_palette_create(total);
         video_cbm_palette_to_ycbcr(canvas->videoconfig->cbm_palette, ycbcr, video);
+        video_ycbcr_add_pal_switched(ycbcr, num);
         video_calc_ycbcrtable(video_resources, ycbcr, &canvas->videoconfig->color_tables, video);
         palette = video_calc_palette(canvas, ycbcr, video);
         /* additional table for odd lines */
         video_cbm_palette_to_ycbcr_oddlines(video_resources, canvas->videoconfig->cbm_palette, ycbcr, video);
+        video_ycbcr_add_pal_switched(ycbcr, num);
         video_calc_ycbcrtable_oddlines(video_resources, ycbcr, &canvas->videoconfig->color_tables, video);
     }
 

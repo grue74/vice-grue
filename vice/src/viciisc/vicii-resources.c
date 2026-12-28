@@ -95,6 +95,12 @@ static int set_vsp_bug_enabled(int val, void *param)
     return 0;
 }
 
+static int set_pal_switch_enabled(int val, void *param)
+{
+    vicii_resources.pal_switch_enabled = val ? 1 : 0;
+    return 0;
+}
+
 struct vicii_model_info_s {
     int video;
     int luma;
@@ -175,6 +181,14 @@ static const resource_int_t resources_int[] =
     RESOURCE_INT_LIST_END
 };
 
+static const resource_int_t resources_int_c128[] =
+{
+    { "VICIIPALSwitch", 1, RES_EVENT_NO, NULL,
+      &vicii_resources.pal_switch_enabled,
+      set_pal_switch_enabled, NULL },
+    RESOURCE_INT_LIST_END
+};
+
 static resource_int_t resources_int2[] =
 {
     { "VICIIModel", VICII_MODEL_6569, RES_EVENT_NO, NULL,
@@ -215,6 +229,9 @@ int vicii_resources_init(void)
     }
 
     if (resources_register_int(resources_int2) < 0) {
+        return -1;
+    }
+    if (machine_class == VICE_MACHINE_C128 && resources_register_int(resources_int_c128) < 0) {
         return -1;
     }
     return resources_register_int(resources_int);

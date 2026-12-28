@@ -272,6 +272,12 @@ struct vicii_s {
     int line_counter_ran;
     int line_counter_skip;
 
+    /* The V switch of the PAL monitor, see vicii_pal_switch() */
+    int pal_switch_known;
+    unsigned int pal_switch;
+    unsigned int pal_switch_wrong;
+    int pal_switch_last;
+
     /* VIC-IIe: the counter reached the last line in the middle of a text row. The
        graphics are idle, but the colours of the characters stay until the next line. */
     int row_cut;

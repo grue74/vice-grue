@@ -45,6 +45,9 @@ struct vicii_resources_s {
 
     /* Flag: Do we emulate the "VSP bug" behaviour? */
     int vsp_bug_enabled;
+
+    /* Flag: the PAL colours follow the monitor's own V switch (C128) */
+    int pal_switch_enabled;
 };
 typedef struct vicii_resources_s vicii_resources_t;
 

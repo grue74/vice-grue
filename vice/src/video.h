@@ -269,6 +269,9 @@ struct video_render_config_s {
     int interlaced;                /* Is the output currently interlaced? */
     int interlace_field;           /* Which of the two interlaced frames is current? */
     struct video_cbm_palette_s *cbm_palette; /* Internal palette.  */
+    int pal_switch;                /* Flag: a second set of the colors follows the first
+                                      one, as a PAL monitor shows them if its V switch
+                                      is the wrong way round.  */
     struct video_render_color_tables_s color_tables;
     int show_statusbar;            /**< Show statusbar in the UI (boolean) */
     int aspect_mode;

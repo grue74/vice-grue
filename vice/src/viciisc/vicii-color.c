@@ -31,11 +31,13 @@
 #include "vice.h"
 
 #include "log.h"
+#include "machine.h"
 #include "vicii.h"
 #include "viciitypes.h"
 #include "vicii-color.h"
 #include "vicii-resources.h"
 #include "video.h"
+#include "videoarch.h"
 
 /* undefine for the old "idealized" Pepto colors */
 /* #define PEPTO_COLORS */
@@ -647,6 +649,8 @@ int vicii_color_update_palette(struct video_canvas_s *canvas)
             break;
     }
 #endif
+    /* only the test bit of the C128 can shift the PAL switch, see vicii_pal_switch() */
+    canvas->videoconfig->pal_switch = (machine_class == VICE_MACHINE_C128);
     video_color_palette_internal(canvas, cp);
     return 0;
 }

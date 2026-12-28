@@ -3072,3 +3072,26 @@ Files: `src/gfxoutputdrv/ffmpegexedrv.c`, `src/screenshot.c`, `src/screenshot.h`
 - A redraw of the window within a frame (monitor) put an incomplete extra picture into shader recordings. Now each
   frame is there once, the complete one.
 - MKV files store times in whole milliseconds, so frames there are 16 or 17 ms apart at 59.9 Hz. MP4 is exact.
+
+## 64. x128sc: swapped PAL colours on shifted lines
+
+Files: `src/viciisc/vicii.c`, `vicii-color.c`, `vicii-resources.c`, `vicii-cmdline-options.c`, `vicii-snapshot.c`,
+`viciitypes.h`, `src/video/video-color.c`, `src/video.h`, `src/arch/gtk3/widgets/settings_video.c`
+
+- The last part of "Risen from Oblivion" (C128) shows the same picture twice. The scroll text says that the lower one
+  has "eleven totally new colors", made by swapping red and green. `x128sc` showed both with the same colours.
+- PAL inverts V, the red-green part of the colour, on every other line. The demo moves the line counter of the VIC-IIe
+  with the test bit of `$D030`: by an even number of lines for the upper picture, by an odd number for the lower one.
+  A simple monitor alternates by itself and only follows the signal slowly, so it shows the lower picture with V
+  inverted. `x128sc` now models such a monitor, for all programs.
+- "Swapped PAL colors on shifted lines" in the VIC-II video settings, resource `VICIIPALSwitch` (`-VICIIpalswitch`,
+  `+VICIIpalswitch`), on by default. Off gives the normal colours everywhere.
+- What a screen does with this signal depends on the screen. On one real PAL C128 a video scaler (Extron) shows both
+  pictures with the same colours, and a CRT (S-Video) shows this part without any colour.
+- Not measured: that the VIC-II takes the V switch from the lowest bit of the line counter, how fast a monitor
+  follows (156 lines here; the demo needs more than 89), and the exact new colours, which are calculated.
+- A single wrong line keeps its normal colours (the painting in the same demo has one per frame): a PAL monitor
+  averages it with the line before.
+- Screenshots of `x128sc` have a palette of 32 colours now, the second 16 are the swapped ones.
+- Compared with the version before in nine parts of the demo: only the lower picture of the last part is different, and
+  nothing is with the setting off.

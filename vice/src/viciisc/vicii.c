@@ -313,6 +313,7 @@ void vicii_reset(void)
     vicii.testmode_delay = 0;
     vicii.line_counter_ran = 0;
     vicii.line_counter_skip = 0;
+    vicii.pal_switch_known = 0;
     vicii.row_cut = 0;
     vicii.phi1_from_cpu = 0;
     vicii.phi2_from_cpu = 0;
@@ -431,6 +432,62 @@ void vicii_update_memory_ptrs_external(void)
 {
 }
 
+/* In PAL, V (the red-green part of the colour) is inverted on every other line. The VIC-II
+   takes this from the lowest bit of its line counter. A simple monitor or TV just inverts
+   every other line by itself, and only follows the signal slowly. If the test bit of the
+   C128 ($D030) moves the line counter by an odd number of lines, the two don't agree any
+   more, and the monitor shows the colours with V inverted: red and green are swapped.
+   "Risen from Oblivion" gets eleven new colours for its lower picture this way.
+
+   A PAL monitor averages the colours of each line with the line before, so a single wrong
+   line only gets paler. It keeps its normal colours here (the painting in the same demo).
+
+   Returns 1 if the line that ends now has inverted colours. */
+
+/* So many wrong lines more than right ones make the monitor change its switch. Not
+   measured. The demo needs more than 89; its picture has 223 right lines after them. */
+#define PAL_SWITCH_LINES 156
+
+static int vicii_pal_switch(void)
+{
+    unsigned int chip = vicii.raster_line & 1;
+    int last = vicii.pal_switch_last;
+
+    vicii.pal_switch_last = 0;
+
+    if (!vicii.pal_switch_known) {
+        vicii.pal_switch_known = 1;
+        vicii.pal_switch = chip;
+        vicii.pal_switch_wrong = 0;
+        return 0;
+    }
+    vicii.pal_switch ^= 1;
+    if (vicii.pal_switch == chip) {
+        if (vicii.pal_switch_wrong > 0) {
+            vicii.pal_switch_wrong--;
+        }
+        return 0;
+    }
+    if (++vicii.pal_switch_wrong >= PAL_SWITCH_LINES) {
+        vicii.pal_switch_wrong = 0;
+        vicii.pal_switch = chip;
+        return 0;
+    }
+    vicii.pal_switch_last = 1;
+    return last && vicii_resources.pal_switch_enabled;
+}
+
+/* The second set of 16 colours in the palette has V inverted, see
+   vicii_color_update_palette() */
+static void vicii_switch_colors(int on)
+{
+    int i;
+
+    for (i = 0; i < VICII_DRAW_BUFFER_SIZE; i++) {
+        vicii.dbuf[i] = (uint8_t)((vicii.dbuf[i] & 15) | (on ? 16 : 0));
+    }
+}
+
 /* Redraw the current raster line.  This happens after the last cycle
    of each line.  */
 void vicii_raster_draw_handler(void)
@@ -449,7 +506,14 @@ void vicii_raster_draw_handler(void)
                            <= ((unsigned int)vicii.last_displayed_line - vicii.screen_height);
     }
 #endif
-    raster_line_emulate(&vicii.raster);
+    /* PAL only: all PAL models have 312 lines */
+    if (machine_class == VICE_MACHINE_C128 && vicii.screen_height == 312 && vicii_pal_switch()) {
+        vicii_switch_colors(1);
+        raster_line_emulate(&vicii.raster);
+        vicii_switch_colors(0);
+    } else {
+        raster_line_emulate(&vicii.raster);
+    }
 
     vsync_do_end_of_line();
 
