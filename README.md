@@ -32,7 +32,9 @@ This fork is upstream VICE with these changes:
   lacked.
 - **x128sc:** a C128 emulator with the cycle-exact VIC-II of x64sc, its timing
   measured on a real PAL C128 (also at 2 MHz, and the Z80). It comes beside
-  x128.
+  x128. See it run the C128 demo "Risen from Oblivion" by Crest and Oxyron:
+  **[▶ video on YouTube (4K)](https://youtu.be/tjYnN3beG0c)**, recorded with
+  x128sc and its CRT effects.
 
 Details, reasons and settings for each change are in
 [FORK-CHANGES.md](FORK-CHANGES.md). Windows, macOS and Linux builds are on the
