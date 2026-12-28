@@ -35,6 +35,8 @@ This fork is upstream VICE with these changes:
   x128. See it run the C128 demo "Risen from Oblivion" by Crest and Oxyron:
   **[▶ video on YouTube (4K)](https://youtu.be/tjYnN3beG0c)**, recorded with
   x128sc and its CRT effects.
+  (The family picture in its 60 Hz part is green in the upper half there. That
+  was a mistake in v3.11-grue-40, fixed in v3.11-grue-41; a new video follows.)
 
 Details, reasons and settings for each change are in
 [FORK-CHANGES.md](FORK-CHANGES.md). Windows, macOS and Linux builds are on the
