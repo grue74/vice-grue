@@ -33,8 +33,11 @@
 
     Video and audio go to ffmpeg's stdin as ONE stream: a live Matroska
     stream (unknown sizes) with a raw RGB24 video track and a 16-bit PCM audio
-    track. Every block carries its exact time stamp: video frame n is at
-    n * cycles_per_frame / cycles_per_second, audio sample n at n / rate.
+    track. Every block carries its exact time stamp: a video frame has the
+    emulated time it ended at (programs can change the length of the frames),
+    audio sample n is at n / rate. MP4 and MKV files keep the times of the
+    frames (variable frame rate) unless FFMPEGConstantFramerate is set; in the
+    other files ffmpeg drops or doubles frames when the rate changes.
 
     Earlier versions sent video and audio through two TCP sockets that ffmpeg
     listened on, written one after the other by the emulation thread. That
@@ -245,10 +248,11 @@ static int file_width = 0;              /* chosen size of the video file, 0: aut
 static int file_height = 0;
 static double picture_aspect = 1.0;     /* shape of the picture: width / height */
 static int video_enabled = 0;           /* the format has video and a codec is set */
-static uint64_t video_frames_seen = 0;  /* frames offered by screenshot_record() */
 static uint64_t video_frames_written = 0;
 static int shader_video = 0;            /* frames are GPU shader pictures (rgb24, tagged) */
 static uint64_t stream_start_frame = 0; /* emulated frame number where the stream starts */
+static uint64_t stream_start_cycles = 0; /* when it ended, see screenshot_frame_cycles() */
+static int stream_started = 0;          /* stream_start_cycles is set */
 static uint64_t stream_last_index = 0;
 static unsigned long stream_gaps = 0;   /* frames the renderer didn't capture */
 static long cycles_per_frame = 0;
@@ -290,11 +294,13 @@ static int video_codec;
 static int audio_bitrate;
 static int video_bitrate;
 static int video_halve_framerate;
+static int video_constant_framerate;    /* FFMPEGConstantFramerate */
 static int video_quality;       /* FFMPEGVideoQuality: 0 fast, 1 quality */
 
 /* what the ffmpeg program was built with (test_ffmpeg_executable) */
 static int have_libx264 = 0;
 static int have_libx265 = 0;
+static int have_fps_mode = 0;   /* -fps_mode (ffmpeg 6 and later), else -vsync */
 
 static int set_container_format(const char *val, void *param)
 {
@@ -379,6 +385,12 @@ static int set_video_halve_framerate(int value, void *param)
     return 0;
 }
 
+static int set_video_constant_framerate(int val, void *param)
+{
+    video_constant_framerate = val ? 1 : 0; /* used when a recording starts */
+    return 0;
+}
+
 static int set_video_quality(int val, void *param)
 {
     video_quality = val ? 1 : 0;    /* used when a recording starts */
@@ -408,6 +420,8 @@ static const resource_int_t resources_int[] = {
       &video_codec, set_video_codec, NULL },
     { "FFMPEGVideoHalveFramerate", 0, RES_EVENT_NO, NULL,
       &video_halve_framerate, set_video_halve_framerate, NULL },
+    { "FFMPEGConstantFramerate", 0, RES_EVENT_NO, NULL,
+      &video_constant_framerate, set_video_constant_framerate, NULL },
     { "FFMPEGVideoQuality", 0, RES_EVENT_NO, NULL,
       &video_quality, set_video_quality, NULL },
     RESOURCE_INT_LIST_END
@@ -439,6 +453,12 @@ static const cmdline_option_t cmdline_options[] =
     { "-ffmpegvideoquality", SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, "FFMPEGVideoQuality", NULL,
       "<0-1>", "H.264 and H.265 encoding of video recordings (0: fast, 1: quality, needs a fast computer)" },
+    { "-ffmpegconstantframerate", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+      NULL, NULL, "FFMPEGConstantFramerate", (resource_value_t)1,
+      NULL, "MP4 and MKV video recordings always have the normal frame rate of the machine" },
+    { "+ffmpegconstantframerate", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
+      NULL, NULL, "FFMPEGConstantFramerate", (resource_value_t)0,
+      NULL, "MP4 and MKV video recordings keep every frame when a program changes the frame rate" },
     CMDLINE_LIST_END
 };
 
@@ -611,6 +631,14 @@ static int test_ffmpeg_executable(void)
         res = 0;
         have_libx264 = strstr(output, "--enable-libx264") != NULL;
         have_libx265 = strstr(output, "--enable-libx265") != NULL;
+        have_fps_mode = 0;
+        {
+            /* "libavcodec     60. 31.102 / ...": 60 is ffmpeg 6 */
+            const char *lib = strstr(output, "libavcodec  ");
+            if (lib != NULL) {
+                have_fps_mode = atoi(lib + strlen("libavcodec")) >= 60;
+            }
+        }
     } else {
         char *nl = strchr(output, '\n');
         if (nl != NULL) {
@@ -785,6 +813,10 @@ static int mkv_write_header(void)
         mkv_uint(&track, 0x73c5, MKV_TRACK_VIDEO);  /* TrackUID */
         mkv_uint(&track, 0x83, 1);                  /* TrackType: video */
         mkv_uint(&track, 0x9c, 0);                  /* FlagLacing */
+        /* DefaultDuration (ns): the normal frame rate, encoders want one.
+           Every frame has its own time stamp all the same. */
+        mkv_uint(&track, 0x23e383, (uint64_t)cycles_per_frame * (video_halve_framerate ? 2 : 1)
+                                   * 1000000000 / (uint64_t)cycles_per_second);
         mkv_string(&track, 0x86, "V_UNCOMPRESSED"); /* CodecID */
         memset(&sub, 0, sizeof(sub));
         mkv_uint(&sub, 0xb0, (uint64_t)video_width);    /* PixelWidth */
@@ -947,6 +979,19 @@ static char *video_filter_options(void)
     return options;
 }
 
+/* ffmpeg's options for the frame rate. Heap string. */
+static char *video_framerate_options(void)
+{
+    if (!video_constant_framerate
+        && (strcmp(ffmpegexe_format, "mp4") == 0 || strcmp(ffmpegexe_format, "mkv") == 0)) {
+        /* every frame once, at its own time (in units of 20 us) */
+        return lib_msprintf("%s vfr -enc_time_base 1:50000", have_fps_mode ? "-fps_mode" : "-vsync");
+    }
+    /* exact frame rate as a fraction, e.g. 985248/19656 for a PAL C64 */
+    return lib_msprintf("-r %ld/%ld", cycles_per_second,
+                        cycles_per_frame * (video_halve_framerate ? 2 : 1));
+}
+
 static int start_ffmpeg_executable(void)
 {
     char *name;
@@ -958,13 +1003,12 @@ static int start_ffmpeg_executable(void)
     wait_for_finishing_ffmpeg(FFMPEG_FINISH_WAIT_EXIT);
 
     if (video_enabled) {
-        long den = cycles_per_frame * (video_halve_framerate ? 2 : 1);
-        /* exact frame rate as a fraction, e.g. 985248/19656 for a PAL C64 */
         char *filter = video_filter_options();
+        char *framerate = video_framerate_options();
 
-        video_opts = lib_msprintf("-c:v %s -b:v %d -r %ld/%ld %s",
-                                  video_codec_options(), video_file_bitrate(),
-                                  cycles_per_second, den, filter);
+        video_opts = lib_msprintf("-c:v %s -b:v %d %s %s",
+                                  video_codec_options(), video_file_bitrate(), framerate, filter);
+        lib_free(framerate);
         lib_free(filter);
     }
     if (audio_enabled) {
@@ -1010,8 +1054,9 @@ static int start_ffmpeg_executable(void)
     fcntl(ffmpeg_stdout, F_SETFL, fcntl(ffmpeg_stdout, F_GETFL) | O_NONBLOCK);
 #endif
     ffmpeg_running = 1;
-    /* shader frames come tagged with their emulated frame: this one is 0 */
+    /* the emulated frame at time 0 */
     stream_start_frame = screenshot_frame_counter();
+    stream_started = 0;
 
     if (mkv_write_header() < 0) {
         return -1;
@@ -1303,7 +1348,6 @@ static int ffmpegexedrv_save(screenshot_t *screenshot, const char *filename)
     cycles_per_frame = machine_get_cycles_per_frame();
     cycles_per_second = machine_get_cycles_per_second();
     video_st_frame = video_alloc_picture(INPUT_VIDEO_BPP, video_width, video_height);
-    video_frames_seen = 0;
     video_frames_written = 0;
     audio_samples_written = 0;
     audio_ready = 0;
@@ -1328,6 +1372,7 @@ static int ffmpegexedrv_record(screenshot_t *screenshot)
 {
     int64_t ts;
     uint64_t frame;
+    uint64_t cycles;
 
     if (ffmpeg_failed) {
         if (ffmpeg_message[0] != '\0') {
@@ -1354,32 +1399,31 @@ static int ffmpegexedrv_record(screenshot_t *screenshot)
         return 0;
     }
 
+    if (!stream_started) {
+        stream_start_cycles = screenshot_frame_cycles(stream_start_frame);
+        stream_started = 1;
+    }
+    /* a shader frame can arrive late: it has its emulated frame number, so it
+       keeps its place next to the sound */
+    frame = screenshot->frame_tag != 0 ? screenshot->frame_tag - 1 : screenshot_frame_counter();
+    if (frame < stream_start_frame) {
+        return 0;   /* emulated before the recording started */
+    }
+    cycles = screenshot_frame_cycles(frame) - stream_start_cycles;
+    frame -= stream_start_frame;
+    if (video_halve_framerate && (frame & 1)) {
+        return 0;   /* drop every second frame */
+    }
     if (screenshot->frame_tag != 0) {
-        /* a shader frame: its time comes from its emulated frame number, so
-           frames that arrive late keep their place next to the sound */
-        uint64_t f = screenshot->frame_tag - 1;
-
-        if (f < stream_start_frame) {
-            return 0;   /* emulated before the recording started */
-        }
-        frame = f - stream_start_frame;
-        if (video_halve_framerate && (frame & 1)) {
-            return 0;
+        if (video_frames_written > 0 && frame <= stream_last_index) {
+            return 0;   /* another picture of the same frame */
         }
         if (video_frames_written > 0 && frame > stream_last_index + (video_halve_framerate ? 2 : 1)) {
             stream_gaps += (unsigned long)((frame - stream_last_index) / (video_halve_framerate ? 2 : 1) - 1);
         }
         stream_last_index = frame;
-    } else {
-        video_frames_seen++;
-        if (video_halve_framerate && (video_frames_seen & 1) == 0) {
-            /* drop every second frame */
-            return 0;
-        }
-
-        frame = video_frames_written * (video_halve_framerate ? 2 : 1);
     }
-    ts = (int64_t)((frame * (uint64_t)cycles_per_frame * MKV_TICKS_PER_SECOND + (uint64_t)cycles_per_second / 2)
+    ts = (int64_t)((cycles * MKV_TICKS_PER_SECOND + (uint64_t)cycles_per_second / 2)
                    / (uint64_t)cycles_per_second);
 
     video_fill_rgb_image(screenshot, video_st_frame);

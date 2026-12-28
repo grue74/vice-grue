@@ -44,6 +44,7 @@
 #include "lib.h"
 #include "log.h"
 #include "machine.h"
+#include "maincpu.h"
 #include "palette.h"
 #include "resources.h"
 #include "screenshot.h"
@@ -246,6 +247,42 @@ uint64_t screenshot_frame_counter(void)
     return frame_counter;
 }
 
+/* When the last frames ended, in emulated cycles without the warped ones (they
+   are not recorded). A program can change the length of the frames, for example
+   with the test bit of the C128's $D030. */
+#define FRAME_TIMES     64
+static uint64_t frame_times[FRAME_TIMES];
+static uint64_t frame_cycles = 0;
+
+/** \brief  End of an emulated frame in cycles, for video recordings
+ *
+ * Emulation thread only.
+ *
+ * \param[in]   frame   frame number (screenshot_frame_counter()), one of the last FRAME_TIMES
+ */
+uint64_t screenshot_frame_cycles(uint64_t frame)
+{
+    return frame_times[frame % FRAME_TIMES];
+}
+
+/* note the end of the frame `frame_counter` */
+static void frame_time_update(void)
+{
+    static CLOCK last_clk = 0;
+    CLOCK now = maincpu_clk;
+
+    if (vsync_get_warp_mode() == 0) {
+        if (now > last_clk && now - last_clk < (CLOCK)machine_get_cycles_per_second()) {
+            frame_cycles += now - last_clk;
+        } else {
+            /* a snapshot was loaded: the clock jumped */
+            frame_cycles += (uint64_t)machine_get_cycles_per_frame();
+        }
+    }
+    last_clk = now;
+    frame_times[frame_counter % FRAME_TIMES] = frame_cycles;
+}
+
 /* GPU shader video stream: buffers filled by the render thread, drained in
    frame order by screenshot_record() on the emulation thread */
 #define SHADER_STREAM_SLOTS     8
@@ -258,6 +295,7 @@ typedef struct shader_slot_s {
     unsigned int width;     /* size of the picture in data */
     unsigned int height;
     uint64_t frame;
+    uint64_t order;         /* of the commits */
     int state;
 } shader_slot_t;
 
@@ -314,6 +352,7 @@ uint8_t *screenshot_shader_stream_slot(unsigned int *width, unsigned int *height
 
 static void shader_stream_set(uint8_t *slot, int state, uint64_t frame)
 {
+    static uint64_t order = 0;
     int i;
 
     pthread_mutex_lock(&shader_stream_lock);
@@ -321,6 +360,7 @@ static void shader_stream_set(uint8_t *slot, int state, uint64_t frame)
         if (shader_slots[i].data == slot) {
             shader_slots[i].state = (state == SLOT_READY && !shader_stream_on) ? SLOT_FREE : state;
             shader_slots[i].frame = frame;
+            shader_slots[i].order = order++;
             break;
         }
     }
@@ -375,7 +415,13 @@ static void shader_stream_stop(void)
     pthread_mutex_unlock(&shader_stream_lock);
 }
 
-/** \brief  The oldest finished frame, or NULL (emulation thread) */
+/** \brief  The oldest finished frame, or NULL (emulation thread)
+ *
+ * The window is also redrawn within a frame (monitor, screenshots over the
+ * binary monitor): then there are two pictures of it, the first one incomplete.
+ * So a frame waits until the picture of its end should be there too, and only
+ * the last picture is taken.
+ */
 static shader_slot_t *shader_stream_take(void)
 {
     shader_slot_t *best = NULL;
@@ -383,9 +429,18 @@ static shader_slot_t *shader_stream_take(void)
 
     pthread_mutex_lock(&shader_stream_lock);
     for (i = 0; i < SHADER_STREAM_SLOTS; i++) {
-        if (shader_slots[i].state == SLOT_READY
-            && (best == NULL || shader_slots[i].frame < best->frame)) {
+        if (shader_slots[i].state != SLOT_READY || shader_slots[i].frame + 2 > frame_counter) {
+            continue;
+        }
+        if (best == NULL || shader_slots[i].frame < best->frame) {
             best = &shader_slots[i];
+        } else if (shader_slots[i].frame == best->frame) {
+            if (shader_slots[i].order > best->order) {
+                best->state = SLOT_FREE;
+                best = &shader_slots[i];
+            } else {
+                shader_slots[i].state = SLOT_FREE;
+            }
         }
     }
     pthread_mutex_unlock(&shader_stream_lock);
@@ -718,6 +773,7 @@ int screenshot_record(void)
 {
     int result = 0;
 
+    frame_time_update();
     if (recording_driver != NULL) {
         result = shader_stream_on ? screenshot_record_shader() : screenshot_record_frame();
     }

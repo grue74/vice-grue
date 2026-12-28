@@ -20972,6 +20972,11 @@ Integer specifying the current FFMPEG video codec.
 @vindex FFMPEGVideoHalveFramerate
 @item FFMPEGVideoHalveFramerate
 Boolean, if true record only every other frame.
+@vindex FFMPEGConstantFramerate
+@item FFMPEGConstantFramerate
+Boolean, if true MP4 and MKV recordings always have the normal frame rate of the
+machine, and frames are dropped or doubled when a program changes it. If false
+(default) every frame is in the file once, at its own time (variable frame rate).
 
 
 @end table
@@ -21066,6 +21071,11 @@ Set bitrate for audio stream in media file
 @findex -ffmpegvideobitrate
 @item -ffmpegvideobitrate <value>
 Set bitrate for video stream in media file
+@findex -ffmpegconstantframerate, +ffmpegconstantframerate
+@item -ffmpegconstantframerate
+@itemx +ffmpegconstantframerate
+Enable/disable the constant frame rate of MP4 and MKV recordings
+(@code{FFMPEGConstantFramerate=1}, @code{FFMPEGConstantFramerate=0}).
 
 @end table
 

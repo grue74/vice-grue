@@ -11,6 +11,7 @@
  * $VICERES FFMPEGAudioCodec            -vsid
  * $VICERES FFMPEGVideoCodec            -vsid
  * $VICERES FFMPEGVideoHalveFramerate   -vsid
+ * $VICERES FFMPEGConstantFramerate     -vsid
  */
 
 /*
@@ -506,6 +507,7 @@ GtkWidget *ffmpeg_widget_create(const char *driver)
     GtkWidget *grid;
     GtkWidget *label;
     GtkWidget *fps;
+    GtkWidget *constant;
     gfxoutputdrv_format_t *formatlist;
     const char *current_format = NULL;
     int fmt_index;
@@ -584,6 +586,18 @@ GtkWidget *ffmpeg_widget_create(const char *driver)
     gtk_widget_set_margin_start(fps, 16);
     gtk_grid_attach(GTK_GRID(grid), fps, 0, 3, 4, 1);
     gtk_widget_set_sensitive(fps, (flags & GFXOUTPUTDRV_HAS_HALF_VIDEO_FRAMERATE) ? TRUE : FALSE);
+
+    /* constant frame rate widget */
+    constant = vice_gtk3_resource_check_button_new("FFMPEGConstantFramerate",
+            "Constant framerate (MP4, MKV)");
+    gtk_widget_set_tooltip_text(constant,
+            "Some programs change the frame rate of the machine. Without this the file keeps"
+            " every frame at its own time, but some video editors can't use such a file."
+            " With it, frames are dropped or doubled there.");
+    gtk_widget_set_halign(constant, GTK_ALIGN_START);
+    gtk_widget_set_margin_start(constant, 16);
+    gtk_grid_attach(GTK_GRID(grid), constant, 0, 4, 4, 1);
+    gtk_widget_set_sensitive(constant, (flags & GFXOUTPUTDRV_HAS_HALF_VIDEO_FRAMERATE) ? TRUE : FALSE);
 
     update_format_combo_box(current_format);
 

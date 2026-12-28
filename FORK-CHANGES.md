@@ -3053,3 +3053,22 @@ Files: `src/vsync.c`, `src/arch/gtk3/directx_renderer_impl.cc`, `directx_rendere
 - Measured on Linux (OpenGL) over 11 seconds of each part, frames shown more than 2 ms off: 59.9 Hz part 559 of 583
   before (and 76 frames dropped), 0 of 659 now; 49.2 Hz part 54 of 540 before, 0 now. Normal PAL frames are paced as
   before. The DirectX and Metal versions use the same method, but were not measured.
+
+## 63. Video recording: variable frame rate when a program changes the frame rate
+
+Files: `src/gfxoutputdrv/ffmpegexedrv.c`, `src/screenshot.c`, `src/screenshot.h`,
+`src/arch/gtk3/widgets/ffmpegwidget.c`
+
+- The recorder gave frame n the time n / 50.12 s (PAL). In parts of "Risen from Oblivion" that run at 59.9 or 49.2 Hz
+  (section 62) the picture got longer or shorter than the sound, about 12 seconds per minute at 59.9 Hz. Now every
+  frame has the emulated time it ended at, also in GPU CRT shader recordings.
+- MP4 and MKV files keep every frame once, at its own time (variable frame rate). A program that never changes the
+  frame rate gives evenly spaced frames, as before.
+- "Constant framerate (MP4, MKV)" in the recording settings, resource `FFMPEGConstantFramerate`
+  (`-ffmpegconstantframerate`, off by default), gives the normal frame rate of the machine all the time, for video
+  editors that can't use variable frame rate. Frames are then dropped or doubled in such parts. AVI and OGG files
+  are always like this.
+- Time in warp mode isn't in the file, also not in shader recordings, where the picture then ran behind the sound.
+- A redraw of the window within a frame (monitor) put an incomplete extra picture into shader recordings. Now each
+  frame is there once, the complete one.
+- MKV files store times in whole milliseconds, so frames there are 16 or 17 ms apart at 59.9 Hz. MP4 is exact.

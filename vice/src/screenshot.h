@@ -190,6 +190,7 @@ void screenshot_ui_shader_screenshot(void);
 /* Emulated frames counted by screenshot_record(): the number of the frame
    being emulated now (renderers tag their frames with it). */
 uint64_t screenshot_frame_counter(void);
+uint64_t screenshot_frame_cycles(uint64_t frame);
 
 /* GPU shader video: while a recording with RecordShaderVideo runs, the
    renderer draws every new frame once more into a buffer from the stream, at
