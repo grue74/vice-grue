@@ -59,6 +59,16 @@ static inline void check_badline(void)
     }
 }
 
+/* A text row ends above the first possible bad line at the latest. Only the test bit of
+   the VIC-IIe can bring one that far. Measured on a PAL C128: the row does not end at once
+   when the counter goes to 0 in the middle of a line. */
+static inline void end_row_at_top(void)
+{
+    if (vicii.raster_line < VICII_FIRST_DMA_LINE) {
+        vicii.idle_state = 1;
+    }
+}
+
 static inline void check_sprite_display(void)
 {
     int i, b;
@@ -206,7 +216,6 @@ static inline void vicii_cycle_start_of_frame(void)
     vicii.refresh_counter = 0xff;
     vicii.allow_bad_lines = 0;
     vicii.vcbase = 0;
-    vicii.vc = 0;
     vicii.light_pen.triggered = 0;
 
     /* Retrigger light pen if line is still held low */
@@ -282,6 +291,13 @@ static inline void viciie_count_line(void)
     } else if (count && !vicii.line_counter_skip
                && (vicii.raster_line != last_line || ran)) {
         vicii.raster_line++;
+    }
+
+    /* Bad lines are possible on lines 48-247 only, also when the counter leaves them in
+       the middle of a line */
+    if (vicii.raster_line < VICII_FIRST_DMA_LINE || vicii.raster_line > VICII_LAST_DMA_LINE) {
+        vicii.allow_bad_lines = 0;
+        vicii.bad_line = 0;
     }
 
     vicii_sync_picture();
@@ -641,6 +657,7 @@ int vicii_cycle(void)
     /* Update VC (Cycle 14 on PAL) */
     /*  if (vicii.raster_cycle == VICII_PAL_CYCLE(14)) { */
     if (cycle_is_update_vc(vicii.cycle_flags)) {
+        end_row_at_top();
         vicii.vc = vicii.vcbase;
         vicii.vmli = 0;
         if (vicii.bad_line) {
@@ -657,6 +674,7 @@ int vicii_cycle(void)
             vicii.idle_state = 1;
             vicii.vcbase = vicii.vc;
         }
+        end_row_at_top();
         if (!vicii.idle_state || vicii.bad_line) {
             vicii.rc = (vicii.rc + 1) & 0x7;
             vicii.idle_state = 0;
