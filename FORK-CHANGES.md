@@ -3341,3 +3341,9 @@ saved in that emulator since. Upstream's file is still only read.
 - The settings page and the window can show the same chip, but a panel read the settings only when it was opened and
   then kept showing old values after a change in the other one. Panels now follow when they get the focus.
 - A preset saved or deleted in one panel appears in the others, too (the presets are the same for all chips).
+
+## 80. Drive settings page opens at once (GTK3)
+
+- The page reads about 80 settings when it opens, and for each one it waited until the emulation gave up its lock: 0.2 s
+  with sound, 1 s without sound (`settings_drive.c`). The CMD HD image fields (77) had added 8 of these waits. Now the
+  page takes the lock once.

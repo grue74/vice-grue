@@ -83,6 +83,7 @@
 #include "drivewidgethelpers.h"
 #include "log.h"
 #include "machine.h"
+#include "mainlock.h"
 #include "resources.h"
 #include "vice_gtk3.h"
 
@@ -838,6 +839,11 @@ GtkWidget *settings_drive_widget_create(GtkWidget *parent)
     GtkWidget *switcher;
     int        unit;
 
+    /* The widgets read about 80 resources, each with the lock of its own: that
+     * can wait for the emulation up to 80 times, a second in all without sound.
+     * With the lock held here they don't wait. */
+    mainlock_obtain();
+
     layout = gtk_grid_new();
 
     sound = drive_sound_widget_create();
@@ -889,6 +895,8 @@ GtkWidget *settings_drive_widget_create(GtkWidget *parent)
         gtk_widget_set_sensitive(drive_device_type_label[index], iecdev | virtdev);
         gtk_widget_set_sensitive(drive_device_type[index], iecdev | virtdev);
     }
+
+    mainlock_release();
 
     gtk_widget_show_all(layout);
     return layout;
