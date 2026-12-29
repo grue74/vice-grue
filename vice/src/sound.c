@@ -1507,6 +1507,15 @@ static int sound_run_sound(void)
         return 0;
     }
 
+    /* A reset of the machine starts the CPU clock again, and sound_reset() comes only
+       after that of the CIAs, which already write to a sound device on the userport
+       (DigiMAX, DAC). Without this the engine had to run for almost 2^64 cycles. */
+    if (maincpu_clk < snddata.lastclk) {
+        snddata.fclk = SOUNDCLK_CONSTANT(maincpu_clk);
+        snddata.wclk = maincpu_clk;
+        snddata.lastclk = maincpu_clk;
+    }
+
     /* Handling of cycle based sound engines. */
     if (cycle_based) {
         delta_t = maincpu_clk - snddata.lastclk;
