@@ -80,6 +80,7 @@ typedef struct ciat_s {
     uint16_t cnt;
     CLOCK alarmclk;
     CLOCK clk;
+    CLOCK ctrlclk;              /* the cycle after the last write to the control register */
     alarm_t       *alarm;
 } ciat_t;
 
@@ -427,6 +428,19 @@ _CIAT_FUNC void ciat_set_ctrl(ciat_t *state, CLOCK cclk, uint8_t byte)
 
     /* bit 0= start/stop, 3=oneshot 4=force load, 5=0:count phi2 1:singlestep */ state->state &= ~(CIAT_CR_MASK);
     state->state |= (byte & CIAT_CR_MASK) ^ CIAT_PHI2IN;
+
+    /* The timer is loaded when bit 4 is still in the register in the cycle after a
+       write. A second write in that cycle decides it: without the bit the first one's
+       load is lost, with it the timer is loaded now. Only DMA (REU) and the
+       read-modify-write instructions write in consecutive cycles. Measured with all
+       combinations of 4 writes on a C128. */
+    if (cclk == state->ctrlclk) {
+        state->state &= ~CIAT_LOAD1;
+        if (byte & CIAT_CR_FLOAD) {
+            state->state |= CIAT_LOAD1;
+        }
+    }
+    state->ctrlclk = cclk + 1;
 
     ciat_set_alarm(state, cclk);
 

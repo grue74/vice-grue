@@ -3355,3 +3355,17 @@ saved in that emulator since. Upstream's file is still only read.
   screen with large pixels, where size 2 looks coarser than a real tube. The brightness is the same as with size 2.
 - The aperture grille and the slot mask use size 2 with this setting. Best with the straight mask shape: the bent ones
   spread a dot over its neighbours.
+
+## 82. CIA timer written in consecutive cycles, REU swaps against a real REC
+
+- **CIA timer (all emulators, `ciatimer.h`):** the timer is loaded when bit 4 is still in the control register in the
+  cycle after the write. A second write in that cycle decides it: without the bit the first one's load is lost, with it
+  the timer is loaded a cycle earlier. Only the REU (and read-modify-write instructions) writes that fast. Measured on a
+  C128 with all 4096 combinations of 4 writes in 4 situations: 16384 of 16384 equal, before 3140 were not.
+- **REU (`x64sc`, `xscpu64`, `x128sc`, `reu.c`):** measured on VanessaE's NTSC C128 with a real REC (8726). It gets
+  exactly one access after the VIC-II has pulled BA low. So the last byte of a swap is still written when BA goes low
+  between its read and its write (2 cycles shorter), and when BA goes low late in the cycle of a write (sprite 0), the
+  next read is done again after the pause (1 cycle longer, more when sprites follow). A copy from the REU that is to
+  start in the first cycle with BA low writes its first byte early only when it has more than 2 bytes.
+- VanessaE's disk: 78 of 78 tests equal in `x128sc` (63 before, with the CIA fix). VICE's REU tests give the same results
+  as before. A 1541 Ultimate-II+ has other timing in these cases. Not yet measured: a C64 with a real REU.

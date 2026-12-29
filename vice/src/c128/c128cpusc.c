@@ -375,6 +375,12 @@ static int cycle_reu(void)
     return vicii.fastmode ? 0 : ba;
 }
 
+/* The first cycle with BA low as the REU sees it: sprite 0's comes too late for its cycle */
+static int reu_ba_low_first(void)
+{
+    return vicii_ba_low_first() || vicii_ba_low_after_late();
+}
+
 /* BA low stops the CPU in a read: the byte stays on its bus */
 inline static void steal_cycles_bus_held(void)
 {
@@ -530,7 +536,7 @@ void c128cpusc_init(void)
 {
     reu_ba_register(cycle_reu, vicii_steal_cycles, &maincpu_ba_low_flags, MAINCPU_BA_LOW_REU);
     reu_ba_register_read(c128_mem_dma_read_ba_low, vicii_ba_low_hides_io);
-    reu_ba_register_first(vicii_ba_low_first, vicii_ba_low_late);
+    reu_ba_register_first(reu_ba_low_first, vicii_ba_low_late);
 }
 
 /* Skip cycle implementation */

@@ -766,13 +766,24 @@ int vicii_ba_low_first(void)
     return vicii.prefetch_cycles == 3;
 }
 
+/* The dma of sprite 0 was turned on in this line */
+static int sprite0_dma_is_new(void)
+{
+    return (vicii.sprite_dma & 1) && vicii.sprite[0].mcbase == 0 && (vicii.regs[0x15] & 1)
+           && vicii.regs[1] == (vicii.raster_line & 0xff);
+}
+
 /* Non zero in the cycle in which the dma of sprite 0 has just been turned on: BA
    went low late in it, see vicii_cycle_reu() */
 int vicii_ba_low_late(void)
 {
-    return vicii.raster_cycle == sprite_dma_check_cycle() && (vicii.sprite_dma & 1)
-           && vicii.sprite[0].mcbase == 0 && (vicii.regs[0x15] & 1)
-           && vicii.regs[1] == (vicii.raster_line & 0xff);
+    return vicii.raster_cycle == sprite_dma_check_cycle() && sprite0_dma_is_new();
+}
+
+/* Non zero in the cycle after that: for the REU of a C128 the first one with BA low */
+int vicii_ba_low_after_late(void)
+{
+    return vicii.raster_cycle == sprite_dma_check_cycle() + 1 && sprite0_dma_is_new();
 }
 
 /* Steal cycles from CPU  */

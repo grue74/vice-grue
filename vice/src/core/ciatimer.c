@@ -170,6 +170,7 @@ void ciat_init(ciat_t *state, const char *name, CLOCK cclk, alarm_t *alarm)
     state->name = name;
     state->clk = cclk;
     state->alarmclk = CLOCK_MAX;
+    state->ctrlclk = CLOCK_MAX;
     state->cnt = 0xffff;
     state->latch = 0xffff;
     state->alarm = alarm;
@@ -185,6 +186,7 @@ void ciat_reset(ciat_t *state, CLOCK cclk)
     /* FIXME? */
     state->clk = cclk;
     state->alarmclk = CLOCK_MAX;
+    state->ctrlclk = CLOCK_MAX;
     state->cnt = 0xffff;
     state->latch = 0xffff;
     state->state = 0;
@@ -202,6 +204,9 @@ void ciat_prevent_clock_overflow(ciat_t *state, CLOCK sub)
     state->clk -= sub;
     if (state->alarmclk < CLOCK_MAX) {
         state->alarmclk -= sub;
+    }
+    if (state->ctrlclk < CLOCK_MAX) {
+        state->ctrlclk -= sub;
     }
 
     CIAT_LOGOUT((""));
@@ -224,6 +229,7 @@ void ciat_load_snapshot(ciat_t *state, CLOCK cclk, uint16_t cnt, uint16_t latch,
 {
     /* cnt & latch are read from cia module already */
     state->clk = cclk;
+    state->ctrlclk = CLOCK_MAX;
     state->cnt = cnt;
     state->latch = latch;
 

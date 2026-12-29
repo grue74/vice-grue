@@ -32,6 +32,7 @@ int vicii_cycle_reu(void);
 int vicii_ba_low_hides_io(void);
 int vicii_ba_low_first(void);
 int vicii_ba_low_late(void);
+int vicii_ba_low_after_late(void);
 
 /* BA in a cycle, as vicii_cycle_reu() returns it */
 #define VICII_REU_BA_HIGH 0

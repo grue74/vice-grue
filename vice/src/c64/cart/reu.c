@@ -256,10 +256,11 @@ struct reu_ba_s {
     int (*hides_io)(void);          /*!< non zero when such a read gets the RAM below the I/O, may be NULL */
     int (*first)(void);             /*!< non zero in the first cycle with BA low, may be NULL */
     int (*late)(void);              /*!< C128: non zero in a cycle in which BA goes low late; NULL: a C64 */
+    int late_write;                 /*!< BA went low late in the cycle of a swap's write */
 };
 
 static struct reu_ba_s reu_ba = {
-    NULL, NULL, NULL, 0, 0, 0, 0, REU_BA_HIGH, NULL, NULL, NULL, NULL
+    NULL, NULL, NULL, 0, 0, 0, 0, REU_BA_HIGH, NULL, NULL, NULL, NULL, 0
 };
 
 static int reu_write_image = 0;
@@ -1433,6 +1434,14 @@ static void reu_dma_reu_to_host(uint16_t host_addr, unsigned int reu_addr, int h
   - When the read of the last byte falls in the first cycle with BA low, the CPU
     goes on in the first cycle after the pause, and the read is not held.
 
+  Measured on an NTSC C128 with a real REC (8726): it gets exactly one access after BA
+  has gone low, also in these cases, which reutiming2 doesn't have (its pictures stay the
+  same). A 1541 Ultimate-II+ does the opposite in both.
+
+  - The write of the last byte, when BA goes low between its read and its write.
+  - When BA goes low late in the cycle of a write (sprite 0), that write is the one:
+    the next read doesn't count, it is done again after the pause.
+
   \param host_addr
     The host (computer) address
 
@@ -1447,6 +1456,7 @@ static void reu_dma_swap_byte_sc(uint16_t host_addr, unsigned int reu_addr, int 
     uint8_t value_from_reu = read_from_reu(reu_addr);
     uint8_t value_from_c64;
     int held;
+    int used_up = !last && reu_ba.state == REU_BA_LOW && reu_ba.late_write;
 
     while (1) {
         CLOCK low_start;
@@ -1458,7 +1468,7 @@ static void reu_dma_swap_byte_sc(uint16_t host_addr, unsigned int reu_addr, int 
         value_from_c64 = reu_host_read(host_addr);
         low_start = maincpu_clk;
         reu_clk_next();
-        if (reu_ba.state != REU_BA_LOW) {
+        if (reu_ba.state != REU_BA_LOW || (last && !held)) {
             /* the write still fits in when BA goes low late in its cycle */
             break;
         }
@@ -1484,13 +1494,15 @@ static void reu_dma_swap_byte_sc(uint16_t host_addr, unsigned int reu_addr, int 
             return;
         }
         low_cycles = (int)(maincpu_clk - low_start);
-        if (held && low_cycles <= REU_BA_BAD_LINE_CYCLES) {
+        if (held && !used_up && low_cycles <= REU_BA_BAD_LINE_CYCLES) {
             break;
         }
+        used_up = 0;
     }
 
     store_to_reu(reu_addr, value_from_c64);
     mem_dma_store(host_addr, value_from_reu);
+    reu_ba.late_write = (reu_ba.state == REU_BA_LATE);
     reu_clk_next();
     machine_handle_pending_alarms(0);
 }
@@ -1692,7 +1704,7 @@ int reu_dma(int immediate)
         /* REU DMA on x64sc */
         /* signal CPU that BA is pulled low */
         *(reu_ba.cpu_ba) |= reu_ba.cpu_ba_mask;
-        reu_ba.delay = 0; reu_ba.last_cycle = 0; reu_ba.state = REU_BA_HIGH;
+        reu_ba.delay = 0; reu_ba.last_cycle = 0; reu_ba.state = REU_BA_HIGH; reu_ba.late_write = 0;
     } else {
         /* REU DMA on x64 */
         /* start the operation right away */
@@ -1705,7 +1717,8 @@ int reu_dma(int immediate)
 /*! \brief the VICII takes the bus just when the DMA is to start (x64sc)
 
   In the first cycle with BA low a copy to the host writes its first byte. It
-  does not count: the byte is written again after the pause.
+  does not count: the byte is written again after the pause. A real REC (8726),
+  measured in a C128, does it only when there are more than two bytes to copy.
 
   C128: when BA goes low late in this cycle (sprite 0), the REU has not seen it yet
   and the transfer starts now.
@@ -1720,7 +1733,8 @@ int reu_dma_start_ba_low(void)
         return 1;
     }
     if ((rec.command & REU_REG_RW_COMMAND_TRANSFER_TYPE_MASK) == REU_REG_RW_COMMAND_TRANSFER_TYPE_FROM_REU
-        && reu_ba.first != NULL && reu_ba.first()) {
+        && reu_ba.first != NULL && reu_ba.first()
+        && (rec.transfer_length == 0 || rec.transfer_length > 2)) {
         reu_dma_active = 1;
         mem_dma_store(rec.base_computer, read_from_reu(rec.base_reu | (rec.bank_reu << 16)));
         reu_dma_active = 0;
