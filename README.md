@@ -9,7 +9,8 @@
 >
 > | You have | Please run | Time |
 > |---|---|---|
-> | **Commodore REU** 1700, 1764 or 1750, on a PAL C64 or C128 or an NTSC C64 | [REU test](https://voidhole.com/~grue/x128sc/#reu) | 5 minutes |
+> | **Commodore REU** 1700, 1764 or 1750, best on a C64 (PAL or NTSC) | [REU test](https://voidhole.com/~grue/x128sc/#reu) | 5 minutes |
+> | **C64 or C128 with any REU, also a 1541 Ultimate's**, best with newer CIA chips (a C64C) | [CIA test](https://voidhole.com/~grue/x128sc/#cia) | 2 minutes |
 > | **PAL C128DCR** (metal case), or a PAL C128 with newer CIA chips (8521, 6526A) | [C128 test](https://voidhole.com/~grue/x128sc/#c128) | 15 minutes |
 > | **6581 SID chip** and a way to record sound | [SID chip test](https://voidhole.com/~grue/sidtest/) | 13 minutes |
 >
@@ -75,8 +76,10 @@ to them all in VSID.
 x128sc and x64sc follow measurements of real machines, and some machines are
 still missing. If you have one of these, please run a small test on it:
 
-- a real Commodore **REU** (1700, 1764 or 1750), on a PAL C64 or C128, or on an
-  NTSC C64
+- a real Commodore **REU** (1700, 1764 or 1750), best on a C64, PAL or NTSC, or
+  on a PAL C128
+- a real C64 or C128 with **any REU**, also that of a 1541 Ultimate, best with
+  newer CIAs (8521 or 6526A, as in many C64Cs)
 - a **PAL C128DCR** (metal case), or a PAL C128 with newer CIAs (8521 or 6526A)
 
 The disks, the instructions and an upload form are on the
@@ -275,7 +278,8 @@ Features:
 Fixes:
 - Kernal traps work again: T64 files load and autostart, LOAD from disk with true drive emulation off works (broken upstream since 2026-11-21).
 - T64 with several files is attached, not autostarted; LOAD works at once.
-- REU swaps in x64sc keep step with the screen as on a real 17xx (bad lines and sprites), checked against VICE's recordings from real units.
+- REU swaps in x64sc keep step with the screen as on a real 17xx (bad lines and sprites), checked against VICE's recordings from real units and a real REU chip in VanessaE's C128.
+- CIA timers follow a real chip when an REU writes to them in consecutive cycles (all emulators).
 - Much faster GUI on Windows: the GUI fonts stay cached.
 - MIDI bytes sent at the real wire speed.
 
