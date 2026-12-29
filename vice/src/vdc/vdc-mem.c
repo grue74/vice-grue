@@ -886,6 +886,9 @@ void vdc_store(uint16_t addr, uint8_t value)
             }
             vdc_calculate_charwidth();
             vdc_calculate_xsync();
+            if (((vdc.regs[25] ^ oldval) & 0xcf) && !((vdc.regs[25] ^ oldval) & 0x10)) {
+                picture_changed(25, oldval);
+            }
 #ifdef REG_DEBUG
             log_message(vdc.log, "Video mode: %s.",
                         (vdc.regs[25] & 0x80) ? "bitmap" : "text");
@@ -952,6 +955,9 @@ void vdc_store(uint16_t addr, uint8_t value)
         case 28:                /* Character pattern address and memory type */
             /* FIXME reg28 bit 4 sets RAM addressing. it does *not* show how much ram is installed */
             vdc.chargen_adr = ((vdc.regs[28] << 8) & 0xe000);
+            if ((vdc.regs[28] ^ oldval) & 0xe0) {
+                picture_changed(28, oldval);
+            }
 #ifdef REG_DEBUG
             log_message(vdc.log, "Update chargen_adr: %x.", vdc.chargen_adr);
 #endif

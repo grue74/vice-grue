@@ -3241,7 +3241,33 @@ a text over, and was one or two lines off with some row heights.
   with a bitmap whose lines carry their number. All agree within one line of the interlaced
   picture. Three further settings with text were predicted by x128sc first and measured then: the
   same, also the uneven order of lines with 7-line rows.
-- Not emulated: with R6 > R4 and with R5 > R9 the real picture rolls. Not measured: attributes of a
-  field that goes on (they follow the rows), smooth scrolling with interlace, 8568.
+- Rolling pictures, attributes and smooth scrolling with interlace: measured later, section 74.
 - The pictures of 20 other VDC programs are the same as before; the VDC test disk gives the
   same result as before.
+
+## 74. x128, x128sc: rolling VDC pictures, text and bitmap in one picture, more changes within a line
+
+All of it measured in the 80 column picture of a real PAL C128 (8563, 16 KB).
+
+- **Rolling pictures.** With R6 > R4 the VDC never goes back to the start addresses, with or without
+  interlace: each picture goes on R4 rows (and the extra lines of R5) after the last one. With R6 = R4
+  the characters and the attributes, not the bitmap, begin one row before the start address (scroll 0,
+  R5 = 0 or R5 = R9); with R5 = R9 the picture goes on as well. About 80 settings compared: the steady
+  ones have the right lines, the rolling ones move by the same number of bytes per picture.
+- **Smooth scrolling with interlace:** text and attributes move up by as many lines of the interlaced
+  picture as R24 says. A bitmap with an odd value has one field a line ahead and the other a line behind.
+- **Text and bitmap in one picture.** The characters and the bitmap have one address counter
+  (`row_begins()` in `vdc.c`). In bitmap mode it goes on after each line, in text mode when the
+  characters of the next row are fetched. When R25 changes the mode in the picture the counter stays as
+  it is. A row that begins as a bitmap fetches no characters: after a change to text the rest of it shows
+  the characters fetched last. Text after a picture that ended as a bitmap begins one row before the start
+  address, a bitmap after one that ended as text one line after it, no matter when in the vertical blank
+  the mode was changed. VICE had two separate counters; all splits showed other memory than the real VDC.
+- **Within a line** also R25 (bitmap, horizontal scroll) and R28 (character address) show from the same
+  place on as R26 and R24.
+- Still different: R25 bit 6 (attributes) switched within a line (the real VDC shows it only in some rows,
+  probably because it had fetched no attributes for the others), and R1, R23 and R35 switched within a line.
+  R5 > R9 with interlace (no steady picture on the real machine) and the 8568 are not measured.
+- The pictures of 20 VDC programs and of 24 moments in 6 VDC demos are the same as before, also those of
+  the distorter in Risen from Oblivion VDC V2. `testvdc.prg` differs: it uses R6 = R4 with R5 = R9.
+  The VDC test disk gives the same result as before.

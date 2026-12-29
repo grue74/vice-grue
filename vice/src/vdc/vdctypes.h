@@ -132,8 +132,9 @@ struct vdc_s {
     unsigned int chargen_adr;
 
     /* Internal memory counter. */
-    unsigned int mem_counter;
-    unsigned int bitmap_counter;
+    unsigned int mem_counter;       /* the attributes: a row further after each row */
+    unsigned int bitmap_counter;    /* the next characters or the next line of the bitmap: see row_begins() */
+    unsigned int text_counter;      /* the characters of the row on the screen */
 
     /* Bytes per character, either 16 or 32 */
     unsigned int bytes_per_char;

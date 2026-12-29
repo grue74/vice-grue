@@ -497,20 +497,37 @@ static void vdc_set_video_mode(void)
 }
 
 
-/* Interlaced, both fields normally show the same memory from the start address
-   on. Only when all rows are displayed up to the last one (R6 = R4) and there
-   are as many extra lines as a row has (R5 = R9), every second field goes on
-   where the one before it ended: the one that shows the even lines of its first
-   row. Programs with interlaced pictures of more than 200 lines per field or
-   with own colors for each field depend on it. Measured on an 8563 in 33
-   settings, text and bitmap. */
-static int vdc_next_field_continues(void)
+/* Where the next picture starts in memory. Measured on an 8563 in 80 settings,
+   text, bitmap and attributes.
+
+   Normally the VDC goes back to the start addresses after the last displayed row.
+   If it never gets there (R6 > R4), each picture goes on where the one before it
+   ended, R4 rows further, and the picture rolls.
+
+   There is a special case when all rows are displayed up to the last one (R6 = R4)
+   without separate extra lines after it (R5 = 0 or R5 = R9) and nothing is
+   scrolled. With R5 = R9 the picture goes on, too, but interlaced only every second
+   field does: the one that shows the even lines of its first row. Interlaced
+   pictures with own memory for each field depend on it. */
+static int vdc_last_row_is_special(void)
 {
-    return vdc.interlaced
-           && vdc.regs[6] == vdc.regs[4]
-           && (vdc.regs[5] & 0x1f) == (vdc.regs[9] & 0x1f)
-           && ((vdc.frame_counter ^ vdc.regs[9]) & 1);
+    return vdc.regs[6] == vdc.regs[4]
+           && ((vdc.regs[5] & 0x1f) == 0 || (vdc.regs[5] & 0x1f) == (vdc.regs[9] & 0x1f))
+           && (vdc.regs[24] & 0x1f) == 0;
 }
+
+static int vdc_next_picture_continues(void)
+{
+    if (vdc.regs[6] > vdc.regs[4]) {
+        return 1;
+    }
+    return vdc_last_row_is_special()
+           && (vdc.regs[5] & 0x1f) != 0
+           && (!vdc.interlaced || ((vdc.frame_counter ^ vdc.regs[9]) & 1));
+}
+
+/* lines of the bitmap that the smooth scrolling skipped at the top of this picture */
+static int bitmap_lines_skipped = 0;
 
 
 /* Redraw the current raster line. */
@@ -582,6 +599,26 @@ static void draw_again(int x, int before)
     raster->blank_this_line = blank;
 }
 
+/* What follows from the registers that can change within a line */
+static void set_from_registers(void)
+{
+    vdc.raster.border_color = vdc.regs[26] & 0x0f;
+    vdc.chargen_adr = (vdc.regs[28] << 8) & 0xe000;
+#ifdef ALLOW_UNALIGNED_ACCESS
+    if (vdc.revision == VDC_REVISION_0) {
+        vdc.v0xscroll = vdc.regs[25] & 0x0f;
+        vdc.xsmooth = (vdc.regs[22] >> 4) & 0x0f;
+    } else {
+        vdc.v0xscroll = 0;
+        vdc.xsmooth = vdc.regs[25] & 0x0f;
+    }
+    vdc.border_width = vdc.iborder_width + vdc.v0xscroll;
+#endif
+    if (vdc.raster.video_mode != VDC_IDLE_MODE) {
+        vdc_set_video_mode();
+    }
+}
+
 static void draw_line(void)
 {
     raster_t *raster = &vdc.raster;
@@ -594,25 +631,28 @@ static void draw_line(void)
 
     /* what the last line's late changes leave as it was, the last one first */
     if (drawn.late_count) {
-        uint8_t colors = vdc.regs[26], control = vdc.regs[24];
+        uint8_t regs[sizeof(vdc.regs)];
+        unsigned int mode = raster->video_mode;
 
+        memcpy(regs, vdc.regs, sizeof(regs));
         while (drawn.late_count) {
             drawn.late_count--;
             vdc.regs[drawn.late_reg[drawn.late_count]] = drawn.late_value[drawn.late_count];
-            raster->border_color = vdc.regs[26] & 0x0f;
+            set_from_registers();
             draw_again(drawn.late_x[drawn.late_count], 1);
         }
-        vdc.regs[26] = colors;
-        vdc.regs[24] = control;
-        raster->border_color = colors & 0x0f;
+        memcpy(vdc.regs, regs, sizeof(regs));
+        set_from_registers();
+        raster->video_mode = mode;
     }
 }
 
-/* Register `reg' (24 or 26), which had the value `old', has changed the picture from pixel `x' of the current line on.
+/* Register `reg' (24, 25, 26 or 28), which had the value `old', has changed the picture from pixel `x' of the current line on.
    `next_x' is the same place, counted in the next line */
 void vdc_line_changed(int x, int next_x, int reg, uint8_t old)
 {
     if (next_x <= 0) {
+        set_from_registers();
         draw_again(x, 0);
     } else if (drawn.late_count < LATE_CHANGES) {
         drawn.late_x[drawn.late_count] = next_x;
@@ -621,9 +661,52 @@ void vdc_line_changed(int x, int next_x, int reg, uint8_t old)
     }
 }
 
+/* The characters and the bitmap have one address counter (`bitmap_counter'). In bitmap mode it goes on after each line.
+   In text mode it goes on when the characters of the next row are fetched, so it is a row ahead of the row on the
+   screen. When the mode changes within the picture it stays as it is, and a text row that has begun as a bitmap shows
+   the characters that were fetched last (all measured on an 8563) */
+static struct {
+    int valid;                  /* the characters of the next row have been fetched ... */
+    unsigned int counter;       /* ... from here */
+    int at_end;                 /* how the last picture ended: */
+#define ENDED_BEFORE    0       /* (known already, or it went on to the end of the frame) */
+#define ENDED_AS_TEXT   1
+#define ENDED_AS_BITMAP 2
+} next_row;
+
+/* Fetch a row of characters into the buffer `buffer' (0 or 0x100) */
+static void fetch_characters(unsigned int buffer, unsigned int counter)
+{
+    unsigned int i, j;
+
+    for (i = 0, j = 0; i <= vdc.mem_counter_inc; i++, j++) {
+        if (j == 82) {
+            j = 41;
+        }
+        vdc.scrnbuf[buffer | j] = vdc_ram_read(vdc.screen_adr + counter + i);
+    }
+}
+
+/* A row begins: `vdc.scrnbufdraw' is its buffer already */
+static void row_begins(void)
+{
+    if (vdc.regs[25] & 0x80) {
+        /* no fetch: the old characters stay */
+        memcpy(&vdc.scrnbuf[vdc.scrnbufdraw], &vdc.scrnbuf[vdc.scrnbufdraw ^ 0x100], 0x100);
+    } else {
+        vdc.text_counter = vdc.bitmap_counter;
+        if (!next_row.valid || next_row.counter != vdc.text_counter) {
+            fetch_characters(vdc.scrnbufdraw, vdc.text_counter);
+        }
+        vdc.bitmap_counter = (vdc.bitmap_counter + vdc.mem_counter_inc + vdc.skip_after_line) & vdc.vdc_address_mask;
+    }
+    next_row.valid = 0;
+}
+
 static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
 {
     unsigned int i, j;
+    int row_scrolled_out = 0;
 
     vdc_pen_row_next(&vdc.pen_row, &vdc.pen_row_y);
 
@@ -670,7 +753,20 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                 vdc.prime_draw = 1;
 
                 /* FIXME fall through catch in case the attribute pointers didn't latch. Probably not exactly what the chip does... */
-                if (!vdc.draw_finished) {
+                if (!vdc.draw_finished && vdc_next_picture_continues()) {
+                    /* on with the row and the line after the last ones. Lines that smooth scrolling
+                       skipped at the top and showed more at the bottom don't count */
+                    if ((vdc.regs[24] & 0x1f) == 0) {
+                        vdc.mem_counter += vdc.mem_counter_inc + vdc.skip_after_line;
+                    }
+                    vdc.mem_counter &= vdc.vdc_address_mask;
+                    if (vdc.regs[25] & 0x80) {
+                        vdc.bitmap_counter += (1 - bitmap_lines_skipped) * (int)(vdc.mem_counter_inc + vdc.skip_after_line);
+                    } else if (vdc.regs[24] & 0x1f) {
+                        vdc.bitmap_counter -= vdc.mem_counter_inc + vdc.skip_after_line;
+                    }
+                    vdc.bitmap_counter &= vdc.vdc_address_mask;
+                } else if (!vdc.draw_finished) {
                     /* Reset address pointers */
                     vdc.screen_adr = ((vdc.regs[12] << 8) | vdc.regs[13])
                         & vdc.vdc_address_mask;
@@ -686,24 +782,26 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                         vdc.old_screen_adr = vdc.screen_adr;
                         vdc.old_attribute_adr = vdc.attribute_adr;
                     }
-                    if (vdc_next_field_continues()) {
-                        /* the row and the line after the last ones shown */
-                        vdc.mem_counter += vdc.mem_counter_inc + vdc.skip_after_line;
-                        vdc.mem_counter &= vdc.vdc_address_mask;
-                        vdc.bitmap_counter += vdc.mem_counter_inc + vdc.skip_after_line;
-                        vdc.bitmap_counter &= vdc.vdc_address_mask;
-                    } else {    /* Reset all the internal VDC memory pointers and counters to 0 */
-                        vdc.mem_counter = 0;
-                        vdc.bitmap_counter = 0;
+                    /* Reset all the internal VDC memory pointers and counters to 0 */
+                    vdc.mem_counter = 0;
+                    vdc.bitmap_counter = 0;
+                    if (vdc_last_row_is_special()) {
+                        /* characters and attributes, not the bitmap, begin one row before the start address */
+                        vdc.mem_counter = (0 - (vdc.screen_text_cols + vdc.skip_after_line)) & vdc.vdc_address_mask;
+                        if (!(vdc.regs[25] & 0x80)) {
+                            vdc.bitmap_counter = vdc.mem_counter;
+                        }
                     }
+                }
+                if (!vdc.draw_finished) {
                     vdc.draw_active = 0;
-                    /* Directly fill the active draw buffers for the first row of the next screen */
+                    next_row.valid = 0;
+                    /* Directly fill the active draw buffer for the first row of the next screen */
                     for (i = 0, j = 0; i <= vdc.mem_counter_inc; i++, j++) {
                         if (j == 82) {
                             j = 41;
                         }
                         vdc.attrbuf[vdc.attrbufdraw | j] = vdc_ram_read(vdc.attribute_adr + vdc.mem_counter + i);
-                        vdc.scrnbuf[vdc.scrnbufdraw | j] = vdc_ram_read(vdc.screen_adr + vdc.mem_counter + i);
                     }
                 }
                 vdc.draw_finished = 1;
@@ -836,6 +934,10 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
     /* END Video signal handling section ----------------------------------------------------------------------------------------------------------*/
 
 
+    if ((vdc.row_counter == vdc.regs[6] + 1) && (vdc.row_counter_y <= vdc.interlaced)) {
+        next_row.at_end = (vdc.regs[25] & 0x80) ? ENDED_AS_BITMAP : ENDED_AS_TEXT;
+    }
+
     /* This is where previous builds of vice latched in the screen & attribute addresses,
         i.e. not the first raster line after the last active row, but the 2nd
         FIXME - it doesn't seem quite 'right' but it works.
@@ -864,13 +966,18 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
         vdc.mem_counter = 0;
         vdc.bitmap_counter = 0;
         vdc.draw_active = 0;
-        /* Directly fill the active draw buffers for the first row of the next screen */
+        next_row.valid = 0;
+        /* Directly fill the active draw buffer for the first row of the next screen */
         for (i = 0, j = 0; i <= vdc.mem_counter_inc; i++, j++) {
             if (j == 82) {
                 j = 41;
             }
             vdc.attrbuf[vdc.attrbufdraw | j] = vdc_ram_read(vdc.attribute_adr + vdc.mem_counter + i);
-            vdc.scrnbuf[vdc.scrnbufdraw | j] = vdc_ram_read(vdc.screen_adr + vdc.mem_counter + i);
+        }
+        if (!(vdc.regs[25] & 0x80)) {
+            fetch_characters(vdc.scrnbufdraw, vdc.bitmap_counter);
+            next_row.valid = 1;
+            next_row.counter = vdc.bitmap_counter;
         }
     }
 
@@ -883,12 +990,23 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
             vdc.draw_counter_y = (vdc.regs[24] & 0x1F);     /* this could be moved up into the screen handling section? */
             vdc.draw_counter = 0;
             vdc.draw_counter_latch = 0;
-            if (vdc.interlaced & vdc.frame_counter) {
-                vdc.draw_counter_y = (vdc.draw_counter_y + 1)
-                          % ((vdc.regs[9] & 0x1F) + 1); /* FIXME this is overly complex and definitely not what the chip does internally.. */
+            bitmap_lines_skipped = vdc.draw_counter_y;
+            if (vdc.interlaced) {
+                /* The picture moves up by as many lines as set. A bitmap doesn't fit it with odd
+                   values: the field that shows the even lines without scrolling skips a line more
+                   there, the other one a line less */
+                bitmap_lines_skipped = (vdc.draw_counter_y + ((vdc.frame_counter ^ vdc.regs[9]) & 1)) >> 1;
+                if ((vdc.draw_counter_y & 1) && (vdc.regs[25] & 0x80)) {
+                    vdc.bitmap_counter += (((vdc.frame_counter ^ vdc.regs[9]) & 1) ? 1 : -1) * (int)(vdc.mem_counter_inc + vdc.skip_after_line);
+                    vdc.bitmap_counter &= vdc.vdc_address_mask;
+                }
+                vdc.draw_counter_y += vdc.frame_counter & 1;
+                /* the field may have no line left in the row that is scrolled out */
+                row_scrolled_out = vdc.draw_counter_y == (vdc.regs[9] & 0x1F) + 1;
             }
-        } else {
-            if (vdc.draw_counter_y == (vdc.regs[9] & 0x1F) || (vdc.draw_counter_y + vdc.interlaced) == (vdc.regs[9] & 0x1F)) {
+        }
+        if (row_scrolled_out || !((vdc.row_counter == 0) && (vdc.row_counter_y == (vdc.interlaced & vdc.frame_counter)))) {
+            if (row_scrolled_out || vdc.draw_counter_y == (vdc.regs[9] & 0x1F) || (vdc.draw_counter_y + vdc.interlaced) == (vdc.regs[9] & 0x1F)) {
                 /* we latch on now and start drawing on the next call, even if that's invisible because it's above the top border */
 
                 /* we are trying to keep the bottom bit the same for the next character row, but only if interlaced */
@@ -897,6 +1015,17 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                 vdc.draw_counter++;
                 vdc.prime_draw = 0;
                 vdc.draw_active = 1;
+                if (vdc_last_row_is_special()) {
+                    /* (that begins in its own way already) */
+                } else if (next_row.at_end == ENDED_AS_BITMAP && !(vdc.regs[25] & 0x80)) {
+                    /* text after a picture that ended in bitmap mode begins one row before the start address, ... */
+                    vdc.bitmap_counter = (vdc.bitmap_counter - (vdc.mem_counter_inc + vdc.skip_after_line)) & vdc.vdc_address_mask;
+                } else if (next_row.at_end == ENDED_AS_TEXT && (vdc.regs[25] & 0x80)) {
+                    /* ... and a bitmap after one that ended in text mode one line after it */
+                    vdc.bitmap_counter = (vdc.bitmap_counter + vdc.mem_counter_inc + vdc.skip_after_line) & vdc.vdc_address_mask;
+                }
+                next_row.at_end = ENDED_BEFORE;
+                row_begins();
                 vdc.draw_finished = 0;
             } else {
                 vdc.draw_counter_y += 1 + vdc.interlaced;
@@ -906,6 +1035,11 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
 
     /* Handle the normal drawing case */
     } else if (vdc.draw_active) {
+        if (vdc.regs[25] & 0x80) {
+            /* the line that has ended was one of a bitmap */
+            vdc.bitmap_counter += vdc.mem_counter_inc + vdc.skip_after_line;
+            vdc.bitmap_counter &= vdc.vdc_address_mask;
+        }
         if (vdc.draw_counter_latch) {    /* latch is set if the previous raster line was the last of its character row */
             vdc.draw_counter_y = ~(vdc.draw_counter_y ^ vdc.regs[9]); /* XNOR */
             vdc.draw_counter_y &= vdc.interlaced;   /* always 0 if non-interlaced, otherwise keep bottom bit of above */
@@ -922,14 +1056,10 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
             vdc.mem_counter_inc = vdc.screen_text_cols;
             vdc.mem_counter += vdc.mem_counter_inc + vdc.skip_after_line;
             vdc.mem_counter &= vdc.vdc_address_mask;
-            vdc.bitmap_counter += vdc.mem_counter_inc + vdc.skip_after_line;
-            vdc.bitmap_counter &= vdc.vdc_address_mask;
+            row_begins();
         } else {
-            /* increment memory pointers etc. for a new raster line */
             vdc.draw_counter_y += 1 + vdc.interlaced;
             vdc.draw_counter_y &= 0x1F;
-            vdc.bitmap_counter += vdc.mem_counter_inc + vdc.skip_after_line;
-            vdc.bitmap_counter &= vdc.vdc_address_mask;
         }
         if (vdc.draw_counter_y == (vdc.regs[9] & 0x1F) || (vdc.draw_counter_y + vdc.interlaced) == (vdc.regs[9] & 0x1F)) {
             vdc.draw_counter_latch = 1;
@@ -978,7 +1108,11 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                 j = 41;
             }
             vdc.attrbuf[(vdc.attrbufdraw ^ 0x100) | j] = vdc_ram_read(vdc.attribute_adr + vdc.mem_counter + vdc.mem_counter_inc + vdc.skip_after_line + i);
-            vdc.scrnbuf[(vdc.scrnbufdraw ^ 0x100) | j] = vdc_ram_read(vdc.screen_adr + vdc.mem_counter + vdc.mem_counter_inc + vdc.skip_after_line + i);
+        }
+        if (!(vdc.regs[25] & 0x80)) {
+            fetch_characters(vdc.scrnbufdraw ^ 0x100, vdc.bitmap_counter);
+            next_row.valid = 1;
+            next_row.counter = vdc.bitmap_counter;
         }
     }
 
