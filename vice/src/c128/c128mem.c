@@ -738,7 +738,7 @@ uint8_t zero_read_dma(uint16_t addr)
     addr &= 0xff;
 
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU page 0 translation. */
+        /* DMA transfers do NOT follow the MMU page 0 translation. */
         vicii.last_cpu_val = dma_bank[addr];
     } else {
         retval = c128_mem_mmu_wrap_read_zero(addr);
@@ -832,7 +832,7 @@ void zero_store_dma(uint16_t addr, uint8_t value)
     vicii.last_cpu_val = value;
 
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU page 0 translation. */
+        /* DMA transfers do NOT follow the MMU page 0 translation. */
         dma_bank[addr] = value;
     } else if (c128_mem_mmu_wrap_store(addr, value)) {
         mem_page_zero[addr] = value;
@@ -902,7 +902,7 @@ uint8_t z80_read_zero(uint16_t addr)
     addr &= 0xff;
 
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU page 0 translation. */
+        /* DMA transfers do NOT follow the MMU page 0 translation. */
         vicii.last_cpu_val = dma_bank[addr];
     } else {
         retval = z80_mem_mmu_wrap_read_zero(addr);
@@ -923,7 +923,7 @@ void z80_store_zero(uint16_t addr, uint8_t value)
     vicii.last_cpu_val = value;
 
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU page 0 translation. */
+        /* DMA transfers do NOT follow the MMU page 0 translation. */
         dma_bank[addr] = value;
     } else if (z80_mem_mmu_wrap_store(addr, value)) {
         mem_page_zero[addr] = value;
@@ -937,7 +937,7 @@ uint8_t one_read(uint16_t addr)
     uint16_t retval = 0;
 
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU page 1 translation. */
+        /* DMA transfers do NOT follow the MMU page 1 translation. */
         retval = dma_bank[addr];
     } else if (c128_mem_page_1_lost_bits) {
         /* page 1 is in bank 1, see c128_mem_page_1_conflict */
@@ -979,7 +979,7 @@ uint8_t one_peek(uint16_t addr)
 void one_store(uint16_t addr, uint8_t value)
 {
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU page 1 translation. */
+        /* DMA transfers do NOT follow the MMU page 1 translation. */
         dma_bank[addr] = value;
     } else if (c128_mem_mmu_wrap_store(addr, value)) {
         mem_page_one[addr - 0x100] = value;
@@ -1005,7 +1005,12 @@ void chargen_store(uint16_t addr, uint8_t value)
 /* ------------------------------------------------------------------------- */
 
 /* DMA memory access, this is the same as generic memory access, but needs to
-   bypass the CPU port, so it accesses RAM at $00/$01 */
+   bypass the CPU port, so it accesses RAM at $00/$01 .
+
+   A transfer reaches the page it names, in the bank of the VIC-II ($D506 bit 6): the
+   RAM bank of the configuration, common RAM and the pointers of page 0 and 1 don't
+   count. ROM is read when the configuration shows it. Measured on a PAL C128 with a
+   1541 Ultimate-II+, 180 combinations (c128hw/dmamap). */
 
 void mem_dma_store(uint16_t addr, uint8_t value)
 {
@@ -1140,7 +1145,7 @@ uint8_t lo_read(uint16_t addr)
     uint16_t retval = 0;
 
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU shared ram translation. */
+        /* DMA transfers do NOT follow the MMU shared ram translation. */
         vicii.last_cpu_val = dma_bank[addr];
     } else {
         retval = c128_mem_mmu_wrap_read(addr);
@@ -1169,7 +1174,7 @@ void lo_store(uint16_t addr, uint8_t value)
     vicii.last_cpu_val = value;
 
     if (mem_dma_rw) {
-        /* FIXME: it is assumed that DMA transfers do NOT follow the MMU shared ram translation. */
+        /* DMA transfers do NOT follow the MMU shared ram translation. */
         dma_bank[addr] = value;
     } else if (c128_mem_mmu_wrap_store(addr, value)) {
         STORE_BOTTOM_SHARED(addr, value);
