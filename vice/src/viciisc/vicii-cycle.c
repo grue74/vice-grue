@@ -731,13 +731,21 @@ int vicii_cycle(void)
     return ba_low;
 }
 
+/* The first cycle in which the sprite DMA is checked: a cycle later on the NTSC chips
+   with 64 and 65 cycles per line (see ChkSprDma in vicii-chip-model.c). Measured on an
+   NTSC C128 with a real REC. */
+inline static unsigned int sprite_dma_check_cycle(void)
+{
+    return VICII_PAL_CYCLE(vicii.cycles_per_line > 63 ? 56 : 55);
+}
+
 /* The REU can use an additional cycle at the point where the dma of sprite 0 is turned on */
 /* this is because of late setting of BA due to internal delays */
 /* The CPU can't use this cycle as it checks the state later */
 /* returns one of the VICII_REU_BA_* values */
 int vicii_cycle_reu(void)
 {
-    int check = vicii.raster_cycle == VICII_PAL_CYCLE(54) && (vicii.regs[0x15] & 1) && (vicii.regs[1] == (vicii.raster_line & 0xff)) && !(vicii.sprite_dma & 1);
+    int check = vicii.raster_cycle == sprite_dma_check_cycle() - 1 && (vicii.regs[0x15] & 1) && (vicii.regs[1] == (vicii.raster_line & 0xff)) && !(vicii.sprite_dma & 1);
 
     if (!vicii_cycle()) {
         return VICII_REU_BA_HIGH;
@@ -762,7 +770,7 @@ int vicii_ba_low_first(void)
    went low late in it, see vicii_cycle_reu() */
 int vicii_ba_low_late(void)
 {
-    return vicii.raster_cycle == VICII_PAL_CYCLE(55) && (vicii.sprite_dma & 1)
+    return vicii.raster_cycle == sprite_dma_check_cycle() && (vicii.sprite_dma & 1)
            && vicii.sprite[0].mcbase == 0 && (vicii.regs[0x15] & 1)
            && vicii.regs[1] == (vicii.raster_line & 0xff);
 }

@@ -2781,7 +2781,8 @@ Files: `src/c128/c128cpusc.{c,h}`, `src/c128/z80.c`, `src/viciisc/*`, `src/mainc
   that log CIA timers from many start cycles; REU with a 1541 Ultimate-II+ (corrected REU timing, see above), not a 17xx.
   About 5,000 random test programs in C64 mode, at 1 and 2 MHz, give the same results on it.
   On an NTSC C128 the lost half cycles at 2 MHz were measured (one test program, 325 values):
-  the same as here. The demo NTSC128 still looks different; the reason isn't known. The VDC is the same as in x128, not cycle exact.
+  the same as here. The demo NTSC128 lands in a
+  different place from start to start; it does the same on that real NTSC C128. The VDC is the same as in x128, not cycle exact.
 - Settings are in the section `C128SC`, snapshots are only for x128sc.
 
 ## 46. x128: complete snapshots; REU transfer waiting for $FF00 in snapshots
@@ -3180,3 +3181,19 @@ File: `src/viciisc/vicii.c`
   colours off. The green flashing isn't modelled.
 - The music of this part gets slower with the picture rate. That is the demo: it plays it once per picture. The real
   C128 does the same.
+
+## 71. x64sc, x128sc: REU transfers around sprite 0 on NTSC
+
+Files: `src/viciisc/vicii-cycle.c`
+
+- When sprite 0 takes the bus, BA goes low late in the cycle and the REU still gets that cycle.
+  The rule had the PAL cycle number, but the NTSC chips with 64 and 65 cycles per line check the
+  sprites one cycle later, so it never worked there. Transfers that met sprite 0 were 1 to 9 cycles off.
+- Measured on an NTSC C128 with a real REC (8726, 1 MB) by VanessaE. Copies in both directions and
+  verifies at 1 MHz now agree with it in all measured start cycles, around bad lines and sprites. For
+  x128sc this also confirms the rule itself, which came from a PAL C128 with a 1541 Ultimate-II+.
+- Still different from the real REC: swaps that meet sprites or a bad line, by up to 4 cycles, and a CIA
+  timer that the REU starts and writes again in the next cycle (it runs a cycle less).
+- A real C128 crashed in REU transfers that are started at 2 MHz (twice, with this REC). x128sc
+  follows the Ultimate there and does not crash.
+- PAL is unchanged: the same results as before in all 174 tests of the REU measuring disk.
