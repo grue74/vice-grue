@@ -497,6 +497,22 @@ static void vdc_set_video_mode(void)
 }
 
 
+/* Interlaced, both fields normally show the same memory from the start address
+   on. Only when all rows are displayed up to the last one (R6 = R4) and there
+   are as many extra lines as a row has (R5 = R9), every second field goes on
+   where the one before it ended: the one that shows the even lines of its first
+   row. Programs with interlaced pictures of more than 200 lines per field or
+   with own colors for each field depend on it. Measured on an 8563 in 33
+   settings, text and bitmap. */
+static int vdc_next_field_continues(void)
+{
+    return vdc.interlaced
+           && vdc.regs[6] == vdc.regs[4]
+           && (vdc.regs[5] & 0x1f) == (vdc.regs[9] & 0x1f)
+           && ((vdc.frame_counter ^ vdc.regs[9]) & 1);
+}
+
+
 /* Redraw the current raster line. */
 /* This was mostly re-written from scratch in May-June 2019 by Strobe to develop,
  and then correctly emulate the VDC101 demo which uses a new raster split technique
@@ -644,7 +660,8 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
             /* the end of the frame was missed: nothing until the row counter wraps */
         } else if (vdc.row_counter > (vdc.regs[4])) {
             /* FIXME handle vertical fine adjust (reg#5>0) a bit cleaner and handle edge cases */
-            if (vdc.vert_fine_adj || (vdc.regs[5] & 0x1F) == 0 || (vdc.regs[5] & 0x1F) == (vdc.regs[9] & 0x1F)) {
+            if (vdc.vert_fine_adj || (vdc.regs[5] & 0x1F) == 0 || (vdc.regs[5] & 0x1F) == (vdc.regs[9] & 0x1F)
+                || (vdc.interlaced && (vdc.regs[5] & 0x1F) == 1 && (vdc.row_counter_y & 1))) { /* one extra line: only one field has it */
                 vdc.vert_fine_adj = 0;
                 vdc.row_counter = 0;
                 /* we reset the raster line counter to 0, except if we are interlaced (==1) and on an odd frame */
@@ -669,15 +686,17 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                         vdc.old_screen_adr = vdc.screen_adr;
                         vdc.old_attribute_adr = vdc.attribute_adr;
                     }
-                    if (vdc.interlaced                  /* interlace and.. */
-                        && (vdc.regs[25] & 0x80)        /* bitmap mode and.. */
-                        && !(vdc.frame_counter & 1)) { /* even frame */
-                        /* Do nothing because I can't be bothered reversing the above logic */
+                    if (vdc_next_field_continues()) {
+                        /* the row and the line after the last ones shown */
+                        vdc.mem_counter += vdc.mem_counter_inc + vdc.skip_after_line;
+                        vdc.mem_counter &= vdc.vdc_address_mask;
+                        vdc.bitmap_counter += vdc.mem_counter_inc + vdc.skip_after_line;
+                        vdc.bitmap_counter &= vdc.vdc_address_mask;
                     } else {    /* Reset all the internal VDC memory pointers and counters to 0 */
                         vdc.mem_counter = 0;
                         vdc.bitmap_counter = 0;
-                        vdc.draw_active = 0;
                     }
+                    vdc.draw_active = 0;
                     /* Directly fill the active draw buffers for the first row of the next screen */
                     for (i = 0, j = 0; i <= vdc.mem_counter_inc; i++, j++) {
                         if (j == 82) {
@@ -772,7 +791,9 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
             vdc.frame_counter++;    /* As far as the frame counter is concerned, we are now on a new frame */
 
             if (vdc.interlaced) {
-                vdc.raster.canvas->videoconfig->interlace_field = vdc.frame_counter & 1;
+                /* the lines of a field are even or odd from its first row on: if that began
+                   during the sync pulse already, it was still in the frame before */
+                vdc.raster.canvas->videoconfig->interlace_field = (vdc.frame_counter ^ (vdc.row_counter < vdc.regs[7])) & 1;
             } else {
                 vdc.raster.canvas->videoconfig->interlace_field = 0;
             }
@@ -839,15 +860,10 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
             vdc.old_attribute_adr = vdc.attribute_adr;
         }
 
-        if (vdc.interlaced                  /* interlace and.. */
-            && (vdc.regs[25] & 0x80)        /* bitmap mode and.. */
-            && !(vdc.frame_counter & 1)) { /* even frame */
-            /* Do nothing because I can't be bothered reversing the above logic */
-        } else {    /* Reset all the internal VDC memory pointers and counters to 0 */
-            vdc.mem_counter = 0;
-            vdc.bitmap_counter = 0;
-            vdc.draw_active = 0;
-        }
+        /* Reset all the internal VDC memory pointers and counters to 0 */
+        vdc.mem_counter = 0;
+        vdc.bitmap_counter = 0;
+        vdc.draw_active = 0;
         /* Directly fill the active draw buffers for the first row of the next screen */
         for (i = 0, j = 0; i <= vdc.mem_counter_inc; i++, j++) {
             if (j == 82) {
@@ -870,8 +886,6 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
             if (vdc.interlaced & vdc.frame_counter) {
                 vdc.draw_counter_y = (vdc.draw_counter_y + 1)
                           % ((vdc.regs[9] & 0x1F) + 1); /* FIXME this is overly complex and definitely not what the chip does internally.. */
-                vdc.bitmap_counter += vdc.mem_counter_inc + vdc.skip_after_line;
-                vdc.bitmap_counter &= vdc.vdc_address_mask;
             }
         } else {
             if (vdc.draw_counter_y == (vdc.regs[9] & 0x1F) || (vdc.draw_counter_y + vdc.interlaced) == (vdc.regs[9] & 0x1F)) {
@@ -884,20 +898,9 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                 vdc.prime_draw = 0;
                 vdc.draw_active = 1;
                 vdc.draw_finished = 0;
-                if (vdc.interlaced                  /* interlace and.. */
-                        && (vdc.regs[25] & 0x80)    /* bitmap mode and.. */
-                        && !(vdc.frame_counter & 1)) { /* even frame */
-                    vdc.mem_counter_inc = vdc.screen_text_cols;
-                    vdc.mem_counter += vdc.mem_counter_inc + vdc.skip_after_line;
-                    vdc.mem_counter &= vdc.vdc_address_mask;
-                }
             } else {
                 vdc.draw_counter_y += 1 + vdc.interlaced;
                 vdc.draw_counter_y &= 0x1F;
-                if (vdc.interlaced) {
-                    vdc.bitmap_counter += vdc.mem_counter_inc + vdc.skip_after_line;
-                    vdc.bitmap_counter &= vdc.vdc_address_mask;
-                }
             }
         }
 

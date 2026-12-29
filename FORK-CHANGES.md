@@ -3220,3 +3220,28 @@ exactly as before.
   of this comes from the crystals: the real bar leans 0.01 character per line more, 80 ppm.
 - All other registers, and characters or attributes changed in the VDC's memory, still show
   from the next line (or row) on.
+
+## 73. x128, x128sc: which memory an interlaced VDC picture shows
+
+In an interlaced bitmap VICE always let every second field go on where the field before it had
+ended. A real C128 does that only in one case, so a plain 640x400 bitmap with all lines in order
+showed other memory than the real machine. The old code also always started every second field of
+a text over, and was one or two lines off with some row heights.
+
+- **The rule** (`vdc_next_field_continues()` in `vdc.c`): both fields show the same memory from the
+  start address on. Only with R6 = R4 (rows displayed up to the last one) and R5 = R9 (as many
+  extra lines as a row has) every second field goes on after the last row of the one before, in
+  text and bitmap: the one that shows the even lines of its first row. With R5 or R6 one smaller
+  both fields start over. The interlaced pictures of VDC Mode Mania and `testvdc.prg` set exactly
+  these values.
+- With a late vertical sync (the field's first row begins during the sync pulse) the two fields
+  were drawn swapped. They now have their right order.
+- With R5 = 1 only one of the two fields has the extra line.
+- **Measured** in the picture of a real PAL C128 (8563, 16 KB): 30 settings of R4, R5, R6, R7 and R9
+  with a bitmap whose lines carry their number. All agree within one line of the interlaced
+  picture. Three further settings with text were predicted by x128sc first and measured then: the
+  same, also the uneven order of lines with 7-line rows.
+- Not emulated: with R6 > R4 and with R5 > R9 the real picture rolls. Not measured: attributes of a
+  field that goes on (they follow the rows), smooth scrolling with interlace, 8568.
+- The pictures of 20 other VDC programs are the same as before; the VDC test disk gives the
+  same result as before.
