@@ -3145,3 +3145,23 @@ Files: `src/viciisc/vicii.c`, `src/viciisc/viciitypes.h`
   swapped colours.
 - "It's Grey(t)" says "16 grey tones instead of colours" in its scroll text: its author's monitor must have switched
   the colour off. That isn't modelled. A real C128 with a video scaler (Extron) shows it in colour.
+
+## 69. x128sc: wrong bytes from the stack at 2 MHz
+
+Files: `src/c128/c128cpusc.c`, `src/c128/c128mmu.c`, `src/c128/c128mem.c`, `c128mem.h`
+
+- "Frantic Freddie II" worked in `x128sc` but crashed on a real C128. Its unpacker runs at 2 MHz with page 0 moved to
+  page 1 (`$D507/8` = 1/0) and the stack page in bank 1 (`$D509/A` = page/1), and the configuration in bank 0. Then both
+  MMU pointers want to give the address of the stack page, and at 2 MHz the right one isn't always in time.
+- Measured on a PAL C128 (`fastwho.asm`, `fastwho2.asm`): the wrong byte comes from another page of bank 1, at the right
+  offset. The number of that page is the right one with some of its 1 bits 0. The more 1 bits, the more wrong reads:
+  pages like `$7F` or `$FF` are wrong in 9 of 10 reads, pages like `$10` never after an access to page 1.
+- It happens only if the CPU's access before was also to page 0 or 1, at another address: `PLA`, `PLP`, `LDA $00FF,X`,
+  `LDA ($FE),Y`. `LDA $0100,X` is right, and so are pushes, `JSR` and everything at 1 MHz, with the stack page in bank 0
+  or with page 0 at home.
+- `x128sc` does this now, always, with chances that were fitted to the measurements. The first time it writes a warning
+  to the log, so that a programmer sees it before a real C128 crashes. `x128` doesn't do it.
+- The same program run again gets the same bytes: they come from the clock.
+- Not modelled: on the real machine the address of the code changes how often it happens (between 1/4 and 2/3 of the
+  reads in the same test), and `INC $0100,X` loses a write now and then (2 of 100). Not measured: other C128s, NTSC, C64
+  mode, common RAM at page 0.

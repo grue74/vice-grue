@@ -167,4 +167,7 @@ void mem_set_tape_motor_in(int val);
 void store_bank_io(uint16_t addr, uint8_t byte);
 uint8_t read_bank_io(uint16_t addr);
 
+extern uint8_t c128_mem_page_1_conflict;
+extern uint8_t c128_mem_page_1_lost_bits;
+
 #endif

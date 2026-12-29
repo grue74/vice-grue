@@ -329,6 +329,11 @@ static void mmu_update_page01_pointers(void)
     page_one_swapped = mmu_page_is_swapped(1, mmu[0x9], page_one_bank, mmu[0x7], page_zero_bank, current_bank);
     c128_mem_set_mmu_page_01_swapped(page_zero_swapped, page_one_swapped);
 
+    /* Page 0's pointer goes to page 1, but page 1 has its own pointer to bank 1: that one wins, but at 2 MHz not
+       always in time (fastwho.asm). The other way round, with page 0 in bank 1, page 0 is read right. */
+    c128_mem_page_1_conflict = (mmu[0x7] == 1 && page_zero_bank == current_bank && (page_one_bank & 1)
+                                && !(current_bank & 1) && !mmu_is_in_shared_ram(0)) ? mmu[0x9] : 0;
+
     if (!c128_full_banks) {
         page_zero_bank &= 0x1;
         page_one_bank &= 0x1;

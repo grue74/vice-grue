@@ -67,6 +67,7 @@
 #include "c64turbo.h"
 #include "cia.h"
 #include "interrupt.h"
+#include "log.h"
 #include "mainc64cpu.h"
 #include "maincpu.h"
 #include "mem.h"
@@ -74,6 +75,7 @@
 #include "mos6510.h"
 #include "reu.h"
 #include "snapshot.h"
+#include "c128mem.h"
 #include "c128mmu.h"
 #include "vicii.h"
 #include "vicii-chip-model.h"
@@ -107,6 +109,9 @@ int c64turbo_io_check = 1;
 /* The previous system cycle was a 2 MHz one */
 static int fast_before = 0;
 
+/* The warning about wrong bytes from the stack is out, see stack_fault_lost_bits() */
+static int stack_fault_logged = 0;
+
 /* CPU cycles that fit into the system cycle that starts now */
 inline static int cycles_per_system_cycle(void)
 {
@@ -123,6 +128,7 @@ void c64turbo_reset(void)
     maincpu_turbo_div = 1;
     maincpu_turbo_cycle = 0;
     two_cycles_before = 0;
+    stack_fault_logged = 0;
 }
 
 /* Does this access to $Dxxx need a system cycle? At 1 MHz only the VIC-II is
@@ -176,7 +182,74 @@ int vicii_get_half_cycle(void)
 
 /* The byte on the CPU's data bus, for the VIC-IIe */
 static unsigned int cpu_read_addr = 0;
-#define CPU_READ_ADDR(addr) (cpu_read_addr = (unsigned int)(addr))
+
+/* A stack page in bank 1, while page 0 is in page 1 of bank 0: at 2 MHz a read right after another access to page 0
+   or 1 can come from a wrong page (not a second read of the same address, as in INC $0100,X). Its number is the right
+   one with some of the 1 bits 0; the offset is right. More 1 bits in the page number: more wrong reads. Which bits are
+   lost changes from read to read. Measured on a real PAL C128 (fastwho.asm, fastwho2.asm): pages $FF, $BF, $7F are
+   wrong in 9 of 10 reads, $10 or $40 never after an access to page 1. The numbers are a fit to that (whofit2.py),
+   64 = the standard deviation of a bit's own noise. Not in here: the address of the code changes the rate on the real
+   machine, and INC $0100,X loses a write now and then. */
+static const struct {
+    int per_one;       /* for every 1 bit in the page number */
+    int common;        /* noise that all the bits share */
+    int limit[8];
+} lost_bits_fit[2] = {
+    { 109, 191, { 1159, 645, 495, 645, 1289, 389, 214, 183 } },             /* after page 0 */
+    { 948, 1177, { 7603, 6702, 6631, 6712, 7654, 6512, 5576, 5622 } }       /* after page 1 */
+};
+
+/* About a normal distribution with a standard deviation of 64. It comes from the clock, so that a recorded
+   session plays back the same. */
+static int stack_fault_noise(uint32_t *seed)
+{
+    int i, sum = 0;
+
+    for (i = 0; i < 3; i++) {
+        *seed ^= *seed << 13;
+        *seed ^= *seed >> 17;
+        *seed ^= *seed << 5;
+        sum += (int)((*seed >> 16) & 127) - 64;
+    }
+    return sum;
+}
+
+static uint8_t stack_fault_lost_bits(int after_page)
+{
+    uint32_t seed = ((uint32_t)maincpu_clk * 2 + (uint32_t)(maincpu_turbo_cycle & 1)) * 2654435761U ^ 0x5bd1e995U;
+    uint8_t page = c128_mem_page_1_conflict, lost = 0;
+    int bit, level;
+
+    if (seed == 0) {
+        seed = 1;
+    }
+    level = lost_bits_fit[after_page].common * stack_fault_noise(&seed) / 64;
+    for (bit = 0; bit < 8; bit++) {
+        if (page & (1 << bit)) {
+            level += lost_bits_fit[after_page].per_one;
+        }
+    }
+    for (bit = 0; bit < 8; bit++) {
+        if ((page & (1 << bit)) && level + stack_fault_noise(&seed) > lost_bits_fit[after_page].limit[bit]) {
+            lost |= (uint8_t)(1 << bit);
+        }
+    }
+    if (lost && !stack_fault_logged) {
+        stack_fault_logged = 1;
+        log_warning(LOG_DEFAULT, "C128: the program reads wrong bytes from the stack at 2 MHz, as on a real C128: page 0 is in page 1 and page 1 is in bank 1. Use 1 MHz there, or a stack page in bank 0.");
+    }
+    return lost;
+}
+
+inline static void cpu_reads(unsigned int addr)
+{
+    if (c128_mem_page_1_conflict) {
+        c128_mem_page_1_lost_bits = (vicii.fastmode && (addr >> 8) == 1 && cpu_read_addr < 0x200 && cpu_read_addr != addr)
+                                    ? stack_fault_lost_bits((int)(cpu_read_addr >> 8)) : 0;
+    }
+    cpu_read_addr = addr;
+}
+#define CPU_READ_ADDR(addr) cpu_reads((unsigned int)(addr))
 #define CPU_BUS(value) (vicii.last_cpu_val = (value))
 
 #define IRQ_SEEN_EARLY() (two_cycles_before && maincpu_turbo_cycle == 0 && !c128cpusc_irq_is_late())

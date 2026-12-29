@@ -296,6 +296,13 @@ void c128_mem_set_mmu_page_1_target_ram(uint8_t val)
     c128_mem_mmu_page_1_target_ram = val;
 }
 
+/* Not 0: both MMU pointers want to give the address of page 1, see mmu_update_page01_pointers(). It is the page number
+   that page 1's own pointer gives (page 0 has no bits to lose). */
+uint8_t c128_mem_page_1_conflict = 0;
+
+/* Bits of the page number that are 0 instead of 1 in the next read of page 1 (x128sc at 2 MHz only) */
+uint8_t c128_mem_page_1_lost_bits = 0;
+
 void c128_mem_set_mmu_page_01_swapped(uint8_t page_0, uint8_t page_1)
 {
     c128_mem_mmu_page_0_swapped = page_0;
@@ -932,6 +939,10 @@ uint8_t one_read(uint16_t addr)
     if (mem_dma_rw) {
         /* FIXME: it is assumed that DMA transfers do NOT follow the MMU page 1 translation. */
         retval = dma_bank[addr];
+    } else if (c128_mem_page_1_lost_bits) {
+        /* page 1 is in bank 1, see c128_mem_page_1_conflict */
+        retval = mem_ram[0x10000 | ((c128_mem_page_1_conflict & ~c128_mem_page_1_lost_bits) << 8) | (addr & 0xff)];
+        c128_mem_page_1_lost_bits = 0;
     } else {
         retval = c128_mem_mmu_wrap_read(addr);
         if (retval == 0x100) {
