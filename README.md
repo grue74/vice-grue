@@ -9,12 +9,15 @@
 >
 > | You have | Please run | Time |
 > |---|---|---|
-> | **NTSC C128 or C128D** | [NTSC lock test](https://voidhole.com/~grue/x128sc/#ntsc) | 2 minutes |
-> | **C128DCR** (metal case) | [VDC test](https://voidhole.com/~grue/x128sc/#vdc) | 10 minutes |
-> | **Commodore REU** 1700, 1764 or 1750 | [REU test](https://voidhole.com/~grue/x128sc/#reu) | 5 to 12 minutes |
+> | **Commodore REU** 1700, 1764 or 1750, on a PAL C64 or C128 or an NTSC C64 | [REU test](https://voidhole.com/~grue/x128sc/#reu) | 5 minutes |
+> | **PAL C128DCR** (metal case), or a PAL C128 with newer CIA chips (8521, 6526A) | [C128 test](https://voidhole.com/~grue/x128sc/#c128) | 15 minutes |
 > | **6581 SID chip** and a way to record sound | [SID chip test](https://voidhole.com/~grue/sidtest/) | 13 minutes |
 >
 > ### ➡️ [Get the C64 and C128 test disks](https://voidhole.com/~grue/x128sc/)
+>
+> **It really helps:** the machines of Trurl, VanessaE and Rixa have already found
+> mistakes in x64sc and x128sc and settled open questions.
+> [See what the tests have solved so far](https://voidhole.com/~grue/x128sc/#solved). Thank you!
 
 ## About this fork (vice-grue)
 
@@ -74,10 +77,9 @@ to them all in VSID.
 x128sc and x64sc follow measurements of real machines, and some machines are
 still missing. If you have one of these, please run a small test on it:
 
-- an **NTSC C128 or C128D**
-- a **C128DCR** (metal case), PAL or NTSC, for its VDC (80 columns)
-- a **PAL C128DCR**, or a PAL C128 with two newer CIAs (8521 or 6526A)
-- a real Commodore **REU** (1700, 1764 or 1750), on a C64 or C128
+- a real Commodore **REU** (1700, 1764 or 1750), on a PAL C64 or C128, or on an
+  NTSC C64
+- a **PAL C128DCR** (metal case), or a PAL C128 with newer CIAs (8521 or 6526A)
 
 The disks, the instructions and an upload form are on the
 **[C64 and C128 test page](https://voidhole.com/~grue/x128sc/)**. The tests run
