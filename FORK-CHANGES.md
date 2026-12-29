@@ -3165,3 +3165,18 @@ Files: `src/c128/c128cpusc.c`, `src/c128/c128mmu.c`, `src/c128/c128mem.c`, `c128
 - Not modelled: on the real machine the address of the code changes how often it happens (between 1/4 and 2/3 of the
   reads in the same test), and `INC $0100,X` loses a write now and then (2 of 100). Not measured: other C128s, NTSC, C64
   mode, common RAM at page 0.
+
+## 70. x128sc: normal colours at all picture rates of the "Risen from Oblivion" family picture
+
+File: `src/viciisc/vicii.c`
+
+- The family picture changes its picture rate with the joystick in port 2 (31 steps, 50.6 to 63.3 Hz in `x128sc`). At
+  about 20 of them `x128sc` showed the whole picture with red and green swapped (green). A real CRT on a PAL C128 shows
+  normal colours, with only some green flashing at the top while the rate changes (seen by the owner).
+- There the demo moves the line counter in picture line 23, above the picture. The modelled monitor (sections 64 and 68)
+  now gets back in step anywhere from the vertical sync to line 51. The last part of the demo moves the counter in the
+  middle of the picture and keeps its swapped colours.
+- Monitors differ: the same CRT shows the last part without any colour. The setting `VICIIPALSwitch` turns the swapped
+  colours off. The green flashing isn't modelled.
+- The music of this part gets slower with the picture rate. That is the demo: it plays it once per picture. The real
+  C128 does the same.

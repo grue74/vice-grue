@@ -434,21 +434,26 @@ void vicii_update_memory_ptrs_external(void)
 
 /* In PAL, V (the red-green part of the colour) is inverted on every other line. The VIC-II
    takes this from the lowest bit of its line counter. A simple monitor or TV just inverts
-   every other line by itself, and gets back in step at the vertical sync. If the test bit of the
-   C128 ($D030) moves the line counter by an odd number of lines, the two don't agree any
-   more, and the monitor shows the colours with V inverted: red and green are swapped.
+   every other line by itself, and gets back in step before the next picture starts. If the
+   test bit of the C128 ($D030) moves the line counter by an odd number of lines, the two
+   don't agree any more, and the monitor shows the colours with V inverted: red and green
+   are swapped.
    "Risen from Oblivion" gets eleven new colours for its lower picture this way. The
-   family picture in the same demo has 261 lines, also an odd number, but it moves the
-   counter below the picture, just before the sync: a real CRT shows it in normal colours.
+   family picture in the same demo moves the counter outside the picture: below it, or
+   above it in line 23 (joystick in port 2: 31 frame lengths). A real CRT on a PAL C128
+   shows it in normal colours at all of them, with only some green flashing at the top
+   while the length changes (not done here). So a move above the picture does nothing.
+   Monitors differ: the same CRT shows the last part of the demo without any colour.
 
    A PAL monitor averages the colours of each line with the line before, so a single wrong
    line only gets paler. It keeps its normal colours here (the painting in the same demo).
 
    Returns 1 if the line that ends now has inverted colours. */
 
-/* The lines of the vertical sync, see vicii-cycle.c */
+/* The monitor gets back in step from the vertical sync (see vicii-cycle.c) to the first line
+   of the normal picture */
 #define PAL_SWITCH_SYNC_FIRST 303
-#define PAL_SWITCH_SYNC_LAST  305
+#define PAL_SWITCH_PICTURE_FIRST 51
 
 static int vicii_pal_switch(void)
 {
@@ -462,7 +467,8 @@ static int vicii_pal_switch(void)
         vicii.pal_switch = chip;
         return 0;
     }
-    if (vicii.raster_line >= PAL_SWITCH_SYNC_FIRST && vicii.raster_line <= PAL_SWITCH_SYNC_LAST) {
+    if (vicii.raster.current_line >= PAL_SWITCH_SYNC_FIRST
+        || vicii.raster.current_line < PAL_SWITCH_PICTURE_FIRST) {
         vicii.pal_switch = chip;
         return 0;
     }
