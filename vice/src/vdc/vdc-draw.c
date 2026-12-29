@@ -281,7 +281,7 @@ index = where in the screen memory we are, to check against the cursor */
         char_mem += 0x100 * vdc.bytes_per_char; /* 0x1000 or 0x2000, depending on character height */
     }
 
-    if (l > (signed)vdc.regs[23]) {
+    if (vdc.row_dark) {
         /* Return nothing if > Vertical Character Size */
         data = 0x00;
     } else {
@@ -522,14 +522,14 @@ static int get_std_text(raster_cache_t *cache, unsigned int *xs, unsigned int *x
     /* r=return value, cursor_pos=the cursor position in screen memory so that it can be drawn correctly */
     int r, cursor_pos;
 
-    cursor_pos = ( vdc.crsrpos & vdc.vdc_address_mask ) - vdc.screen_adr - vdc.text_counter;
+    cursor_pos = (int)((vdc.crsrpos - vdc.screen_adr - vdc.text_counter) & vdc.vdc_address_mask);
 
     if (vdc.regs[25] & 0x40) {
         /* attribute mode */
         /* get the character definition data, with any attributes applied from attribute memory, into the raster cache foreground_data */
         r = cache_data_fill_attr_text(cache->foreground_data,
-                                      vdc.ram + vdc.screen_adr + vdc.text_counter,
-                                      vdc.ram + vdc.attribute_adr + vdc.mem_counter,
+                                      vdc.ram + ((vdc.screen_adr + vdc.text_counter) & vdc.vdc_address_mask),
+                                      vdc.ram + ((vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask),
                                       vdc.ram + (vdc.chargen_adr & vdc.vdc_address_mask),
                                       vdc.bytes_per_char,
                                       vdc.screen_text_cols,
@@ -541,7 +541,7 @@ static int get_std_text(raster_cache_t *cache, unsigned int *xs, unsigned int *x
                                       cursor_pos);
         /* fill the raster cache color_data_1 with the attributes from vdc memory */
         r |= raster_cache_data_fill(cache->color_data_1,
-                                    vdc.ram + vdc.attribute_adr + vdc.mem_counter,
+                                    vdc.ram + ((vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask),
                                     vdc.screen_text_cols,
                                     xs, xe,
                                     rr);
@@ -549,7 +549,7 @@ static int get_std_text(raster_cache_t *cache, unsigned int *xs, unsigned int *x
         /* monochrome mode - attributes from register 26 */
         /* get the character definition data, fixed attributes (only background colour, which doesn't actually do anything to these functions!) */
         r = cache_data_fill_attr_text_const(cache->foreground_data,
-                                            vdc.ram + vdc.screen_adr + vdc.text_counter,
+                                            vdc.ram + ((vdc.screen_adr + vdc.text_counter) & vdc.vdc_address_mask),
                                             (uint8_t)(vdc.regs[26] & 0x0f),
                                             vdc.ram + (vdc.chargen_adr & vdc.vdc_address_mask),
                                             vdc.bytes_per_char,
@@ -675,7 +675,7 @@ static void draw_std_text(void)
     unsigned int cpos = 0xFFFF;
     int icsi = -1;  /* Inter Character Spacing Index - used as a combo flag/index as to whether there is any intercharacter gap to render */
 
-    cpos = ( vdc.crsrpos & vdc.vdc_address_mask ) - vdc.screen_adr - vdc.text_counter;
+    cpos = (vdc.crsrpos - vdc.screen_adr - vdc.text_counter) & vdc.vdc_address_mask;
 
     if(vdc.regs[25] & 0x10) { /* double pixel a.k.a 40column mode */
         if (vdc.charwidth > 16) {   /* Is there inter character spacing to render? */
@@ -707,7 +707,7 @@ static void draw_std_text(void)
         pdl_ptr = pdl_table + ((vdc.regs[26] & 0x0F) << 4);
         pdh_ptr = pdh_table + ((vdc.regs[26] & 0x0F) << 4);
         for (i = 0; i < vdc.screen_text_cols; i++, p += vdc.charwidth) {
-            if (vdc.raster.ycounter > (signed)vdc.regs[23]) {
+            if (vdc.row_dark) {
                 /* Return nothing if > Vertical Character Size */
                 d = 0x00;
             } else {
@@ -796,7 +796,7 @@ static void draw_std_text(void)
         uint32_t *pdwl = pdl_table + (vdc.regs[26] << 4);  /* Pointers into the lookup tables */
         uint32_t *pdwh = pdh_table + (vdc.regs[26] << 4);
         for (i = 0; i < vdc.screen_text_cols; i++, p += vdc.charwidth) {
-            if (vdc.raster.ycounter > (signed)vdc.regs[23]) {
+            if (vdc.row_dark) {
                 /* Return nothing if > Vertical Character Size */
                 d = 0x00;
             } else {
@@ -873,7 +873,7 @@ static int get_std_bitmap(raster_cache_t *cache, unsigned int *xs,
     int r;
 
     r = cache_data_fill(cache->foreground_data,
-                        vdc.ram + vdc.screen_adr + vdc.bitmap_counter,
+                        vdc.ram + ((vdc.screen_adr + vdc.bitmap_counter) & vdc.vdc_address_mask),
                         vdc.screen_text_cols + 1,
                         1,
                         xs, xe,
@@ -883,8 +883,7 @@ static int get_std_bitmap(raster_cache_t *cache, unsigned int *xs,
     if (vdc.regs[25] & 0x40) {
         /* attribute mode */
         r |= raster_cache_data_fill(cache->color_data_1,
-                                    vdc.ram + vdc.attribute_adr
-                                    + vdc.mem_counter,
+                                    vdc.ram + ((vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask),
                                     vdc.screen_text_cols + 1,
                                     xs, xe,
                                     rr);
@@ -1041,7 +1040,7 @@ static void draw_std_bitmap(void)
             pdwh = pdh_table + (vdc.regs[26] << 4);
         }
 
-        if (vdc.raster.ycounter > (signed)vdc.regs[23]) {
+        if (vdc.row_dark) {
             /* Return nothing if > Vertical Character Size */
             d = 0x00;
         } else {

@@ -3265,9 +3265,44 @@ All of it measured in the 80 column picture of a real PAL C128 (8563, 16 KB).
   the mode was changed. VICE had two separate counters; all splits showed other memory than the real VDC.
 - **Within a line** also R25 (bitmap, horizontal scroll) and R28 (character address) show from the same
   place on as R26 and R24.
-- Still different: R25 bit 6 (attributes) switched within a line (the real VDC shows it only in some rows,
-  probably because it had fetched no attributes for the others), and R1, R23 and R35 switched within a line.
+- Still different then, solved in 75: R25 bit 6 (attributes), R1, R23 and R35 switched within a line.
   R5 > R9 with interlace (no steady picture on the real machine) and the 8568 are not measured.
 - The pictures of 20 VDC programs and of 24 moments in 6 VDC demos are the same as before, also those of
   the distorter in Risen from Oblivion VDC V2. `testvdc.prg` differs: it uses R6 = R4 with R5 = R9.
   The VDC test disk gives the same result as before.
+
+## 75. x128, x128sc: the VDC's row fetches, R1, R23, R34, R35 and the attributes within a line
+
+Measured in the 80 column picture of a real PAL C128 (8563, 16 KB): 180 settings with random characters
+and attributes, so that every row shows which addresses it came from.
+
+- **Row fetches.** A row begins with two buffers changing places. While its first line is on its way, the
+  characters and then the attributes of the next row are read into the buffer that is not shown. Only that
+  moves the two address counters on (by R1 and R27; a bitmap moves the first one on after every line). What
+  the mode doesn't need isn't read: the buffer keeps its old contents and the counter stays. The row below the
+  picture reads the first row of the next picture. The rules of section 74 for the top of the picture
+  follow from this, and the special cases for them are gone. The code is in `vdc_fetch_begins()`,
+  `row_begins()` and `line_ends()` in `vdc.c`; when a fetch begins is decided by the slots in `vdc-mem.c`,
+  the same that give the busy times.
+- **Start addresses** (R12/R13, R20/R21) are taken when the first fetch begins: the characters' at the start of
+  the vertical blank, the attributes' after the characters (about 45 cycles later with 80 columns), at the start
+  of the blank for a bitmap with attributes. A bitmap's own address counts at least until 20 lines into the blank.
+- **Attributes switched off while they are being read:** the fetch stops, and its counter stays as it is. The
+  next row's fetch is so much shorter, and all rows after it are moved.
+- **Text to bitmap in the middle of a line:** the address counter becomes itself ANDed with the address of the
+  character's pixels, because both are on the bus.
+- **R34 and R35** switch the picture off (black, border and all) and on, where the column counter is equal to
+  them. The state stays over the end of the line. VICE only had the cases where whole lines are off. With the
+  C128's own values (125 and 100) the left 33 pixels of the border are black, as on the real machine.
+- **R1** ends the line where the column counter is equal to it, and the bitmap goes on from there.
+- **R23:** the rest of a row is empty after the line where R23 was equal to the line counter. A shorter or
+  longer value in the middle of a row changes nothing any more once that line is over.
+- The column counter that is compared with R1, R34 and R35 is 3 characters ahead of the memory accesses.
+- Not exact: when a program changes the attribute bit or R1 in every line, the last place of a fetch can be one
+  or two characters off, which moves the rows after it. R1 changed so that a running fetch misses its end
+  (the real VDC then reads 256 characters more) works only in some cases. R5 > R9 with interlace and
+  the 8568's picture are not measured.
+- Checked: all rolling and interlaced pictures of 73 and 74 are the same or nearer to the real ones, and so are the
+  text/bitmap splits, now also right at the edge of a row. In the pictures of 21 VDC programs and 6 demos only the
+  black parts of the border are new, and two lines of `testvdc.prg`. The VDC test disk gives the same result as
+  before.

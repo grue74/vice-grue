@@ -132,8 +132,8 @@ struct vdc_s {
     unsigned int chargen_adr;
 
     /* Internal memory counter. */
-    unsigned int mem_counter;       /* the attributes: a row further after each row */
-    unsigned int bitmap_counter;    /* the next characters or the next line of the bitmap: see row_begins() */
+    unsigned int mem_counter;       /* the attributes of the row on the screen */
+    unsigned int bitmap_counter;    /* the line of the bitmap on the screen */
     unsigned int text_counter;      /* the characters of the row on the screen */
 
     /* Bytes per character, either 16 or 32 */
@@ -275,7 +275,10 @@ struct vdc_s {
     uint8_t scrnbuf[0x200];
     unsigned int scrnbufdraw;
     uint8_t attrbuf[0x200];
-    unsigned int attrbufdraw;
+    unsigned int attrbufdraw;   /* (always the same as scrnbufdraw) */
+
+    /* The rest of the row is empty (R23) */
+    int row_dark;
 };
 typedef struct vdc_s vdc_t;
 
@@ -291,8 +294,22 @@ void vdc_calculate_xsync(void);
 void vdc_line_changed(int x, int next_x, int reg, uint8_t old);
 void vdc_pen_row_start(uint8_t *row, unsigned int *y);
 void vdc_pen_row_next(uint8_t *row, unsigned int *y);
-void vdc_slots_new_line(CLOCK clk, unsigned int frac);
+void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins);
 void vdc_slots_reset(void);
 void vdc_slots_finish(void);
+void vdc_slots_line_ends(void);
+unsigned int vdc_slots_display_width(void);
+#define VDC_FETCH_NOTHING   0
+#define VDC_FETCH_WAITS     1
+#define VDC_FETCH_RUNS      2
+int vdc_slots_fetch_state(int which);
+void vdc_slots_cancel_fetches(void);
+#define VDC_BLACK_SPANS     18
+int vdc_slots_black(int *from, int *to, int width);
+void vdc_fetch_begins(int which, unsigned int width);
+void vdc_fetch_stops(int which, unsigned int width);
+void vdc_fetch_ends(int which, unsigned int width);
+void vdc_compare_height(void);
+void vdc_bitmap_changed(int column);
 
 #endif

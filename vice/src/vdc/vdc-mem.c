@@ -102,6 +102,9 @@ static const uint8_t regmask[38] = {
 #define SLOTS_STEP      5       /* more slots per row if R27 isn't 0 */
 #define SLOT_PHASE      29491   /* the slots begin 0.45 slots after the line (in 1/65536) */
 
+/* The VDC's column counter, which is compared with R1, R34 and R35, is so many slots ahead (in 1/65536) */
+#define COLUMN_LEAD     199885  /* 3.05 */
+
 static struct {
     CLOCK line_clk;             /* the line began here... */
     unsigned int line_frac;     /* ... and so many 1/65536 cycles later */
@@ -115,7 +118,8 @@ static struct {
     int fetch_wanted[2];        /* characters, attributes of the next row */
     int new_row;                /* this line asked for a fetch, which hasn't begun */
     int fetch;                  /* what is being fetched: 0, 1, -1: nothing */
-    int fetch_count;
+    int fetch_count;            /* (a fetch that is stopped leaves it as it is: the next one is so much shorter) */
+    unsigned int fetch_total;   /* the same, without wrapping */
     int fetch_step;             /* slots left of those for R27 */
     int fetch_tail;             /* 1: this is the slot after a fetch */
     int cpu;                    /* what waits for a slot: CPU_... */
@@ -286,6 +290,7 @@ static void slots_no_fetch(int which)
 {
     slots.fetch_wanted[which] = 0;
     if (slots.fetch == which) {
+        vdc_fetch_stops(which, slots.fetch_total);
         slots.fetch = -1;
     }
 }
@@ -322,9 +327,10 @@ static void slots_run(int end)
         if (slots.fetch < 0 && (slots.fetch_wanted[0] || slots.fetch_wanted[1])
             && !(slots.new_row && !slots.in_border && s == slots.free_from && slots.cpu == CPU_BLOCK)) {
             slots.fetch = slots.fetch_wanted[0] ? 0 : 1;
-            slots.fetch_count = 0;
+            slots.fetch_total = 0;
             slots.fetch_step = 0;
             slots.new_row = 0;
+            vdc_fetch_begins(slots.fetch, (vdc.regs[1] - slots.fetch_count) & 0xff);
         }
         if (slots.fetch >= 0) {
             if ((s > slots.free_from && s < slots.total - 2)
@@ -333,6 +339,7 @@ static void slots_run(int end)
                     slots.fetch_step--;
                 } else {
                     slots.fetch_count = (slots.fetch_count + 1) & 0xff;
+                    slots.fetch_total++;
                     if (slots.fetch_count == vdc.regs[1] && vdc.regs[27]
                         && !(slots.fetch == 0 && slots.fetch_wanted[1])) {
                         slots.fetch_step = SLOTS_STEP;
@@ -340,7 +347,9 @@ static void slots_run(int end)
                 }
                 if (slots.fetch_count == vdc.regs[1] && !slots.fetch_step) {
                     slots.fetch_wanted[slots.fetch] = 0;
+                    vdc_fetch_ends(slots.fetch, slots.fetch_total);
                     slots.fetch = -1;
+                    slots.fetch_count = 0;
                     slots.fetch_tail = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
                 }
             }
@@ -381,6 +390,9 @@ static void slots_new_width(int reg, int value)
 {
     int now = slots.slot;
 
+    if (reg == 1 && !slots.in_border) {
+        now = (slots_position(maincpu_clk) + COLUMN_LEAD + 0xffff) >> 16;
+    }
     if (reg == 1 && now <= slots.refresh_from) {
         if (slots.in_border) {
             slots.refresh_from = (value > now) ? value : now;
@@ -453,8 +465,119 @@ static int slots_ready(void)
     return !slots.cpu && position >= slots.ready * 65536;
 }
 
-/* A new raster line begins at `clk' + `frac' / 65536 */
-void vdc_slots_new_line(CLOCK clk, unsigned int frac)
+/* The line is over */
+void vdc_slots_line_ends(void)
+{
+    slots_run(slots.total);
+}
+
+/* How many characters does this line show? */
+unsigned int vdc_slots_display_width(void)
+{
+    return slots.in_border ? vdc.regs[1] : (unsigned int)slots.display;
+}
+
+/* What the characters (`which' = 0) or attributes (1) of the next row wait for */
+int vdc_slots_fetch_state(int which)
+{
+    return (slots.fetch == which) ? VDC_FETCH_RUNS : slots.fetch_wanted[which] ? VDC_FETCH_WAITS : VDC_FETCH_NOTHING;
+}
+
+void vdc_slots_cancel_fetches(void)
+{
+    slots.fetch_wanted[0] = slots.fetch_wanted[1] = 0;
+    slots.fetch = -1;
+    slots.fetch_count = 0;
+}
+
+/* R34 and R35 switch the picture on and off, border and all: on where the VDC's column counter equals R34, off (black)
+   where it equals R35. That lasts until the next switch, over the end of the line, and only the value a register has
+   when the counter gets there counts (measured on an 8563) */
+#define ADDRESS_LEAD    3       /* a fetch takes its start address so many slots after it began */
+
+#define COLUMN_PIXELS   55      /* that is so many 1/8 characters left of the text's column with the same number */
+#define SWITCHES        16
+
+static struct {
+    int column;                 /* the next column to compare */
+    int black;                  /* now */
+    int black_at_left;          /* at the left end of this line */
+    int count;
+    int x[SWITCHES];            /* the switches in this line ... */
+    int to_black[SWITCHES];
+} blanking;
+
+static void blanking_switch(int column, int to_black)
+{
+    if (blanking.black != to_black && blanking.count < SWITCHES) {
+        blanking.black = to_black;
+        blanking.x[blanking.count] = (int)vdc.iborder_width + (column * 8 - COLUMN_PIXELS) * (int)vdc.charwidth / 8;
+        blanking.to_black[blanking.count++] = to_black;
+    }
+}
+
+/* Compare up to (not including) column `end' */
+static void blanking_run(int end)
+{
+    int on = vdc.regs[34], off = vdc.regs[35];
+    int from = blanking.column;
+
+    if (end <= from) {
+        return;
+    }
+    blanking.column = end;
+    if (on >= from && on < end && on <= off) {
+        blanking_switch(on, 0);
+    }
+    if (off >= from && off < end) {
+        blanking_switch(off, 1);
+    }
+    if (on >= from && on < end && on > off) {
+        blanking_switch(on, 0);
+    }
+}
+
+/* The black parts of the line that is over, `width' pixels wide. Returns how many there are (at most VDC_BLACK_SPANS) */
+int vdc_slots_black(int *from, int *to, int width)
+{
+    int line = slots.total * (int)vdc.charwidth;
+    int black = blanking.black_at_left;
+    int start = 0, spans = 0, kept = 0, i;
+
+    blanking_run(slots.total);
+    for (i = 0; i < blanking.count; i++) {
+        int x = blanking.x[i];
+
+        if (x >= line) {
+            /* that is in the next line already */
+            blanking.x[kept] = x - line;
+            blanking.to_black[kept++] = blanking.to_black[i];
+            continue;
+        }
+        if (x < 0) {
+            x = 0;
+        } else if (x > width) {
+            x = width;
+        }
+        if (black && !blanking.to_black[i] && x > start && spans < VDC_BLACK_SPANS - 1) {
+            from[spans] = start;
+            to[spans++] = x;
+        }
+        black = blanking.to_black[i];
+        start = x;
+    }
+    if (black && start < width) {
+        from[spans] = start;
+        to[spans++] = width;
+    }
+    blanking.black_at_left = black;
+    blanking.count = kept;
+    blanking.column = 0;
+    return spans;
+}
+
+/* A new raster line begins at `clk' + `frac' / 65536. `row_begins': it is the first one of a row */
+void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins)
 {
     int refresh = vdc.regs[36] & 0x0f;
     unsigned int per_line = vdc.xsync_increment ? vdc.xsync_increment : 1;
@@ -495,8 +618,8 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac)
         slots.refresh_from = slots.free_from = slots.total;
         slots.fetch_wanted[0] = slots.fetch_wanted[1] = 0;
         slots.fetch = -1;
-    } else if (vdc.draw_active && (vdc.draw_counter_y | vdc.interlaced) == vdc.interlaced) {
-        /* the first line of a row: get the next one */
+    } else if (row_begins) {
+        /* get the next one */
         if (vdc.regs[1]) {
             slots.new_row = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
             slots.fetch_wanted[0] |= !(vdc.regs[25] & 0x80);
@@ -581,6 +704,8 @@ static void vdc_calculate_charwidth(void)
    write (in 1/65536; the slots are counted from the fetches of the next characters). Measured in the picture of a real
    C128's 80 column output (8563) */
 #define SHOW_LEAD   255590      /* 3.9 slots */
+#define BITMAP_LEAD 124518      /* 1.9: here the counter begins to count the bitmap's bytes ... */
+#define TEXT_LEAD   222822      /* 3.4: ... and here it stops */
 
 /* Register `reg' changes the picture from here on: see vdc_line_changed() */
 static void picture_changed(int reg, uint8_t old)
@@ -588,6 +713,10 @@ static void picture_changed(int reg, uint8_t old)
     int column = (slots_position(maincpu_clk) - SHOW_LEAD + 0xffff) >> 16;
     int x = (int)vdc.border_width + column * (int)vdc.charwidth;
 
+    if (reg == 25 && ((vdc.regs[25] ^ old) & 0x80)) {
+        /* the addresses are ahead of what is on the screen */
+        vdc_bitmap_changed((slots_position(maincpu_clk) - ((vdc.regs[25] & 0x80) ? BITMAP_LEAD : TEXT_LEAD) + 0xffff) >> 16);
+    }
     vdc_line_changed(x, x - slots.total * (int)vdc.charwidth, reg, old);
 }
 
@@ -616,8 +745,18 @@ void vdc_store(uint16_t addr, uint8_t value)
     if (vdc.update_reg == 1 || vdc.update_reg == 25 || vdc.update_reg == 27 || vdc.update_reg == 36) {
         slots_run((slots_position(maincpu_clk) + 0xffff) >> 16);
         slots_new_width(vdc.update_reg, value);
+        if (vdc.update_reg == 25 && slots.fetch >= 0 && ((slots.fetch == 0) ? (value & 0x80) : !(value & 0x40))) {
+            /* the mode doesn't need the fetch that is running */
+            slots_no_fetch(slots.fetch);
+        }
     } else {
         slots_update();
+    }
+    if (vdc.update_reg == 12 || vdc.update_reg == 13 || vdc.update_reg == 20 || vdc.update_reg == 21) {
+        /* has the fetch that takes this address begun? */
+        slots_run(((slots_position(maincpu_clk) + 0xffff) >> 16) - ADDRESS_LEAD);
+    } else if (vdc.update_reg == 34 || vdc.update_reg == 35) {
+        blanking_run((slots_position(maincpu_clk) + COLUMN_LEAD + 0xffff) >> 16);
     }
     oldval = vdc.regs[vdc.update_reg];
 
@@ -821,6 +960,7 @@ void vdc_store(uint16_t addr, uint8_t value)
             break;
 
         case 23:                /* R23 Vert. Character Pxl Spc */
+            vdc_compare_height();
 #ifdef REG_DEBUG
             log_message(vdc.log, "Vert. Character Pxl Spc %i.",
                         vdc.regs[23] & 0x1f);
