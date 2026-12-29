@@ -244,6 +244,7 @@ static int drive_resources_type(int val, void *param)
             drive_enable_update_ui(diskunit_context[dnr]);
             driverom_initialize_traps(diskunit_context[dnr]);
             machine_drive_idling_method(dnr);
+            drive_attach_cmdhd_image(dnr);
             return 0;
         case DRIVE_TYPE_NONE:
             unit->type = type;

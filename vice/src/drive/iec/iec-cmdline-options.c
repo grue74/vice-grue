@@ -100,6 +100,9 @@ static cmdline_option_t cmd_drive[] =
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
       "<Size>", "Fixed Disk Size" },
+    { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+      NULL, NULL, NULL, NULL,
+      "<Name>", "Image that is always attached when the drive is a CMD HD" },
     CMDLINE_LIST_END
 };
 
@@ -143,12 +146,15 @@ int iec_cmdline_options_init(void)
         cmd_drive[10].name = lib_msprintf("-drive%ifixedsize", dnr + 8);
         cmd_drive[10].resource_name
             = lib_msprintf("Drive%iFixedSize", dnr + 8);
+        cmd_drive[11].name = lib_msprintf("-drive%icmdhdimage", dnr + 8);
+        cmd_drive[11].resource_name
+            = lib_msprintf("Drive%iCMDHDImage", dnr + 8);
 
         if (cmdline_register_options(cmd_drive) < 0) {
             return -1;
         }
 
-        for (i = 0; i < 11; i++) {
+        for (i = 0; i < 12; i++) {
             lib_free(cmd_drive[i].name);
             lib_free(cmd_drive[i].resource_name);
         }

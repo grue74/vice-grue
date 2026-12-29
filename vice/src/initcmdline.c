@@ -44,6 +44,7 @@
 #include "fliplist.h"
 #include "fsdevice.h"
 #include "gfxoutput.h"
+#include "drive.h"
 #include "initcmdline.h"
 #include "kbdbuf.h"
 #include "keyboard.h"
@@ -605,6 +606,9 @@ void initcmdline_check_attach(void)
                 }
             }
         }
+
+        /* The configured images of CMD HDs that got none above. */
+        drive_attach_cmdhd_images_at_start();
 
         /* `-1': Attach specified tape image.  */
         if (startup_tape_image[TAPEPORT_PORT_1] && tape_image_attach(TAPEPORT_PORT_1 + 1, startup_tape_image[TAPEPORT_PORT_1]) < 0) {

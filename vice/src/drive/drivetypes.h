@@ -229,6 +229,9 @@ typedef struct diskunit_context_s {
     /* may also be hex with 0x prefix, or octal with 0 prefix */
     char *fixed_size_text;
 
+    /* CMDHD image that is attached at start-up and when the drive becomes a CMDHD */
+    char *cmdhd_image_name;
+
     /* Drive-specific logging goes here.  */
     signed int log;
 

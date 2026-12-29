@@ -21,6 +21,10 @@
  * $VICERES FileSystemDevice9           -vsid
  * $VICERES FileSystemDevice10          -vsid
  * $VICERES FileSystemDevice11          -vsid
+ * $VICERES Drive8CMDHDImage            x64 x64sc xscpu64 x128
+ * $VICERES Drive9CMDHDImage            x64 x64sc xscpu64 x128
+ * $VICERES Drive10CMDHDImage           x64 x64sc xscpu64 x128
+ * $VICERES Drive11CMDHDImage           x64 x64sc xscpu64 x128
  * $VICERES AttachDevice8d0Readonly     -vsid
  * $VICERES AttachDevice9d0Readonly     -vsid
  * $VICERES AttachDevice10d0Readonly    -vsid
@@ -145,6 +149,9 @@ static GtkWidget *drive_device_type_label[NUM_DISK_UNITS];
 
 /** \brief  Drive fixed-size widgets */
 static GtkWidget *drive_size[NUM_DISK_UNITS];
+
+/** \brief  CMD HD image widgets */
+static GtkWidget *drive_hd_image[NUM_DISK_UNITS];
 
 
 /** \brief  Determine if the current machine supports IEC
@@ -406,6 +413,31 @@ static GtkWidget *create_drive_device_type_widget(int unit)
     return combo;
 }
 
+/** \brief  Create widget for the image a CMD HD in \a unit always gets
+ *
+ * \param[in]   unit    unit number (8-11)
+ *
+ * \return  GtkGrid
+ */
+static GtkWidget *create_cmdhd_image_widget(int unit)
+{
+    static const char * const patterns[] = { "*.[dD][hH][dD]", NULL };
+    GtkWidget *widget;
+    char       resource[64];
+
+    g_snprintf(resource, sizeof resource, "Drive%dCMDHDImage", unit);
+    widget = vice_gtk3_resource_browser_new(resource,
+                                            patterns,
+                                            "CMD HD images",
+                                            "Select CMD HD image",
+                                            NULL,
+                                            NULL);
+    gtk_widget_set_tooltip_text(widget,
+            "This image is attached at start-up and whenever the drive model"
+            " is set to CMD HD.");
+    return widget;
+}
+
 /** \brief  Create per-unit True Drive Emulation check button
  *
  * \param[in]   unit    unit number (8-11)
@@ -513,6 +545,15 @@ static void create_c64_layout(GtkWidget *left_grid,
     gtk_widget_set_margin_top(drive_size[index], 8);
     gtk_grid_attach(GTK_GRID(left_grid), label,             0, left_row, 1, 1);
     gtk_grid_attach(GTK_GRID(left_grid), drive_size[index], 1, left_row, 1, 1);
+    left_row++;
+
+    /* HD image that is always attached */
+    label = create_left_aligned_label("CMD-HD image");
+    drive_hd_image[index] = create_cmdhd_image_widget(unit);
+    gtk_widget_set_margin_top(label, 8);
+    gtk_widget_set_margin_top(drive_hd_image[index], 8);
+    gtk_grid_attach(GTK_GRID(left_grid), label,                 0, left_row, 1, 1);
+    gtk_grid_attach(GTK_GRID(left_grid), drive_hd_image[index], 1, left_row, 1, 1);
     left_row++;
 
     /* Drive RAM */

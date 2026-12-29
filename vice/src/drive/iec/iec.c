@@ -160,6 +160,10 @@ void iec_drive_shutdown(struct diskunit_context_s *drv)
         lib_free(drv->fixed_size_text);
         drv->fixed_size_text = NULL;
     }
+    if (drv->cmdhd_image_name) {
+        lib_free(drv->cmdhd_image_name);
+        drv->cmdhd_image_name = NULL;
+    }
 }
 
 void iec_drive_idling_method(unsigned int dnr)

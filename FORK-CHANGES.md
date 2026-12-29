@@ -3306,3 +3306,19 @@ and attributes, so that every row shows which addresses it came from.
   text/bitmap splits, now also right at the edge of a row. In the pictures of 21 VDC programs and 6 demos only the
   black parts of the border are new, and two lines of `testvdc.prg`. The VDC test disk gives the same result as
   before.
+
+## 76. All emulators: no hang on reset with a DigiMAX or DAC on the userport
+
+Reset or power cycle hung the emulator (reported for x128sc on Linux) when a DigiMAX or the 8 bit DAC was on
+the userport, at normal speed. A reset starts the CPU clock again, and the reset of the CIAs writes to the
+userport device before the sound code is reset. The time since the last sound was then taken as almost 2^64
+cycles, and the SID engine ran for them. `sound_run_sound()` in `sound.c` now notices that the clock went back.
+
+## 77. CMD HD: an image that is always attached
+
+- New resources `Drive8CMDHDImage` ... `Drive11CMDHDImage` (`-drive8cmdhdimage <name>` ...), in the drive
+  settings as "CMD-HD image". The image is attached when the emulator starts and whenever the drive type is set to
+  CMD HD, also from a loaded settings file. The drive is then reset, so HDDOS finds the disk.
+- `-8` ... `-11` on the command line have priority. If the file is missing, the log says so and the setting is
+  kept. An image detached by hand stays detached until the next start or change of the drive type.
+- Each emulator has its own setting, like all drive settings.

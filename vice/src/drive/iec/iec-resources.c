@@ -339,6 +339,19 @@ static int set_drive_fixed(const char *val, void *param)
     return 0;
 }
 
+/* Image of the CMDHD in this unit. The name is kept even if the file can't be
+   attached now, it may be on a disk that isn't there yet. */
+static int set_drive_cmdhd_image(const char *val, void *param)
+{
+    unsigned int dnr = vice_ptr_to_uint(param);
+
+    if (util_string_set(&(diskunit_context[dnr]->cmdhd_image_name), val ? val : "")) {
+        return 0;   /* not changed */
+    }
+    drive_attach_cmdhd_image(dnr);
+    return 0;
+}
+
 static int set_drive_ram2(int val, void *param)
 {
     diskunit_context_t *unit = diskunit_context[vice_ptr_to_uint(param)];
@@ -424,6 +437,8 @@ static resource_int_t res_drive[] = {
 static resource_string_t res_string[] = {
     { NULL, "8G", RES_EVENT_SAME, NULL,
       NULL, set_drive_fixed, NULL },
+    { NULL, "", RES_EVENT_NO, NULL,
+      NULL, set_drive_cmdhd_image, NULL },
     RESOURCE_STRING_LIST_END
 };
 
@@ -465,12 +480,17 @@ int iec_resources_init(void)
         res_string[0].param = vice_uint_to_ptr(dnr);
         unit->fixed_size_text = NULL;
         unit->fixed_size = 0;
+        res_string[1].name = lib_msprintf("Drive%iCMDHDImage", dnr + 8);
+        res_string[1].value_ptr = &(unit->cmdhd_image_name);
+        res_string[1].param = vice_uint_to_ptr(dnr);
+        unit->cmdhd_image_name = NULL;
 
         if (resources_register_string(res_string) < 0) {
             return -1;
         }
 
         lib_free(res_string[0].name);
+        lib_free(res_string[1].name);
 
     }
 

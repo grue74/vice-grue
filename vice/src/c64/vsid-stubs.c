@@ -136,6 +136,10 @@ drive_type_info_t *machine_drive_get_type_info_list(void)
     return drive_dummy_list;
 }
 
+void drive_attach_cmdhd_images_at_start(void)
+{
+}
+
 int drive_check_expansion2000(int type)
 {
     return 0;

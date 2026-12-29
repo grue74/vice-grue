@@ -58,6 +58,7 @@
 #include "drivesync.h"
 #include "driverom.h"
 #include "drivetypes.h"
+#include "cmdhd.h"
 #include "gcr.h"
 #include "iecbus.h"
 #include "iecdrive.h"
@@ -621,6 +622,54 @@ void drive_cpu_trigger_reset(unsigned int dnr)
     }
 
     is_jammed[dnr] = false;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Configured CMDHD images (resources Drive8CMDHDImage ... Drive11CMDHDImage) */
+
+/* nothing is attached before the emulated machine is up */
+static bool cmdhd_images_started = false;
+
+/* Attach the configured image, if the unit is a CMDHD and there is one. */
+void drive_attach_cmdhd_image(unsigned int dnr)
+{
+    diskunit_context_t *unit = diskunit_context[dnr];
+    const char *name = unit->cmdhd_image_name;
+
+    if (!cmdhd_images_started || unit->type != DRIVE_TYPE_CMDHD
+        || name == NULL || *name == '\0') {
+        return;
+    }
+
+    if (unit->cmdhd) {
+        /* no message that the drive needs a reset: it gets one below */
+        unit->cmdhd->numattached = 0;
+    }
+    if (file_system_attach_disk(dnr + 8, 0, name) < 0) {
+        log_error(drive_log, "Cannot attach CMD HD image `%s' to unit %u.", name, dnr + 8);
+        return;
+    }
+    if (unit->enable) {
+        /* HDDOS looks for the disk only when it starts */
+        drive_cpu_trigger_reset(dnr);
+    }
+}
+
+/* Called once when the machine has started. An image that was given on the
+   command line for the unit has priority. */
+void drive_attach_cmdhd_images_at_start(void)
+{
+    unsigned int dnr;
+
+    cmdhd_images_started = true;
+    for (dnr = 0; dnr < NUM_DISK_UNITS; dnr++) {
+        diskunit_context_t *unit = diskunit_context[dnr];
+
+        /* a blank image is known only to the CMDHD, not to the vdrive */
+        if (unit->cmdhd == NULL || unit->cmdhd->image == NULL) {
+            drive_attach_cmdhd_image(dnr);
+        }
+    }
 }
 
 /* called by machine_specific_reset() */

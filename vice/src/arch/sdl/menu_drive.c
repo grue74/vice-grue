@@ -1104,13 +1104,18 @@ UI_MENU_DEFINE_STRING(Drive9FixedSize)
 UI_MENU_DEFINE_STRING(Drive10FixedSize)
 UI_MENU_DEFINE_STRING(Drive11FixedSize)
 
+UI_MENU_DEFINE_FILE_STRING(Drive8CMDHDImage)
+UI_MENU_DEFINE_FILE_STRING(Drive9CMDHDImage)
+UI_MENU_DEFINE_FILE_STRING(Drive10CMDHDImage)
+UI_MENU_DEFINE_FILE_STRING(Drive11CMDHDImage)
+
 /* CAUTION: the position of the menu items is hardcoded in uidrive_menu_create() */
 
 #define DRIVE_SETTINGS_OFFSET_DRIVE_D1_R0  12
 #define DRIVE_SETTINGS_OFFSET_DRIVE_TDE    14
 #define DRIVE_SETTINGS_OFFSET_DRIVE_VDRIVE 15
 #define DRIVE_SETTINGS_OFFSET_IEEE_END     15
-#define DRIVE_SETTINGS_OFFSET_DRIVE_RTC    19
+#define DRIVE_SETTINGS_OFFSET_DRIVE_RTC    20
 
 #define DRIVE_MENU(x)                                                           \
     static ui_menu_entry_t drive_##x##_menu[] = {                               \
@@ -1173,8 +1178,12 @@ UI_MENU_DEFINE_STRING(Drive11FixedSize)
             .type     = MENU_ENTRY_RESOURCE_STRING,                             \
             .callback = string_Drive##x##FixedSize_callback,                    \
             .data     = (ui_callback_data_t)"Set CMD HD fixed size" },          \
-/* 18 */SDL_MENU_ITEM_SEPARATOR,                                                \
-/* 19 */{   .string   = "Save Drive " #x" CMD RTC data",                        \
+/* 18 */{   .string   = "CMD HD image (always attached)",                       \
+            .type     = MENU_ENTRY_DIALOG,                                      \
+            .callback = file_string_Drive##x##CMDHDImage_callback,              \
+            .data     = (ui_callback_data_t)"Select CMD HD image" },            \
+/* 19 */SDL_MENU_ITEM_SEPARATOR,                                                \
+/* 20 */{   .string   = "Save Drive " #x" CMD RTC data",                        \
             .type     = MENU_ENTRY_RESOURCE_TOGGLE,                             \
             .callback = toggle_Drive##x##RTCSave_callback },                    \
         SDL_MENU_LIST_END                                                       \

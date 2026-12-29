@@ -408,6 +408,8 @@ struct monitor_interface_s *drive_cpu_monitor_interface_get(unsigned int dnr);
 
 void drive_cpu_early_init_all(void);
 void drive_cpu_trigger_reset(unsigned int dnr);
+void drive_attach_cmdhd_image(unsigned int dnr);
+void drive_attach_cmdhd_images_at_start(void);
 void drive_reset(void);
 void drive_cpu_resync_main_clk(void);
 void drive_shutdown(void);

@@ -987,6 +987,8 @@ The DOS will detect the drive as the size specified by "Drive#FixedSize"
 To use a specific sized disk, set this value to the maximum size, or
 set this value to "0" and set the image file on disk to the desired size
 (it should be a multiple of 512 bytes).
+An image named in "Drive#CMDHDImage" (or "-drive#cmdhdimage", or "CMD-HD image" in
+the drive settings) is always attached when the emulator starts.
 Once the DOS is installed, the CMD "hd-tools" program can be used to
 configure various settings and partition the drive; this is done in
 configuration mode for safety.
@@ -7258,6 +7260,18 @@ A value of "0" will report back the current image size.
 Values may also be followed by the suffix "K", "M", or "G" for kilobyte,
 megabyte, and gigabyte respectively. Default is "8G".
 
+@vindex Drive8CMDHDImage
+@vindex Drive9CMDHDImage
+@vindex Drive10CMDHDImage
+@vindex Drive11CMDHDImage
+@item Drive8CMDHDImage
+@itemx Drive9CMDHDImage
+@itemx Drive10CMDHDImage
+@itemx Drive11CMDHDImage
+Strings specifying the image (DHD) of a CMD HD. It is attached when the
+emulator starts and whenever the drive type is set to CMD HD. An image given on the
+command line for the same unit has priority. Default is "" (none).
+
 @vindex DosName1540
 @vindex DosName1541
 @vindex DosName1541ii
@@ -7509,6 +7523,18 @@ A disk image must be attached for a valid size to be returned.
 A value of "0" will report back the current image size.
 Values may also be followed by the suffix "K", "M", or "G" for kilobyte,
 megabyte, and gigabyte respectively. Default is "8G".
+
+@findex -drive8cmdhdimage
+@findex -drive9cmdhdimage
+@findex -drive10cmdhdimage
+@findex -drive11cmdhdimage
+@item -drive8cmdhdimage <name>
+@itemx -drive9cmdhdimage <name>
+@itemx -drive10cmdhdimage <name>
+@itemx -drive11cmdhdimage <name>
+Specify the image that is always attached when the drive is a CMD HD
+(@code{Drive8CMDHDImage}, @code{Drive9CMDHDImage}, @code{Drive10CMDHDImage},
+@code{Drive11CMDHDImage}).
 
 @findex -dos1540
 @item -dos1540 <name>
