@@ -298,6 +298,7 @@ static const vice_gtk3_combo_entry_int_t mask_types[] = {
 /** \brief  Phosphor mask sizes */
 static const vice_gtk3_combo_entry_int_t mask_sizes[] = {
     { "Auto",     0 },
+    { "1 pixel (dot mask)", 1 },
     { "2 pixels", 2 },
     { "3 pixels", 3 },
     { "4 pixels", 4 },
@@ -651,7 +652,9 @@ static void add_shader_controls(shader_layout_t *lay, const char *chip)
     mask_controls = g_ptr_array_new();
     g_ptr_array_add(mask_controls, add_shader_combo(lay, "Mask size",
             "Screen pixels per red-green-blue group. Auto picks 2 below 1100 pixels "
-            "picture height, 3 below 1800 and 4 above (4K). The size of 6 suits screens "
+            "picture height, 3 below 1800 and 4 above (4K). 1 pixel is for the dot mask: the "
+            "smallest dots a screen can show, best with the straight mask shape (the other "
+            "masks use 2 pixels then). The size of 6 suits screens "
             "whose own subpixels clash with thin stripes (QD-OLED).",
             "%sCRTShaderMaskSize", mask_sizes, chip));
     g_ptr_array_add(mask_controls, add_shader_combo(lay, "Mask shape",

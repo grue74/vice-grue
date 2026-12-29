@@ -942,7 +942,7 @@ static void crt_screen_pass_rect(video_canvas_t *canvas, context_t *context, flo
     constants.beam_dark = beam_dark; constants.beam_bright = beam_bright;
     /* a capture (1080 lines) gets a 3 pixel RGB triad unless a size is set:
        "auto" would pick the 2 pixel magenta/green mask there */
-    if (capture && mask_size != 2 && mask_size != 3 && mask_size != 4 && mask_size != 6) {
+    if (capture && mask_size != 1 && mask_size != 2 && mask_size != 3 && mask_size != 4 && mask_size != 6) {
         mask_size = 3;
     }
     crt_shader_mask_params(mono ? 0 : config->crt_shader_mask_type, config->crt_shader_mask,

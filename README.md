@@ -364,7 +364,7 @@ picture's left edge (3× zoom).
 ![Convergence error, 3x zoom](doc/gpu-crt-shader/06-convergence-zoom3x.png)
 
 The mask size is picked from the picture height (4 pixels per triad on a 4K
-screen); set it with `-VICIIcrtshadermasksize 2|3|4|6`. Phosphor afterglow
+screen); set it with `-VICIIcrtshadermasksize 1|2|3|4|6` (1 = the smallest dots, dot mask only). Phosphor afterglow
 (`-VICIIcrtshaderafterglow`, ms) and its colour (`-VICIIcrtshaderafterglowcolour`)
 show only in motion.
 

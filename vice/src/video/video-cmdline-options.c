@@ -357,7 +357,7 @@ static cmdline_option_t cmdline_options_chip_gloptions[] =
       "<percent>", "GPU CRT shader (filter 3): phosphor mask strength" },
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
-      "<pixels>", "GPU CRT shader (filter 3): phosphor triad size in screen pixels (0 = auto, 2, 3, 4, 6)" },
+      "<pixels>", "GPU CRT shader (filter 3): phosphor triad size in screen pixels (0 = auto, 1 = dot mask with 1 pixel dots, 2, 3, 4, 6)" },
     { NULL, SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
       NULL, NULL, NULL, NULL,
       "<percent>", "GPU CRT shader (filter 3): light the mask can't show spread to the dark pixels (0 = mask darkens highlights)" },

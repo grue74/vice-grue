@@ -1193,7 +1193,7 @@ of the same name in lower case (`-VICIIcrtshaderscanlines 60`):
 | `CRTShaderBeamGrow`        | 0-100 %      | 80      | how much bright lines widen              |
 | `CRTShaderMaskType`        | 0-3          | 0       | off / aperture grille / slot / dot       |
 | `CRTShaderMask`            | 0-100 %      | 50      | mask strength                            |
-| `CRTShaderMaskSize`        | 0,2,3,4,6    | 0       | pixels per triad, 0 = auto               |
+| `CRTShaderMaskSize`        | 0,1,2,3,4,6  | 0       | pixels per triad, 0 = auto, 1: see 81    |
 | `CRTShaderMaskBend`        | 0-2          | 0       | mask straight / bent crisp / bent soft   |
 | `CRTShaderBloom`           | 0-100 %      | 70      | clipped light spread over the gaps       |
 | `CRTShaderHalation`        | 0-100 %      | 0       | glow around bright areas                 |
@@ -3347,3 +3347,11 @@ saved in that emulator since. Upstream's file is still only read.
 - The page reads about 80 settings when it opens, and for each one it waited until the emulation gave up its lock: 0.2 s
   with sound, 1 s without sound (`settings_drive.c`). The CMD HD image fields (77) had added 8 of these waits. Now the
   page takes the lock once.
+
+## 81. GPU CRT shader: dot mask with 1 pixel dots
+
+- `CRTShaderMaskSize` 1 ("1 pixel (dot mask)"): the dots of size 2 are one pixel wide but two pixels high, at size 1 they
+  are 1 x 1, the smallest a screen can show (magenta and green in a checkerboard). For windows that are small or on a
+  screen with large pixels, where size 2 looks coarser than a real tube. The brightness is the same as with size 2.
+- The aperture grille and the slot mask use size 2 with this setting. Best with the straight mask shape: the bent ones
+  spread a dot over its neighbours.

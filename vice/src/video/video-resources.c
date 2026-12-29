@@ -665,7 +665,7 @@ static int set_crt_shader_mask(int val, void *canvas)
 /* GPU CRT shader: phosphor triad size in pixels (0 = auto) */
 static int set_crt_shader_mask_size(int val, void *canvas)
 {
-    if (val != 0 && val != 2 && val != 3 && val != 4 && val != 6) {
+    if (val != 0 && val != 1 && val != 2 && val != 3 && val != 4 && val != 6) {
         return -1;
     }
     ((video_canvas_t *)canvas)->videoconfig->crt_shader_mask_size = val;

@@ -103,12 +103,13 @@ float3 scan_light(float2 s)
 
 float3 phosphor_at(float2 p)
 {
-    float n = mask_size;
+    /* size 1 (dot mask only): size 2 with its rows one pixel high */
+    float n = max(mask_size, 2.0);
     float x = p.x;
     float y = p.y;
     float gap = 0.0;
     if (mask_type > 2.5) {
-        x += fmod(floor(y / n), 2.0) * floor(n * 0.5);
+        x += fmod(floor(y / mask_size), 2.0) * floor(n * 0.5);
         if (n > 2.5 && fmod(y, n) > n - 1.5) gap = 1.0;
     } else if (mask_type > 1.5) {
         float h = n + 1.0;

@@ -127,13 +127,13 @@ float filter_below(thread const float& t, thread const float& soft)
 static inline __attribute__((always_inline))
 float3 phosphor_at(thread const float2& p, constant params& _79)
 {
-    float n = _79.mask_size;
+    float n = fast::max(_79.mask_size, 2.0);
     float x = p.x;
     float y = p.y;
     float gap = 0.0;
     if (_79.mask_type > 2.5)
     {
-        x += (mod(floor(y / n), 2.0) * floor(n * 0.5));
+        x += (mod(floor(y / _79.mask_size), 2.0) * floor(n * 0.5));
         if ((n > 2.5) && (mod(y, n) > (n - 1.5)))
         {
             gap = 1.0;

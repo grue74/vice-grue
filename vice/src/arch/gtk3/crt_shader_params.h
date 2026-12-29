@@ -115,7 +115,8 @@ static inline int crt_shader_monitor_tint(int monitor, float tint[3])
 /** \brief  Phosphor mask values for the screen shader */
 typedef struct crt_shader_mask_s {
     float type;     /**< 0 = off, 1 = aperture grille, 2 = slot mask, 3 = dot mask */
-    float size;     /**< window pixels per phosphor triad (2, 3, 4 or 6) */
+    float size;     /**< window pixels per phosphor triad (2, 3, 4 or 6),
+                         1 = dot mask with dots of one pixel */
     float dark;     /**< light let through where a channel has no phosphor */
     float light;    /**< gain where it has one (keeps the average brightness) */
     float spill;    /**< share of the clipped light moved onto the dark pixels */
@@ -135,7 +136,7 @@ typedef struct crt_shader_mask_s {
  *
  * \param[in]   type            <CHIP>CRTShaderMaskType, 0 .. 3
  * \param[in]   strength_pct    <CHIP>CRTShaderMask, 0 .. 100
- * \param[in]   size_setting    <CHIP>CRTShaderMaskSize, 0 = auto, 2, 3, 4, 6
+ * \param[in]   size_setting    <CHIP>CRTShaderMaskSize, 0 = auto, 1, 2, 3, 4, 6
  * \param[in]   bloom_pct       <CHIP>CRTShaderBloom, 0 .. 100
  * \param[in]   pic_height      picture height in window pixels (for auto size)
  * \param[out]  mask            shader values
@@ -155,13 +156,17 @@ static inline void crt_shader_mask_params(int type, int strength_pct, int size_s
     if (type < 1 || type > 3 || strength_pct <= 0) {
         return;
     }
-    if (n != 2 && n != 3 && n != 4 && n != 6) {
+    if (n == 1 && type != 3) {
+        /* only the dot mask has something smaller than size 2 */
+        n = 2;
+    }
+    if (n != 1 && n != 2 && n != 3 && n != 4 && n != 6) {
         /* auto: about 1/600 of the picture height, as on a 14" monitor */
         n = pic_height < 1100.0f ? 2 : (pic_height < 1800.0f ? 3 : 4);
     }
 
     /* part of the pixels lit for one channel: magenta/green, RGB + black, RGB */
-    f = n == 2 ? 0.5f : (n == 4 ? 0.25f : 1.0f / 3.0f);
+    f = n <= 2 ? 0.5f : (n == 4 ? 0.25f : 1.0f / 3.0f);
     if (type == 2) {
         /* slot mask: one dark row in every n + 1 */
         f *= (float)n / (float)(n + 1);
