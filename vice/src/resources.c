@@ -1380,6 +1380,23 @@ static char *upstream_resource_file_name(const char *fname)
     return name;
 }
 
+/* vice-grue: is there a section for this emulator in the settings file?  */
+static bool resource_file_has_section(const char *fname)
+{
+    char buf[1024];
+    bool found = false;
+    FILE *f = fopen(fname, MODE_READ_TEXT);
+
+    if (f == NULL) {
+        return false;
+    }
+    while (!found && util_get_line(buf, 1024, f) >= 0) {
+        found = check_emu_id(buf, machine_id) != 0;
+    }
+    fclose(f);
+    return found;
+}
+
 /* The default settings file: the portable one (next to the emulator on
    Windows, ~/.vice-gruerc elsewhere) if it, or upstream's portable file, is
    there; otherwise the one in the user's config directory. Heap-allocated.  */
@@ -1415,13 +1432,15 @@ int resources_load(const char *fname)
         if (vice_config_file == NULL) {
             default_name = default_resource_file_name();
             /* vice-grue: no settings of the fork's own yet: start from
-               upstream VICE's (read only; saving writes the fork's file) */
-            if (archdep_access(default_name, ARCHDEP_ACCESS_R_OK) != 0) {
+               upstream VICE's (read only; saving writes the fork's file).
+               Each emulator for itself: the first one that saves creates the
+               fork's file with its own section only. */
+            if (!resource_file_has_section(default_name)) {
                 char *upstream = upstream_resource_file_name(default_name);
 
-                if (upstream != NULL && archdep_access(upstream, ARCHDEP_ACCESS_R_OK) == 0) {
-                    log_message(LOG_DEFAULT, "No %s yet: reading upstream VICE's settings from %s.",
-                                default_name, upstream);
+                if (upstream != NULL && resource_file_has_section(upstream)) {
+                    log_message(LOG_DEFAULT, "No %s settings in %s yet: reading upstream VICE's from %s.",
+                                machine_id, default_name, upstream);
                     lib_free(default_name);
                     default_name = upstream;
                 } else {

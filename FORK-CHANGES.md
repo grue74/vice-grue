@@ -2181,7 +2181,8 @@ on Linux and macOS, `sdl-vice-grue.ini` / `sdl-vice-gruerc` for the SDL UI), in
 the same places as before (the user's VICE config directory, or next to the
 emulator for a portable install). When it doesn't exist yet, the fork reads
 upstream's file once, read-only, so existing settings carry over; saving then
-writes only `vice-grue.ini`. The stock VICE file is never written by the fork.
+writes only `vice-grue.ini`. Each emulator does this for itself (section 78).
+The stock VICE file is never written by the fork.
 A settings file given on the command line (`-config`) works as before.
 
 ## 28. Pause while another program has the focus (PauseOnFocusLoss)
@@ -3322,3 +3323,12 @@ cycles, and the SID engine ran for them. `sound_run_sound()` in `sound.c` now no
 - `-8` ... `-11` on the command line have priority. If the file is missing, the log says so and the setting is
   kept. An image detached by hand stays detached until the next start or change of the drive type.
 - Each emulator has its own setting, like all drive settings.
+
+## 78. All emulators: settings of the other emulators are not lost at the change to vice-grue.ini
+
+The fork's own settings file (section 27) starts with the settings of upstream's file. But the first emulator that
+saved created `vice-grue.ini` (`vice-gruerc`) with its own section only, and the other emulators then found that
+file, no longer looked into `vice.ini` (`vicerc`) and started with default settings. CRT shader settings saved by
+v3.10-gsync-24 or older were lost this way, too. Now an emulator without a section of its own in the fork's file
+reads upstream's, if it has one there (`resources.c`). Settings that seemed lost come back, if nothing was
+saved in that emulator since. Upstream's file is still only read.
