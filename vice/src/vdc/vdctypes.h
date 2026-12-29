@@ -287,6 +287,7 @@ void vdc_update_memory_ptrs(unsigned int cycle);
 void vdc_update_video_mode(unsigned int cycle);
 void vdc_set_set_canvas_refresh(int enable);
 void vdc_calculate_xsync(void);
+void vdc_line_changed(int x, int next_x, int reg, uint8_t old);
 void vdc_pen_row_start(uint8_t *row, unsigned int *y);
 void vdc_pen_row_next(uint8_t *row, unsigned int *y);
 void vdc_slots_new_line(CLOCK clk, unsigned int frac);

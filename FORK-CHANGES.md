@@ -3199,3 +3199,24 @@ Files: `src/viciisc/vicii-cycle.c`
 - A real C128 crashed in REU transfers that are started at 2 MHz (twice, with this REC). x128sc
   follows the Ultimate there and does not crash.
 - PAL is unchanged: the same results as before in all 174 tests of the REU measuring disk.
+
+## 72. x128, x128sc: color changes in the middle of a VDC line
+
+The VDC's picture is drawn a line at a time, when the line begins. A new color in R26 or a
+switch of the reverse screen (R24 bit 6) used to show from the next line on. Now the rest of
+the current line is drawn again from the place where the change shows (`vdc_line_changed()` in
+`vdc.c`). Programs that don't change these registers while a line is on its way are drawn
+exactly as before.
+
+- **Measured** in the picture of a real PAL C128's 80 column output (8563, monochrome signal,
+  averages of 150 and 200 frames): changes show in steps of whole characters. In the text they
+  begin with the character of 3.9 slots before the write (the slots count the VDC's fetches,
+  `SHOW_LEAD` in `vdc-mem.c`), for R26 and for R24 bit 6 alike. In the border R26 shows one
+  character and 3 pixels further left; R24 bit 6 doesn't change the border.
+- A change so late in a line that the beam is already back at the left edge shows in the next
+  line, from that place on. What is left of it keeps the old value.
+- Test programs: `midline.prg` (R26) and `midrev.prg` (R24) draw a slanted bar next to a ruler
+  of text columns. The average picture differs from the real one by about 2 % of white. A part
+  of this comes from the crystals: the real bar leans 0.01 character per line more, 80 ppm.
+- All other registers, and characters or attributes changed in the VDC's memory, still show
+  from the next line (or row) on.

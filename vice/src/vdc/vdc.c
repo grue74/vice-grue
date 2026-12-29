@@ -62,6 +62,20 @@ vdc_t vdc;
 
 static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data);
 
+/* A line is drawn when it begins. If a register that changes the picture is written while the line is on its way,
+   the rest of it is drawn again. */
+#define LATE_CHANGES    16
+
+static struct {
+    int valid;                  /* the line can be drawn again */
+    unsigned int line;          /* its number */
+    int blank;                  /* `blank_this_line' for it */
+    int late_count;             /* changes at the end of this line, that show in the next one: */
+    int late_x[LATE_CHANGES];   /* up to this pixel there ... */
+    int late_reg[LATE_CHANGES]; /* ... this register ... */
+    uint8_t late_value[LATE_CHANGES];   /* ... still has this value */
+} drawn;
+
 /* return pixel aspect ratio for current video mode
  * Based on http://codebase64.com/doku.php?id=base:pixel_aspect_ratio
    ..but modified for VDC timing with VDC pixel clock of 16MHz.
@@ -325,6 +339,8 @@ void vdc_reset(void)
     if (vdc.initialized) {
         raster_reset(&vdc.raster);
     }
+    drawn.valid = 0;
+    drawn.late_count = 0;
 
     vdc.frame_counter = 0;
     vdc.screen_text_cols = VDC_SCREEN_MAX_TEXTCOLS;
@@ -506,6 +522,86 @@ void vdc_pen_row_next(uint8_t *row, unsigned int *y)
         (*row)++;
     } else {
         *y = (*y + 1 + vdc.interlaced) & 0x1F;
+    }
+}
+
+/* Draws a part of the last line again: from pixel `x' on, or (`before') what is left of it. In the border everything is
+   one character and 3 pixels further left than in the text (measured on an 8563) */
+static void draw_again(int x, int before)
+{
+    static uint8_t keep[VDC_SCREEN_WIDTH * 2];
+    raster_t *raster = &vdc.raster;
+    unsigned int current_line = raster->current_line;
+    unsigned int cached_lines = raster->num_cached_lines;
+    int dont_cache = raster->dont_cache;
+    int blank = raster->blank_this_line;
+    int width = (int)raster->geometry->screen_size.width;
+    int border_x = x - (int)vdc.charwidth - 3 * (int)vdc.charwidth / 8;
+    int text = (int)vdc.border_width;
+    int text_end = text + vdc.regs[1] * (int)vdc.charwidth;
+    int i;
+
+    if (!drawn.valid || width > (int)sizeof(keep) || (before ? x <= 0 : border_x >= width)) {
+        return;
+    }
+    raster->current_line = drawn.line;
+    raster->blank_this_line = drawn.blank;
+    raster->cache[drawn.line].is_dirty = 1;
+    raster_draw_buffer_ptr_update(raster);
+    memcpy(keep, raster->draw_buffer_ptr, width);
+    raster_line_emulate(raster);
+    for (i = 0; i < width; i++) {
+        int is_new = i >= ((i >= text && i < text_end) ? x : border_x);
+
+        if (is_new == before) {
+            raster->draw_buffer_ptr[i] = keep[i];
+        }
+    }
+    /* the next frame has to draw it, even if nothing else changes */
+    raster->cache[drawn.line].is_dirty = 1;
+
+    raster->current_line = current_line;
+    raster->num_cached_lines = cached_lines;
+    raster->dont_cache = dont_cache;
+    raster->blank_this_line = blank;
+}
+
+static void draw_line(void)
+{
+    raster_t *raster = &vdc.raster;
+
+    drawn.line = raster->current_line;
+    drawn.blank = raster->blank_this_line;
+    /* (the last line of the buffer would end the frame again) */
+    drawn.valid = drawn.line < raster->geometry->screen_size.height - 1;
+    raster_line_emulate(raster);
+
+    /* what the last line's late changes leave as it was, the last one first */
+    if (drawn.late_count) {
+        uint8_t colors = vdc.regs[26], control = vdc.regs[24];
+
+        while (drawn.late_count) {
+            drawn.late_count--;
+            vdc.regs[drawn.late_reg[drawn.late_count]] = drawn.late_value[drawn.late_count];
+            raster->border_color = vdc.regs[26] & 0x0f;
+            draw_again(drawn.late_x[drawn.late_count], 1);
+        }
+        vdc.regs[26] = colors;
+        vdc.regs[24] = control;
+        raster->border_color = colors & 0x0f;
+    }
+}
+
+/* Register `reg' (24 or 26), which had the value `old', has changed the picture from pixel `x' of the current line on.
+   `next_x' is the same place, counted in the next line */
+void vdc_line_changed(int x, int next_x, int reg, uint8_t old)
+{
+    if (next_x <= 0) {
+        draw_again(x, 0);
+    } else if (drawn.late_count < LATE_CHANGES) {
+        drawn.late_x[drawn.late_count] = next_x;
+        drawn.late_reg[drawn.late_count] = reg;
+        drawn.late_value[drawn.late_count++] = old;
     }
 }
 
@@ -891,7 +987,7 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
     vdc_slots_new_line(maincpu_clk - offset, next_line_accu);
 
     /* actually draw the current raster line */
-    raster_line_emulate(&vdc.raster);
+    draw_line();
 
 
     vdc_set_next_alarm(offset);

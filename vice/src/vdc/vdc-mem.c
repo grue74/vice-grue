@@ -577,6 +577,20 @@ static void vdc_calculate_charwidth(void)
 }
 
 
+/* What a register written now changes in the text begins with the character of this many slots before the slot of the
+   write (in 1/65536; the slots are counted from the fetches of the next characters). Measured in the picture of a real
+   C128's 80 column output (8563) */
+#define SHOW_LEAD   255590      /* 3.9 slots */
+
+/* Register `reg' changes the picture from here on: see vdc_line_changed() */
+static void picture_changed(int reg, uint8_t old)
+{
+    int column = (slots_position(maincpu_clk) - SHOW_LEAD + 0xffff) >> 16;
+    int x = (int)vdc.border_width + column * (int)vdc.charwidth;
+
+    vdc_line_changed(x, x - slots.total * (int)vdc.charwidth, reg, old);
+}
+
 /* VDC interface functions. */
 
 /* Store a value in a VDC register. */
@@ -819,6 +833,9 @@ void vdc_store(uint16_t addr, uint8_t value)
             } else {
                 vdc.attribute_blink = vdc.frame_counter & 8;
             }
+            if ((vdc.regs[24] ^ oldval) & VDC_REVERSE_ATTR) {
+                picture_changed(24, oldval);
+            }
 #ifdef REG_DEBUG
             log_message(vdc.log, "Vertical Smooth Scroll %i.", vdc.regs[24] & 0x1f);
             log_message(vdc.log, "Blink frequency: %s.",
@@ -909,6 +926,9 @@ void vdc_store(uint16_t addr, uint8_t value)
                 /* Set the xsmooth area too for the 0-7pixel gap between border & foreground */
 
                 vdc.raster.border_color = (vdc.regs[26] & 0x0F);
+            }
+            if (vdc.regs[26] != oldval) {
+                picture_changed(26, oldval);
             }
 #ifdef REG_DEBUG
             log_message(vdc.log, "Color register %x.", vdc.regs[26]);
