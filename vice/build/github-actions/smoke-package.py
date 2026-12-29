@@ -19,13 +19,14 @@ def smoke(directory, binaries):
 
 # Ref: https://svn.code.sf.net/p/vice-emu/code/testprogs/SID (busvalue, osc3-wave0); each exits 0 via -debugcart
 # when the SID reads match the chosen engine. The testbench runs every test with -warp.
+# FastSID runs in warp by default, so it is switched off here.
 SID_READS_IN_WARP = {"busvalue.prg": 5500000, "osc3-wave0.prg": 15000000}
 
 
 def sid_reads_in_warp(directory, binaries):
     testprogs = Path(__file__).resolve().with_name("testprogs")
     for name, cycles in SID_READS_IN_WARP.items():
-        run("xvfb-run", "-a", str(binaries / "x64sc"), "-default", "-warp", "-debugcart", "-console",
+        run("xvfb-run", "-a", str(binaries / "x64sc"), "-default", "-warp", "+soundwarpfastsid", "-debugcart", "-console",
             "-sounddev", "dummy", "-limitcycles", str(cycles), str(testprogs / name), cwd=directory)
 
 

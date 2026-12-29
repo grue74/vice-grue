@@ -269,7 +269,7 @@ Features:
 - CSDb screenshot: unfiltered PNG with the normal borders (384x272 on PAL), whatever the border mode (Snapshot menu).
 - GPU CRT shader screenshots and videos: the shader picture (scanlines, mask, curvature, afterglow), sound in sync.
 - Video recording size: automatic, or 720, 1080, 1440 or 2160 lines, 4:3 or 16:9 with black bars at the sides (3840x2160 for YouTube).
-- Opt-in FastSID in warp (Settings > Audio > Sound, `-soundwarpfastsid`): warp about 50-75 % faster with reSIDfp; SID reads then come from FastSID, so it is off by default. The chosen engine comes back after warp.
+- FastSID in warp, on by default in all emulators: warp about 50-75 % faster with reSIDfp. The chosen engine comes back after warp. Programs that read the SID get FastSID's values during warp; switch it off in Settings > Audio > Sound or with `+soundwarpfastsid`.
 - Windows release with MIDI, ethernet, FastSID, GIF screenshots, MP3 decoding, web links, HardSID USB and USBSID-Pico built in.
 
 Fixes:
