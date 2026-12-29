@@ -53,8 +53,12 @@
 #include "crtshaderwindow.h"
 
 
-/** \brief  The window, NULL while closed */
-static GtkWidget *shader_window = NULL;
+/** \brief  The windows, NULL while closed
+ *
+ * One for each emulator window: the C128 has one for the VIC-IIe and one for
+ * the VDC, which can be open at the same time.
+ */
+static GtkWidget *shader_windows[2] = { NULL, NULL };
 
 
 /** \brief  Video chip of a panel
@@ -85,6 +89,14 @@ static void sync_enable_check(GtkWidget *panel)
 }
 
 
+/** \brief  Remember the settings the controls of a panel show now */
+static void remember_shown(GtkWidget *panel)
+{
+    g_object_set_data_full(G_OBJECT(panel), "Shown",
+                           crt_shader_presets_current(panel_chip(panel)), g_free);
+}
+
+
 /** \brief  Handler for a changed control: show the preset it now is, if any
  *
  * \param[in]   control     control
@@ -94,6 +106,7 @@ static void on_control_changed(GtkWidget *control, gpointer panel)
 {
     GtkWidget *presets = g_object_get_data(G_OBJECT(panel), "Presets");
 
+    remember_shown(GTK_WIDGET(panel));
     if (presets != NULL) {
         crt_shader_presets_sync(presets);
     }
@@ -198,17 +211,59 @@ static void on_reset_clicked(GtkWidget *button, gpointer panel)
 }
 
 
-/** \brief  Handler for the 'map' event of a panel
+/** \brief  Show changes that were made elsewhere meanwhile
  *
- * The render filter may have been changed elsewhere meanwhile.
+ * The settings page and the window can show the same chip, and the list of
+ * presets is the same for all chips. The controls read their resources only
+ * when they are created.
+ *
+ * \param[in]   panel   panel
+ */
+static void refresh_panel(GtkWidget *panel)
+{
+    char *current = crt_shader_presets_current(panel_chip(panel));
+
+    sync_enable_check(panel);
+    if (g_strcmp0(current, g_object_get_data(G_OBJECT(panel), "Shown")) != 0) {
+        build_controls(panel);
+    }
+    g_free(current);
+    crt_shader_presets_refresh(g_object_get_data(G_OBJECT(panel), "Presets"));
+}
+
+
+/** \brief  Handler for the 'focus-in-event' of the window or dialog with a panel
+ *
+ * \param[in]   toplevel    window or dialog
+ * \param[in]   event       unused
+ * \param[in]   panel       panel
+ *
+ * \return  FALSE (let other handlers run)
+ */
+static gboolean on_focus_in(GtkWidget *toplevel, GdkEvent *event, gpointer panel)
+{
+    if (gtk_widget_get_mapped(GTK_WIDGET(panel))) {
+        refresh_panel(GTK_WIDGET(panel));
+    }
+    return FALSE;
+}
+
+
+/** \brief  Handler for the 'map' event of a panel
  *
  * \param[in]   panel   panel
  * \param[in]   data    unused
  */
 static void on_panel_map(GtkWidget *panel, gpointer data)
 {
-    sync_enable_check(panel);
-    on_control_changed(NULL, panel);
+    GtkWidget *toplevel = gtk_widget_get_toplevel(panel);
+
+    if (toplevel != g_object_get_data(G_OBJECT(panel), "Toplevel")) {
+        g_object_set_data(G_OBJECT(panel), "Toplevel", toplevel);
+        /* goes away with the panel: the settings dialog outlives its pages */
+        g_signal_connect_object(toplevel, "focus-in-event", G_CALLBACK(on_focus_in), panel, 0);
+    }
+    refresh_panel(panel);
 }
 
 
@@ -265,36 +320,14 @@ GtkWidget *crt_shader_panel_create(const char *chip)
 }
 
 
-/** \brief  Video chip of the emulator window that is active now
+/** \brief  Handler for the 'destroy' event of a window
  *
- * \return  chip prefix ("VDC" for the C128's secondary window)
+ * \param[in]   window  window
+ * \param[in]   slot    its place in shader_windows[]
  */
-static const char *active_chip(void)
+static void on_destroy(GtkWidget *window, gpointer slot)
 {
-    if (machine_class == VICE_MACHINE_C128 && ui_get_main_window_index() == SECONDARY_WINDOW) {
-        return "VDC";
-    }
-    return uivideo_chip_name();
-}
-
-
-/** \brief  Handler for the 'focus-in-event' of the window
- *
- * The render filter may have been changed in the settings dialog meanwhile.
- *
- * \return  FALSE (let other handlers run)
- */
-static gboolean on_focus_in(GtkWidget *window, GdkEvent *event, gpointer panel)
-{
-    sync_enable_check(GTK_WIDGET(panel));
-    return FALSE;
-}
-
-
-/** \brief  Handler for the 'destroy' event of the window */
-static void on_destroy(GtkWidget *window, gpointer data)
-{
-    shader_window = NULL;
+    *(GtkWidget **)slot = NULL;
 }
 
 
@@ -327,7 +360,8 @@ static int max_panel_height(GtkWindow *parent)
 
 /** \brief  Show the GPU CRT shader window, or bring it to the front
  *
- * Controls the video chip of the emulator window that is active now.
+ * Controls the video chip of the emulator window that is active now, on the
+ * C128 the VDC for the secondary window.
  */
 void crt_shader_window_show(void)
 {
@@ -335,26 +369,34 @@ void crt_shader_window_show(void)
     GtkWidget *panel;
     GtkWidget *note;
     GtkWidget *scroll;
+    GtkWidget *shader_window;
+    GtkWidget **slot;
     GtkWindow *parent;
     const char *chip;
     char title[64];
+    int index = PRIMARY_WINDOW;
 
-    if (shader_window != NULL) {
-        gtk_window_present(GTK_WINDOW(shader_window));
+    if (machine_class == VICE_MACHINE_C128 && ui_get_main_window_index() == SECONDARY_WINDOW) {
+        index = SECONDARY_WINDOW;
+    }
+    slot = &shader_windows[index == SECONDARY_WINDOW ? 1 : 0];
+    if (*slot != NULL) {
+        gtk_window_present(GTK_WINDOW(*slot));
         return;
     }
 
-    chip = active_chip();
-    parent = ui_get_active_window();
+    chip = index == SECONDARY_WINDOW ? "VDC" : uivideo_chip_name();
+    parent = GTK_WINDOW(ui_get_main_window_by_index(index));
 
     shader_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+    *slot = shader_window;
     snprintf(title, sizeof title, "GPU CRT shader (%s)", chip);
     gtk_window_set_title(GTK_WINDOW(shader_window), title);
     if (parent != NULL) {
         gtk_window_set_transient_for(GTK_WINDOW(shader_window), parent);
         gtk_window_set_destroy_with_parent(GTK_WINDOW(shader_window), TRUE);
     }
-    g_signal_connect(shader_window, "destroy", G_CALLBACK(on_destroy), NULL);
+    g_signal_connect(shader_window, "destroy", G_CALLBACK(on_destroy), slot);
 
     vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_container_set_border_width(GTK_CONTAINER(vbox), 12);
@@ -369,7 +411,6 @@ void crt_shader_window_show(void)
     gtk_scrolled_window_set_max_content_height(GTK_SCROLLED_WINDOW(scroll), max_panel_height(parent));
     gtk_container_add(GTK_CONTAINER(scroll), panel);
     gtk_box_pack_start(GTK_BOX(vbox), scroll, TRUE, TRUE, 0);
-    g_signal_connect(shader_window, "focus-in-event", G_CALLBACK(on_focus_in), panel);
 
     note = gtk_label_new("Changes show at once. Keep them with Settings \u2192 Save settings.");
     gtk_widget_set_halign(note, GTK_ALIGN_START);

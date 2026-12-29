@@ -166,6 +166,7 @@ typedef struct state_s {
     GtkWidget *entry;
     GtkWidget *message;
     gulong handler;                 /**< combo's "changed" handler */
+    char *listed;                   /**< the user's presets in the list, see user_text() */
 } state_t;
 
 
@@ -348,6 +349,19 @@ static gboolean user_write(GPtrArray *list)
 }
 
 
+/** \brief  The user's presets as one text, to see if they changed (g_free() it) */
+static char *user_text(GPtrArray *list)
+{
+    GString *text = g_string_new(NULL);
+    guint i;
+
+    for (i = 0; i < list->len; i++) {
+        g_string_append_printf(text, "%s\n", (char *)g_ptr_array_index(list, i));
+    }
+    return g_string_free(text, FALSE);
+}
+
+
 /** \brief  Values part of a line of the user's presets */
 static const char *line_values(const char *line)
 {
@@ -397,6 +411,7 @@ static void state_free(gpointer data)
     state_t *state = data;
 
     g_free(state->chip);
+    g_free(state->listed);
     g_free(state);
 }
 
@@ -462,6 +477,8 @@ static void fill_combo(state_t *state)
         g_free(name);
     }
     g_signal_handler_unblock(state->combo, state->handler);
+    g_free(state->listed);
+    state->listed = user_text(list);
     g_ptr_array_unref(list);
     select_current(state);
 }
@@ -633,6 +650,38 @@ static void on_popover_show(GtkWidget *popover, gpointer data)
 void crt_shader_presets_sync(GtkWidget *presets)
 {
     select_current(get_state(presets));
+}
+
+
+/** \brief  Presets may have been saved or deleted in another panel: list them again
+ *
+ * \param[in]   presets widget from crt_shader_presets_create()
+ */
+void crt_shader_presets_refresh(GtkWidget *presets)
+{
+    state_t *state = get_state(presets);
+    GPtrArray *list = user_read();
+    char *text = user_text(list);
+
+    if (g_strcmp0(text, state->listed) != 0) {
+        fill_combo(state);
+    } else {
+        select_current(state);
+    }
+    g_free(text);
+    g_ptr_array_unref(list);
+}
+
+
+/** \brief  All shader settings of a chip as text
+ *
+ * \param[in]   chip    video chip prefix
+ *
+ * \return  "Setting=value;..." (g_free() it)
+ */
+char *crt_shader_presets_current(const char *chip)
+{
+    return current_values(chip);
 }
 
 

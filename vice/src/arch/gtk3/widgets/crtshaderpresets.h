@@ -33,6 +33,8 @@
 GtkWidget *crt_shader_presets_create(const char *chip, void (*applied)(GtkWidget *),
                                      GtkWidget *panel);
 void crt_shader_presets_sync(GtkWidget *presets);
+void crt_shader_presets_refresh(GtkWidget *presets);
+char *crt_shader_presets_current(const char *chip);
 void crt_shader_presets_reset(const char *chip);
 
 #endif

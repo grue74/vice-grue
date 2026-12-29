@@ -3332,3 +3332,12 @@ file, no longer looked into `vice.ini` (`vicerc`) and started with default setti
 v3.10-gsync-24 or older were lost this way, too. Now an emulator without a section of its own in the fork's file
 reads upstream's, if it has one there (`resources.c`). Settings that seemed lost come back, if nothing was
 saved in that emulator since. Upstream's file is still only read.
+
+## 79. GPU CRT shader window: one for each video chip, and panels that follow changes
+
+- `x128` and `x128sc` had one shader window for both chips: while it was open for the VDC, opening it from the VIC-IIe
+  window only brought the VDC's to the front (and the other way round), so it was easy to change the wrong chip. Now
+  each emulator window has its own, and both can be open at the same time (`crtshaderwindow.c`).
+- The settings page and the window can show the same chip, but a panel read the settings only when it was opened and
+  then kept showing old values after a change in the other one. Panels now follow when they get the focus.
+- A preset saved or deleted in one panel appears in the others, too (the presets are the same for all chips).
