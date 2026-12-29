@@ -10,13 +10,12 @@
 > | You have | Please run | Time |
 > |---|---|---|
 > | **Commodore REU** 1700, 1764 or 1750, best on a C64 (PAL or NTSC) | [REU test](https://voidhole.com/~grue/x128sc/#reu) | 5 minutes |
-> | **C64 or C128 with any REU, also a 1541 Ultimate's**, best with newer CIA chips (a C64C) | [CIA test](https://voidhole.com/~grue/x128sc/#cia) | 2 minutes |
-> | **PAL C128DCR** (metal case), or a PAL C128 with newer CIA chips (8521, 6526A) | [C128 test](https://voidhole.com/~grue/x128sc/#c128) | 15 minutes |
+> | **PAL C128DCR** (metal case) | [C128 test](https://voidhole.com/~grue/x128sc/#c128) | 15 minutes |
 > | **6581 SID chip** and a way to record sound | [SID chip test](https://voidhole.com/~grue/sidtest/) | 13 minutes |
 >
 > ### ➡️ [Get the C64 and C128 test disks](https://voidhole.com/~grue/x128sc/)
 >
-> **It really helps:** the machines of Trurl, VanessaE and Rixa have already found
+> **It really helps:** the machines of Trurl, VanessaE, Rixa and Xander Mol have found
 > mistakes in x64sc and x128sc and settled open questions.
 > [See what the tests have solved so far](https://voidhole.com/~grue/x128sc/#solved). Thank you!
 
@@ -78,9 +77,7 @@ still missing. If you have one of these, please run a small test on it:
 
 - a real Commodore **REU** (1700, 1764 or 1750), best on a C64, PAL or NTSC, or
   on a PAL C128
-- a real C64 or C128 with **any REU**, also that of a 1541 Ultimate, best with
-  newer CIAs (8521 or 6526A, as in many C64Cs)
-- a **PAL C128DCR** (metal case), or a PAL C128 with newer CIAs (8521 or 6526A)
+- a **PAL C128DCR** (metal case)
 
 The disks, the instructions and an upload form are on the
 **[C64 and C128 test page](https://voidhole.com/~grue/x128sc/)**. The tests run
