@@ -427,6 +427,7 @@ static void iecbus_cpu_write_conf3(uint8_t data, CLOCK clock)
     }
 
     iec_update_ports();
+    serial_iec_device_bus_changed(clock);
 }
 
 static void calculate_callback_index(void)

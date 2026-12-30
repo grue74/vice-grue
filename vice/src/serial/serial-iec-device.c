@@ -113,6 +113,11 @@ struct serial_iec_device_state_s {
     uint8_t byte, state, flags, primary, secondary, secondary_prev;
     uint8_t st[16];
     CLOCK timeout;
+    /* JiffyDOS */
+    uint8_t jiffy;          /* JIFFY_... */
+    uint8_t jiffy_step;     /* next step of the byte */
+    uint8_t jiffy_count;    /* LOAD: bytes left in the block */
+    CLOCK jiffy_sync;       /* the edge the byte's times are counted from */
 };
 typedef struct serial_iec_device_state_s serial_iec_device_state_t;
 
@@ -155,6 +160,7 @@ void serial_iec_device_reset(void)
         if (serial_iec_device_state[i].enabled) {
             iecbus_device_write(i, (uint8_t)(IECBUS_DEVICE_WRITE_CLK | IECBUS_DEVICE_WRITE_DATA));
             serial_iec_device_state[i].flags = 0;
+            serial_iec_device_state[i].jiffy = 0;
             serial_iec_device_state[i].timeout = 0;
             memset(&serial_iec_device_state[i].st, 0, 15);
         }
@@ -175,6 +181,7 @@ void serial_iec_device_enable(unsigned int devnr)
 #endif
         serial_iec_device_state[devnr].enabled = 1;
         serial_iec_device_state[devnr].flags = 0;
+        serial_iec_device_state[devnr].jiffy = 0;
         serial_iec_device_state[devnr].timeout = 0;
         memset(&serial_iec_device_state[devnr].st, 0, 15);
     }
@@ -253,11 +260,274 @@ enum {
     P_DONE0, P_DONE1,
     P_FRAMEERR0, P_FRAMEERR1,
 
+    /* JiffyDOS, listening */
+    J_LISTEN, J_LISTEN_READY, J_LISTEN_BYTE,
+    /* JiffyDOS, talking */
+    J_TALK, J_TALK_READY, J_TALK_WAIT, J_TALK_BYTE,
+    /* JiffyDOS, talking to LOAD */
+    J_LOAD_BLOCK, J_LOAD_START, J_LOAD_WAIT, J_LOAD_BYTE, J_LOAD_END,
+    J_IDLE,
+
     P_TALKING   = 0x20,
     P_LISTENING = 0x40,
     P_ATN       = 0x80
 };
 
+/* ------------------------------------------------------------------------- */
+
+/* The JiffyDOS protocol.
+
+   The addresses under ATN are sent as usual, but the computer waits before the
+   last bit of each byte.  A drive that knows JiffyDOS answers to its address
+   there with a short DATA=0.  The bytes that follow go two bits at a time, on
+   CLK and DATA, at fixed times after one edge.  The times are from the JiffyDOS
+   KERNAL of the C64 (901227), in cycles after the store that makes the edge:
+
+   Computer sends (starts with CLK=1, after the drive has set DATA=1):
+     11 bits 4, 5   24 bits 6, 7   35 bits 3, 1   48 bits 2, 0   (inverted)
+     60 CLK=1: that was the last byte   76 CLK=0   80 reads DATA, must be 0
+   Computer reads (starts with DATA=1, after the drive has set CLK=1):
+     16 bits 0, 1   26 bits 2, 3   37 bits 4, 5   48 bits 6, 7
+     59 CLK=0: more bytes follow, CLK=1 DATA=0: that was the last one,
+        CLK=1 DATA=1: error   63 DATA=0
+   LOAD reads the first two bytes like that, then talks to secondary address 1.
+   The rest comes in blocks.  Before a block the drive sets CLK=1 with DATA=0,
+   then DATA=1.  Each byte starts with DATA=0 from the computer:
+      4 reads CLK, 0: end of the block   12 DATA=1   16, 26, 37, 48 as above
+   At the end of the file the drive sets CLK=1 with DATA=1, then CLK=0.
+
+   In each pair the first bit is on CLK, the second one on DATA.  Everything here
+   happens in the middle between two of these times. */
+
+#define JIFFY_ACTIVE 0x01       /* the computer has got our answer */
+#define JIFFY_ACK    0x02       /* giving it now */
+#define JIFFY_LOAD   0x04       /* sending blocks */
+#define JIFFY_LAST   0x08       /* no more bytes after iec->byte */
+
+#define JIFFY_BLOCK 254         /* LOAD looks at the STOP key between blocks */
+
+static const uint8_t jiffy_listen_times[] = { 17, 29, 41, 54, 68, 72, 100 };
+static const uint8_t jiffy_talk_times[] = { 10, 21, 31, 42, 53, 90 };
+
+#define LINES_BOTH (IECBUS_DEVICE_WRITE_CLK | IECBUS_DEVICE_WRITE_DATA)
+
+static void jiffy_lines(unsigned int devnr, int clk, int data)
+{
+    iecbus_device_write(devnr, (uint8_t)((clk ? IECBUS_DEVICE_WRITE_CLK : 0)
+                                         | (data ? IECBUS_DEVICE_WRITE_DATA : 0)));
+}
+
+/* Gets the next byte into iec->byte.  Returns 0 if there is none. */
+static int jiffy_fetch(unsigned int devnr, serial_iec_device_state_t *iec)
+{
+    uint8_t *st = &iec->st[iec->secondary & 0x0f];
+
+    set_st(*st);
+    iec->byte = serial_iec_bus_read(devnr, iec->secondary, set_st);
+    *st = get_st();
+    if (*st == 0x40) {
+        iec->jiffy |= JIFFY_LAST;
+        *st = 0;
+        return 1;
+    }
+    return *st == 0;
+}
+
+/* One step.  Returns 0 if it has to wait. */
+static int jiffy_step(unsigned int devnr, serial_iec_device_state_t *iec, CLOCK clk_value)
+{
+    uint8_t bus = iecbus_device_read();
+    int clk = (bus & IECBUS_DEVICE_READ_CLK) != 0;
+    int data = (bus & IECBUS_DEVICE_READ_DATA) != 0;
+    uint8_t *st = &iec->st[iec->secondary & 0x0f];
+    const uint8_t *times = (iec->state == J_LISTEN_BYTE) ? jiffy_listen_times : jiffy_talk_times;
+
+    switch (iec->state) {
+        case J_LISTEN:
+            /* DATA=0 is on.  CLK has to be 0 before it can start a byte. */
+            if (clk || clk_value < iec->timeout) {
+                return 0;
+            }
+            jiffy_lines(devnr, 1, 1);
+            iec->state = J_LISTEN_READY;
+            return 1;
+        case J_LISTEN_READY:
+            if (!clk) {
+                return 0;
+            }
+            iec->jiffy_sync = clk_value;
+            iec->jiffy_step = 0;
+            iec->byte = 0;
+            iec->state = J_LISTEN_BYTE;
+            return 1;
+        case J_TALK:
+            /* the computer sets CLK=1, then we get it */
+            if (!clk) {
+                return 0;
+            }
+            jiffy_lines(devnr, 0, 1);
+            iec->timeout = clk_value + (CLOCK)US2CYCLES(80);
+            iec->state = (iec->jiffy & JIFFY_LOAD) ? J_LOAD_BLOCK : J_TALK_READY;
+            return 1;
+        case J_TALK_READY:
+            if (data || clk_value < iec->timeout) {
+                return 0;
+            }
+            jiffy_lines(devnr, 1, 1);
+            iec->state = J_TALK_WAIT;
+            return 1;
+        case J_TALK_WAIT:
+            if (!data) {
+                return 0;
+            }
+            if (!jiffy_fetch(devnr, iec)) {
+                /* CLK=1 and DATA=1 at the end of the byte mean an error */
+                iec->state = J_IDLE;
+                return 1;
+            }
+            iec->jiffy_sync = clk_value;
+            iec->jiffy_step = 0;
+            iec->state = J_TALK_BYTE;
+            return 1;
+        case J_LOAD_BLOCK:
+            /* the computer sets DATA=1 when it is ready for a block */
+            if (!data || clk_value < iec->timeout) {
+                return 0;
+            }
+            if (!(iec->jiffy & JIFFY_LAST) && jiffy_fetch(devnr, iec)) {
+                iec->jiffy_count = JIFFY_BLOCK;
+                jiffy_lines(devnr, 1, 0);
+                iec->timeout = clk_value + (CLOCK)US2CYCLES(40);
+                iec->state = J_LOAD_START;
+            } else {
+                jiffy_lines(devnr, 1, 1);
+                iec->timeout = clk_value + (CLOCK)US2CYCLES(100);
+                iec->state = J_LOAD_END;
+            }
+            return 1;
+        case J_LOAD_START:
+            if (clk_value < iec->timeout) {
+                return 0;
+            }
+            jiffy_lines(devnr, 1, 1);
+            iec->state = J_LOAD_WAIT;
+            return 1;
+        case J_LOAD_WAIT:
+            if (data) {
+                return 0;
+            }
+            iec->jiffy_sync = clk_value;
+            iec->jiffy_step = 0;
+            if (iec->jiffy_count == 0) {
+                iec->timeout = clk_value + (CLOCK)US2CYCLES(60);
+                iec->state = J_LOAD_BLOCK;
+            } else {
+                iec->state = J_LOAD_BYTE;
+            }
+            return 1;
+        case J_LOAD_END:
+            if (clk_value < iec->timeout) {
+                return 0;
+            }
+            jiffy_lines(devnr, 0, 1);
+            iec->state = J_IDLE;
+            return 1;
+        case J_LISTEN_BYTE:
+        case J_TALK_BYTE:
+        case J_LOAD_BYTE:
+            if (clk_value < iec->jiffy_sync + (CLOCK)US2CYCLES(times[iec->jiffy_step])) {
+                return 0;
+            }
+            break;
+        default:
+            return 0;
+    }
+
+    /* the steps of a byte */
+    if (iec->state == J_LISTEN_BYTE) {
+        static const uint8_t bits[4][2] = { { 0x10, 0x20 }, { 0x40, 0x80 }, { 0x08, 0x02 }, { 0x04, 0x01 } };
+
+        switch (iec->jiffy_step) {
+            case 0:
+            case 1:
+            case 2:
+            case 3:
+                iec->byte |= (clk ? 0 : bits[iec->jiffy_step][0]) | (data ? 0 : bits[iec->jiffy_step][1]);
+                break;
+            case 4:
+                /* CLK=1 here means EOI, nothing needs it */
+                set_st(*st);
+                serial_iec_bus_write(devnr, iec->secondary, iec->byte, set_st);
+                *st = get_st();
+                break;
+            case 5:
+                if (*st != 0) {
+                    /* no answer tells the computer about the error */
+                    iec->state = J_IDLE;
+                    return 1;
+                }
+                jiffy_lines(devnr, 1, 0);
+                break;
+            default:
+                iec->timeout = clk_value;
+                iec->state = J_LISTEN;
+                break;
+        }
+    } else {
+        switch (iec->jiffy_step) {
+            case 0:
+            case 1:
+            case 2:
+            case 3:
+                jiffy_lines(devnr, (iec->byte >> (2 * iec->jiffy_step)) & 1, (iec->byte >> (2 * iec->jiffy_step)) & 2);
+                break;
+            case 4:
+                if (iec->state == J_LOAD_BYTE) {
+                    iec->jiffy_count--;
+                    if (iec->jiffy_count > 0 && ((iec->jiffy & JIFFY_LAST) || !jiffy_fetch(devnr, iec))) {
+                        iec->jiffy |= JIFFY_LAST;
+                        iec->jiffy_count = 0;
+                    }
+                    jiffy_lines(devnr, iec->jiffy_count > 0, 1);
+                    iec->state = J_LOAD_WAIT;
+                } else if (iec->jiffy & JIFFY_LAST) {
+                    jiffy_lines(devnr, 1, 0);
+                } else {
+                    jiffy_lines(devnr, 0, 1);
+                }
+                break;
+            default:
+                if (iec->jiffy & JIFFY_LAST) {
+                    jiffy_lines(devnr, 1, 1);
+                    iec->state = J_IDLE;
+                } else {
+                    iec->timeout = clk_value;
+                    iec->state = J_TALK_READY;
+                }
+                break;
+        }
+    }
+    iec->jiffy_step++;
+    return 1;
+}
+
+/* The computer has just changed the bus: the bytes are timed from here */
+void serial_iec_device_bus_changed(CLOCK clk_value)
+{
+    unsigned int i;
+
+    for (i = 0; i < IECBUS_NUM; i++) {
+        serial_iec_device_state_t *iec = &(serial_iec_device_state[i]);
+
+        if (iec->enabled && (iec->jiffy & JIFFY_ACTIVE) && !(iec->flags & P_ATN)
+            && (iecbus_device_read() & IECBUS_DEVICE_READ_ATN)
+            && (iec->state == J_LISTEN_READY || iec->state == J_TALK_WAIT || iec->state == J_LOAD_WAIT)) {
+            jiffy_step(i, iec, clk_value);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------------- */
 
 static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
 {
@@ -280,6 +550,7 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
         /* falling flank on ATN (bus master addressing all devices) */
         iec->state = P_PRE0;
         iec->flags |= P_ATN;
+        iec->jiffy = 0;
         iec->primary = 0;
         iec->secondary_prev = iec->secondary;
         iec->secondary = 0;
@@ -291,6 +562,12 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
     } else if ((iec->flags & P_ATN) && (bus & IECBUS_DEVICE_READ_ATN)) {
         /* rising flank on ATN (bus master finished addressing all devices) */
         iec->flags &= ~P_ATN;
+
+        if ((iec->jiffy & JIFFY_ACTIVE) && iec->primary == 0x40 + devnr && iec->secondary == 0x61) {
+            /* the rest of the file that LOAD has opened on channel 0 */
+            iec->jiffy |= JIFFY_LOAD;
+            iec->secondary = 0x60;
+        }
 
         if ((iec->primary == 0x20 + devnr) || (iec->primary == 0x40 + devnr)) {
             if ((iec->secondary & 0xf0) == 0x60) {
@@ -331,6 +608,10 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                 if (iec->st[iec->secondary & 0x0f] == 0) {
                     iec->flags |= P_LISTENING;
                     iec->state = P_PRE1;
+                    if (iec->jiffy & JIFFY_ACTIVE) {
+                        iec->state = J_LISTEN;
+                        iec->timeout = clk_value + (CLOCK)US2CYCLES(100);
+                    }
 #if IEC_DEVICE_DEBUG > 3
                     log_message(serial_iec_device_log,
                                 "device %i start listening", devnr);
@@ -343,7 +624,7 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                 /* we were told to talk */
                 iec->flags &= ~P_LISTENING;
                 iec->flags |= P_TALKING;
-                iec->state = P_PRE0;
+                iec->state = (iec->jiffy & JIFFY_ACTIVE) ? J_TALK : P_PRE0;
 #if IEC_DEVICE_DEBUG > 3
                 log_message(serial_iec_device_log,
                             "device %i start talking", devnr);
@@ -378,6 +659,14 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                holding DATA  or CLOCK line to 0 */
             iecbus_device_write(devnr, (uint8_t)(IECBUS_DEVICE_WRITE_CLK | IECBUS_DEVICE_WRITE_DATA));
         }
+    }
+
+    if ((iec->jiffy & JIFFY_ACTIVE) && !(iec->flags & P_ATN)) {
+        if (iec->flags & (P_LISTENING | P_TALKING)) {
+            while (jiffy_step(devnr, iec, clk_value)) {
+            }
+        }
+        return;
     }
 
     if (iec->flags & (P_ATN | P_LISTENING)) {
@@ -460,6 +749,19 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                     /* go to associated P_BIT(n)w state, waiting for sender to
                        set CLK=0 */
                     iec->state++;
+                } else if (iec->state == P_BIT7 && (iec->flags & P_ATN) && iec->primary == 0) {
+                    /* JiffyDOS waits here for an answer from the drive it calls */
+                    if (iec->jiffy & JIFFY_ACK) {
+                        if (clk_value >= iec->timeout) {
+                            iec->jiffy = JIFFY_ACTIVE;
+                            iecbus_device_write(devnr, (uint8_t)LINES_BOTH);
+                        }
+                    } else if (!(iec->jiffy & JIFFY_ACTIVE) && clk_value >= iec->timeout
+                               && ((iec->byte & 0x7f) == 0x20 + devnr || (iec->byte & 0x7f) == 0x40 + devnr)) {
+                        iec->jiffy = JIFFY_ACK;
+                        iec->timeout = clk_value + (CLOCK)US2CYCLES(80);
+                        iecbus_device_write(devnr, (uint8_t)IECBUS_DEVICE_WRITE_CLK);
+                    }
                 }
                 break;
             case P_BIT0w:
@@ -473,6 +775,7 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                     /* sender set CLK=0. go to P_BIT(n+1) state to receive
                        next bit */
                     iec->state++;
+                    iec->timeout = clk_value + (CLOCK)US2CYCLES(200);
                 }
                 break;
             case P_BIT7w:
