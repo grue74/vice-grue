@@ -3369,3 +3369,13 @@ saved in that emulator since. Upstream's file is still only read.
   start in the first cycle with BA low writes its first byte early only when it has more than 2 bytes.
 - VanessaE's disk: 78 of 78 tests equal in `x128sc` (63 before, with the CIA fix). VICE's REU tests give the same results
   as before. A 1541 Ultimate-II+ has other timing in these cases. Not yet measured: a C64 with a real REU.
+
+## 83. C128: Finnish machine with the ROMs of the Swedish one
+
+- **Finnish (`MachineType` 1)** now loads the KERNAL 318034-01, as Swedish does. Sweden and Finland had the same ROMs: that
+  chip's label says "Ker.Sw/Fi", and one of the two Finnish KERNALs at zimmers.net is identical to the Swedish 325180-02.
+- **The KERNAL it had until now (`kernalfi`) is a machine type of its own:** "Finnish (early kernal)", `MachineType` 8,
+  file name in `KernalFI1Name` / `-kernalfi1`. It is an older version, without the 80 column corrections of 318020-04.
+- **C64 mode:** both load the Swedish C64 KERNAL (325182-01), whose keyboard tables fit the Finnish C128 KERNAL's own. The
+  Swedish and Norwegian machines now get theirs on every board, not only on a C128D/DCR. A C64 KERNAL chosen by the user stays.
+- The settings said "Finish" instead of "Finnish".

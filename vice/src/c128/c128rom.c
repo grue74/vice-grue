@@ -159,6 +159,21 @@ int c128rom_load_kernal_fi(const char *rom_name)
     return 0;
 }
 
+/* Check if early Finnish Kernal ROM is available.  */
+int c128rom_load_kernal_fi1(const char *rom_name)
+{
+    if (!rom_loaded) {
+        return 0;
+    }
+
+    if (!util_check_null_string(rom_name)) {
+        if (sysfile_locate(rom_name, machine_name, NULL) < 0) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
 /* Check if French Kernal ROM is available.  */
 int c128rom_load_kernal_fr(const char *rom_name)
 {
@@ -271,6 +286,7 @@ static ROMINFO machineinfo[] = {
     { "norwegian", C128_MACHINE_NORWEGIAN, 0 },
     { "swedish", C128_MACHINE_SWEDISH, 0 },
     { "swiss", C128_MACHINE_SWISS, 0 },
+    { "finnish (early kernal)", C128_MACHINE_FINNISH_EARLY, 0 },
     { NULL, 0, 0 }
 };
 
@@ -283,7 +299,6 @@ int c128rom_kernal_setup(void)
     const char *last_kernal64 = NULL;
     char *name;
     const char *kernal64 = C128_KERNAL64_NAME;
-    int board_type = BOARD_C128;
 
     if (!rom_loaded) {
         return 0;
@@ -297,7 +312,12 @@ int c128rom_kernal_setup(void)
             resname = "KernalIntName";
             break;
         case C128_MACHINE_FINNISH:
+            kernal64 = C128_KERNAL64_SE_NAME;
             resname = "KernalFIName";
+            break;
+        case C128_MACHINE_FINNISH_EARLY:
+            kernal64 = C128_KERNAL64_SE_NAME;
+            resname = "KernalFI1Name";
             break;
         case C128_MACHINE_FRENCH:
             resname = "KernalFRName";
@@ -324,11 +344,12 @@ int c128rom_kernal_setup(void)
             return -1;
     }
 
-    /* HACK: In the C128DCR, C64 kernal+BASIC are combined with C128 kernal
-     * in a single chip. Since we don't have separate resources for localized
-     * C64 kernals, we load it automatically here. */
-    resources_get_int("BoardType", &board_type);
-    if (board_type == BOARD_C128D) {
+    /* HACK: the Swedish/Finnish and the Norwegian C128 have a C64 kernal of their
+     * own (other keyboard tables): in the C128DCR it is in the same chip as the
+     * C128 kernal, in the other boards in the one with the C64 BASIC (325182-01,
+     * 325179-01). Since we don't have separate resources for localized C64
+     * kernals, we load it automatically here. */
+    {
         const char *p;
         resources_get_string("Kernal64Name", &last_kernal64);
         /* get only the name of the file, remove the path */
@@ -345,11 +366,9 @@ int c128rom_kernal_setup(void)
         if (!strcmp(p, C128_KERNAL64_NAME) ||
             !strcmp(p, C128_KERNAL64_NO_NAME) ||
             !strcmp(p, C128_KERNAL64_SE_NAME)) {
-            log_warning(c128rom_log,
-                        "On C128DCR boards the C64 kernal is in the same IC as the C128 kernal, using: %s",
-                        kernal64);
             /* if the file changed, load the new one */
             if (strcmp(kernal64, last_kernal64) != 0) {
+                log_message(c128rom_log, "C64 kernal of this machine type: %s", kernal64);
                 resources_set_string("Kernal64Name", kernal64);
             }
         }
@@ -536,6 +555,7 @@ int c128rom_chargen_setup(void)
             resname = "ChargenDEName";
             break;
         case C128_MACHINE_FINNISH:
+        case C128_MACHINE_FINNISH_EARLY:
             resname = "ChargenFIName";
             break;
         case C128_MACHINE_SWEDISH:
@@ -817,6 +837,7 @@ int mem_load(void)
     if ((c128rom_check_res_file("KernalIntName") < 0) ||
         (c128rom_check_res_file("KernalDEName") < 0) ||
         (c128rom_check_res_file("KernalFIName") < 0) ||
+        (c128rom_check_res_file("KernalFI1Name") < 0) ||
         (c128rom_check_res_file("KernalFRName") < 0) ||
         (c128rom_check_res_file("KernalITName") < 0) ||
         (c128rom_check_res_file("KernalNOName") < 0) ||

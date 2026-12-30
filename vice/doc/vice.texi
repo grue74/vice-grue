@@ -14809,6 +14809,10 @@ String specifying the filename of the German Kernal ROM image.
 @item KernalFIName
 String specifying the filename of the Finnish Kernal ROM image.
 
+@vindex KernalFI1Name
+@item KernalFI1Name
+String specifying the filename of the early Finnish Kernal ROM image.
+
 @vindex KernalFRName
 @item KernalFRName
 String specifying the filename of the French Kernal ROM image.
@@ -14897,6 +14901,11 @@ Specify name of German Kernal ROM image
 @item -kernalfi <name>
 Specify name of Finnish Kernal ROM image
 (@code{KernalFIName}).
+
+@findex -kernalfi1
+@item -kernalfi1 <name>
+Specify name of early Finnish Kernal ROM image
+(@code{KernalFI1Name}).
 
 @findex -kernalfr
 @item -kernalfr <name>
@@ -15007,7 +15016,8 @@ Boolean to enable/disable RAM banks 2 and 3.
 @vindex MachineType
 @item MachineType
 Integer specifying the C128 machine type.
-(0: International, 1: Finnish, 2: French, 3: German, 4: Italian, 5: Norwegian, 6: Swedish)
+(0: International, 1: Finnish, 2: French, 3: German, 4: Italian, 5: Norwegian, 6: Swedish, 7: Swiss,
+8: Finnish with the early Kernal)
 
 @vindex MachineVideoStandard
 @item MachineVideoStandard
@@ -15092,7 +15102,8 @@ Enable/disable RAM banks 2 and 3
 @item -machinetype <Type>
 Set the C128 machine type
 (@code{MachineType}).
-(0: International, 1: Finnish, 2: French, 3: German, 4: Italian, 5: Norwegian, 6: Swedish)
+(0: International, 1: Finnish, 2: French, 3: German, 4: Italian, 5: Norwegian, 6: Swedish, 7: Swiss,
+8: Finnish with the early Kernal)
 
 @findex -hidevdcwindow, +hidevdcwindow
 @item -hidevdcwindow

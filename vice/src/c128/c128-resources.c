@@ -99,6 +99,9 @@ static char *kernal_de_rom_name = NULL;
 /* Name of the Finnish Kernal ROM.  */
 static char *kernal_fi_rom_name = NULL;
 
+/* Name of the early Finnish Kernal ROM.  */
+static char *kernal_fi1_rom_name = NULL;
+
 /* Name of the French Kernal ROM.  */
 static char *kernal_fr_rom_name = NULL;
 
@@ -155,6 +158,7 @@ static int set_machine_type(int val, void *param)
         case C128_MACHINE_NORWEGIAN:
         case C128_MACHINE_SWEDISH:
         case C128_MACHINE_SWISS:
+        case C128_MACHINE_FINNISH_EARLY:
             break;
         default:
             return -1;
@@ -365,6 +369,23 @@ static int set_kernal_fi_rom_name(const char *val, void *param)
     }
 
     if (c128rom_load_kernal_fi(kernal_fi_rom_name) < 0) {
+        return -1;
+    }
+
+    if (c128rom_kernal_setup() < 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+static int set_kernal_fi1_rom_name(const char *val, void *param)
+{
+    if (util_string_set(&kernal_fi1_rom_name, val)) {
+        return 0;
+    }
+
+    if (c128rom_load_kernal_fi1(kernal_fi1_rom_name) < 0) {
         return -1;
     }
 
@@ -679,6 +700,8 @@ static const resource_string_t resources_string[] = {
       &kernal_de_rom_name, set_kernal_de_rom_name, NULL },
     { "KernalFIName", C128_KERNAL_FI_NAME, RES_EVENT_NO, NULL,
       &kernal_fi_rom_name, set_kernal_fi_rom_name, NULL },
+    { "KernalFI1Name", C128_KERNAL_FI1_NAME, RES_EVENT_NO, NULL,
+      &kernal_fi1_rom_name, set_kernal_fi1_rom_name, NULL },
     { "KernalFRName", C128_KERNAL_FR_NAME, RES_EVENT_NO, NULL,
       &kernal_fr_rom_name, set_kernal_fr_rom_name, NULL },
     { "KernalITName", C128_KERNAL_IT_NAME, RES_EVENT_NO, NULL,
@@ -761,6 +784,7 @@ void c128_resources_shutdown(void)
     lib_free(kernal_ch_rom_name);
     lib_free(kernal_de_rom_name);
     lib_free(kernal_fi_rom_name);
+    lib_free(kernal_fi1_rom_name);
     lib_free(kernal_fr_rom_name);
     lib_free(kernal_it_rom_name);
     lib_free(kernal_no_rom_name);

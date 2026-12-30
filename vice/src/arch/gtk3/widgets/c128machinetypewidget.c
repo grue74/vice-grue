@@ -45,6 +45,7 @@ static const vice_gtk3_radiogroup_entry_t machine_types[] = {
     { "International",  C128_MACHINE_INT },
     /* any of these cause a KERNAL corrupted message from c128mem */
     { "Finnish",        C128_MACHINE_FINNISH },
+    { "Finnish (early kernal)", C128_MACHINE_FINNISH_EARLY },
     { "French",         C128_MACHINE_FRENCH },
     { "German",         C128_MACHINE_GERMAN },
     { "Italian",        C128_MACHINE_ITALIAN },

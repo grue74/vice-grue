@@ -31,6 +31,7 @@ int c128rom_load_kernal_int(const char *rom_name);
 int c128rom_load_kernal_ch(const char *rom_name);
 int c128rom_load_kernal_de(const char *rom_name);
 int c128rom_load_kernal_fi(const char *rom_name);
+int c128rom_load_kernal_fi1(const char *rom_name);
 int c128rom_load_kernal_fr(const char *rom_name);
 int c128rom_load_kernal_it(const char *rom_name);
 int c128rom_load_kernal_no(const char *rom_name);
@@ -103,7 +104,11 @@ Final upgrade  318018-04    318019-04    318020-05    251913-01lo 251913-01hi
 #define C128_KERNAL_NAME        "kernal-318020-05.bin"
 #define C128_KERNAL_CH_NAME     "kernal-325172-01.bin"      /* second half in 318081-01 */
 #define C128_KERNAL_DE_NAME     "kernal-315078-03.bin"
-#define C128_KERNAL_FI_NAME     "kernalfi"                  /* FIXME: identify */
+/* Sweden and Finland had the same ROMs: the label of 318034-01 (C128DCR) says "Ker.Sw/Fi", and one of the two Finnish
+ * KERNALs at zimmers.net is identical to the Swedish 325180-02. The other one is "kernalfi": older, without the VDC
+ * corrections of 318020-04 (39 rows instead of 40 on PAL, R0 set to 127 first). */
+#define C128_KERNAL_FI_NAME     "kernal-318034-01.bin"      /* same as swedish */
+#define C128_KERNAL_FI1_NAME    "kernalfi"
 #define C128_KERNAL_FR_NAME     "kernalfr"                  /* FIXME: identify */
 #define C128_KERNAL_IT_NAME     "kernalit"                  /* FIXME: identify */
 #define C128_KERNAL_NO_NAME     "kernalno"                  /* FIXME: identify */

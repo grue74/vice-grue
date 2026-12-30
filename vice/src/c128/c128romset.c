@@ -42,6 +42,7 @@ static const char * const machine_romset_resources_list[] = {
     "KernalIntName",
     "KernalDEName",
     "KernalFIName",
+    "KernalFI1Name",
     "KernalFRName",
     "KernalITName",
     "KernalNOName",

@@ -90,6 +90,7 @@ static const ui_menu_entry_t c128_function_rom_menu[] = {
 UI_MENU_DEFINE_FILE_STRING(KernalIntName)
 UI_MENU_DEFINE_FILE_STRING(KernalDEName)
 UI_MENU_DEFINE_FILE_STRING(KernalFIName)
+UI_MENU_DEFINE_FILE_STRING(KernalFI1Name)
 UI_MENU_DEFINE_FILE_STRING(KernalFRName)
 UI_MENU_DEFINE_FILE_STRING(KernalITName)
 UI_MENU_DEFINE_FILE_STRING(KernalNOName)
@@ -141,6 +142,11 @@ const ui_menu_entry_t c128_rom_menu[] = {
         .type     = MENU_ENTRY_DIALOG,
         .callback = file_string_KernalFIName_callback,
         .data     = (ui_callback_data_t)"Select Finnish kernal ROM image"
+    },
+    {   .string   = "Early Finnish kernal",
+        .type     = MENU_ENTRY_DIALOG,
+        .callback = file_string_KernalFI1Name_callback,
+        .data     = (ui_callback_data_t)"Select early Finnish kernal ROM image"
     },
     {   .string   = "French kernal",
         .type     = MENU_ENTRY_DIALOG,

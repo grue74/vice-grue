@@ -52,7 +52,8 @@ enum {
     C128_MACHINE_ITALIAN,
     C128_MACHINE_NORWEGIAN,
     C128_MACHINE_SWEDISH,
-    C128_MACHINE_SWISS
+    C128_MACHINE_SWISS,
+    C128_MACHINE_FINNISH_EARLY      /* Finnish with the first KERNAL, see c128rom.h */
 };
 
 struct cia_context_s;

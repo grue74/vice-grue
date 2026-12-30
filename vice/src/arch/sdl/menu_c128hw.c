@@ -189,6 +189,11 @@ static const ui_menu_entry_t machine_type_menu[] = {
         .callback = radio_MachineType_callback,
         .data     = (ui_callback_data_t)C128_MACHINE_FINNISH
     },
+    {   .string   = "Finnish (early kernal)",
+        .type     = MENU_ENTRY_RESOURCE_RADIO,
+        .callback = radio_MachineType_callback,
+        .data     = (ui_callback_data_t)C128_MACHINE_FINNISH_EARLY
+    },
     {   .string   = "French",
         .type     = MENU_ENTRY_RESOURCE_RADIO,
         .callback = radio_MachineType_callback,

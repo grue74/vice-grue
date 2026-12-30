@@ -78,6 +78,7 @@
  * $VICERES Kernal64Name            x128
  * $VICERES KernalCHName            x128
  * $VICERES KernalDEName            x128
+ * $VICERES KernalFI1Name           x128
  * $VICERES KernalFIName            x128
  * $VICERES KernalFRName            x128
  * $VICERES KernalITName            x128
@@ -167,6 +168,7 @@ static const machine_rom_t machine_rom_list[] = {
     /* C128 kernals in UI description order */
     { "International kernal",   "KernalIntName" },
     { "Finnish kernal",         "KernalFIName" },
+    { "Early Finnish kernal",   "KernalFI1Name" },
     { "French kernal",          "KernalFRName" },
     { "German kernal",          "KernalDEName" },
     { "Italian kernal",         "KernalITName" },
