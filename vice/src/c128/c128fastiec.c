@@ -34,6 +34,7 @@
 #include "drivetypes.h"
 #include "iecdrive.h"
 #include "maincpu.h"
+#include "serial.h"
 #include "types.h"
 #include "drive/iec/cmdhd.h"
 
@@ -80,6 +81,7 @@ void c128fastiec_fast_cpu_write(uint8_t data)
                 }
             }
         }
+        serial_iec_device_fast_byte(data, maincpu_clk);
     }
 }
 

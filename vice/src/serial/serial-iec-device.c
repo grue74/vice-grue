@@ -33,9 +33,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "alarm.h"
 #include "cmdline.h"
 #include "iec-ieee488-shared.h"
 #include "iecbus.h"
+#include "iecdrive.h"
 #include "resources.h"
 #include "serial-iec-device.h"
 #include "serial.h"
@@ -51,6 +53,7 @@
 void serial_iec_device_enable(unsigned int devnr);
 void serial_iec_device_disable(unsigned int devnr);
 static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value);
+static void fast_reset(unsigned int devnr);
 
 /* ------------------------------------------------------------------------- */
 
@@ -118,6 +121,18 @@ struct serial_iec_device_state_s {
     uint8_t jiffy_step;     /* next step of the byte */
     uint8_t jiffy_count;    /* LOAD: bytes left in the block */
     CLOCK jiffy_sync;       /* the edge the byte's times are counted from */
+    /* fast serial and burst */
+    uint8_t fast;           /* FAST_... */
+    uint8_t burst;          /* B_... */
+    uint8_t burst_clk;      /* CLK at the last byte */
+    uint8_t burst_file;     /* the file is open */
+    uint8_t burst_last;     /* nothing left to read from it */
+    uint8_t cmd_state;      /* CMD_... */
+    unsigned int cmd_len;
+    unsigned int out_len, out_pos;
+    uint8_t cmd[256];       /* U0 command */
+    uint8_t out[256];       /* status, count and data of a block */
+    struct alarm_s *alarm;  /* sends the next burst byte */
 };
 typedef struct serial_iec_device_state_s serial_iec_device_state_t;
 
@@ -161,6 +176,7 @@ void serial_iec_device_reset(void)
             iecbus_device_write(i, (uint8_t)(IECBUS_DEVICE_WRITE_CLK | IECBUS_DEVICE_WRITE_DATA));
             serial_iec_device_state[i].flags = 0;
             serial_iec_device_state[i].jiffy = 0;
+            fast_reset(i);
             serial_iec_device_state[i].timeout = 0;
             memset(&serial_iec_device_state[i].st, 0, 15);
         }
@@ -182,6 +198,7 @@ void serial_iec_device_enable(unsigned int devnr)
         serial_iec_device_state[devnr].enabled = 1;
         serial_iec_device_state[devnr].flags = 0;
         serial_iec_device_state[devnr].jiffy = 0;
+        fast_reset(devnr);
         serial_iec_device_state[devnr].timeout = 0;
         memset(&serial_iec_device_state[devnr].st, 0, 15);
     }
@@ -201,6 +218,7 @@ void serial_iec_device_disable(unsigned int devnr)
 #endif
         iecbus_device_write(devnr, (uint8_t)(IECBUS_DEVICE_WRITE_CLK | IECBUS_DEVICE_WRITE_DATA));
         serial_iec_device_state[devnr].enabled = 0;
+        fast_reset(devnr);
         serial_iec_device_state[devnr].timeout = 0;
     }
 }
@@ -267,6 +285,9 @@ enum {
     /* JiffyDOS, talking to LOAD */
     J_LOAD_BLOCK, J_LOAD_START, J_LOAD_WAIT, J_LOAD_BYTE, J_LOAD_END,
     J_IDLE,
+
+    /* fast serial */
+    F_ANSWER, F_SEND,
 
     P_TALKING   = 0x20,
     P_LISTENING = 0x40,
@@ -438,6 +459,14 @@ static int jiffy_step(unsigned int devnr, serial_iec_device_state_t *iec, CLOCK 
             if (clk_value < iec->jiffy_sync + (CLOCK)US2CYCLES(times[iec->jiffy_step])) {
                 return 0;
             }
+            if (iec->state != J_LISTEN_BYTE) {
+                /* A bad line can keep the computer from looking until now.  Then
+                   it still has to see the lines of step 4. */
+                if (iec->jiffy_step > 4 && clk_value < iec->timeout) {
+                    return 0;
+                }
+                iec->timeout = clk_value + (CLOCK)US2CYCLES(30);
+            }
             break;
         default:
             return 0;
@@ -511,6 +540,312 @@ static int jiffy_step(unsigned int devnr, serial_iec_device_state_t *iec, CLOCK 
     return 1;
 }
 
+/* ------------------------------------------------------------------------- */
+
+/* Fast serial and burst, as between a C128 and a 1571.
+
+   The computer sends a byte over the fast lines (SRQ is their clock) just
+   before it sets ATN=0.  A fast drive sends one back after its address, before
+   it sets DATA=1 for the next byte.  From then on the bytes that are not under
+   ATN go over the fast lines, but with the handshake of the slow protocol:
+
+   Computer sends: instead of the eight bits after CLK=0 comes the fast byte,
+     the drive answers with DATA=0.
+   Computer reads: the drive sets CLK=0 and sends the fast byte, the computer
+     answers with DATA=0.
+
+   Burst is what the command "U0" starts.  After UNLISTEN every change of CLK
+   from the computer asks for one byte.  LOAD uses U0 + $1F + name, the answer is
+
+     $00 + 254 bytes            a block, more follow
+     $1F + count + the bytes    the last one.  If it is the first one as well,
+                                the two bytes of the address are not counted
+     $02                        file not found, other values: other errors
+
+   LOAD waits for the byte in the CIA and doesn't look at the bus, so an alarm
+   has to send it.  The other burst commands are for sectors, which a directory
+   hasn't got: they get an error.
+
+   In the emulation a fast byte arrives all at once. */
+
+#define FAST_HOST   0x01        /* fast byte from the computer, ATN comes next */
+#define FAST_ACTIVE 0x02        /* the computer that has set ATN=0 is a fast one */
+#define FAST_ANSWER 0x04        /* and has our answer */
+
+/* burst */
+enum {
+    B_OFF = 0,
+    B_START,                    /* wait for CLK=1 */
+    B_WAIT,                     /* wait for a change of CLK */
+    B_SEND                      /* the alarm is going to send a byte */
+};
+
+/* command channel */
+enum {
+    CMD_START = 0,              /* may still become U0 + burst command */
+    CMD_OTHER,
+    CMD_BURST
+};
+
+#define BURST_BLOCK 254
+
+/* the units that have fast lines (as DRIVE_UNIT_MIN and _MAX) */
+#define FAST_UNIT_MIN 8
+#define FAST_UNIT_MAX 11
+
+static int is_fast_unit(unsigned int devnr)
+{
+    return devnr >= FAST_UNIT_MIN && devnr <= FAST_UNIT_MAX;
+}
+
+static void fast_send(unsigned int devnr, uint8_t data)
+{
+    /* the drive that was here before may have left it at input */
+    iec_fast_drive_direction(1, devnr - FAST_UNIT_MIN);
+    iec_fast_drive_write(data, devnr - FAST_UNIT_MIN);
+}
+
+static void burst_stop(unsigned int devnr)
+{
+    serial_iec_device_state_t *iec = &(serial_iec_device_state[devnr]);
+
+    if (iec->alarm != NULL) {
+        alarm_unset(iec->alarm);
+    }
+    iec->burst = B_OFF;
+    if (iec->burst_file) {
+        iec->burst_file = 0;
+        set_st(0);
+        serial_iec_bus_untalk(devnr, 0x60, set_st);
+        set_st(0);
+        serial_iec_bus_close(devnr, 0xe0, set_st);
+        iec->st[0] = 0;
+    }
+}
+
+static void fast_reset(unsigned int devnr)
+{
+    serial_iec_device_state_t *iec = &(serial_iec_device_state[devnr]);
+
+    if (iec->alarm != NULL) {
+        alarm_unset(iec->alarm);
+    }
+    iec->fast = 0;
+    iec->burst = B_OFF;
+    iec->burst_file = 0;
+    iec->cmd_state = CMD_START;
+    iec->cmd_len = 0;
+}
+
+/* Puts the next block of the file into iec->out */
+static void burst_fill(unsigned int devnr, serial_iec_device_state_t *iec, int first)
+{
+    uint8_t data[BURST_BLOCK];
+    unsigned int n = 0;
+
+    while (n < BURST_BLOCK && !iec->burst_last) {
+        uint8_t byte;
+
+        set_st(0);
+        byte = serial_iec_bus_read(devnr, 0x60, set_st);
+        if (get_st() != 0) {
+            iec->burst_last = 1;
+        }
+        if (get_st() == 0 || get_st() == 0x40) {
+            data[n++] = byte;
+        }
+    }
+
+    iec->out_pos = 0;
+    iec->out_len = 0;
+    if (first && n < 3) {
+        /* LOAD would wait for 256 bytes if the count were 0 */
+        iec->out[iec->out_len++] = (n == 0) ? 0x02 : 0x0f;
+        return;
+    }
+    if (iec->burst_last) {
+        iec->out[iec->out_len++] = 0x1f;
+        iec->out[iec->out_len++] = (uint8_t)(first ? n - 2 : n);
+    } else {
+        iec->out[iec->out_len++] = 0x00;
+    }
+    memcpy(iec->out + iec->out_len, data, n);
+    iec->out_len += n;
+}
+
+/* The command is complete: U0 + command + name */
+static void burst_begin(unsigned int devnr, serial_iec_device_state_t *iec)
+{
+    unsigned int i;
+
+    burst_stop(devnr);
+    if ((iec->cmd[2] & 0x1f) == 0x1f) {
+        set_st(0);
+        serial_iec_bus_open(devnr, 0xf0, set_st);
+        for (i = 3; i < iec->cmd_len; i++) {
+            serial_iec_bus_write(devnr, 0xf0, iec->cmd[i], set_st);
+        }
+        serial_iec_bus_unlisten(devnr, 0xf0, set_st);
+        iec->burst_file = 1;
+        iec->burst_last = (get_st() != 0);
+        if (!iec->burst_last) {
+            serial_iec_bus_talk(devnr, 0x60, set_st);
+        }
+        burst_fill(devnr, iec, 1);
+    } else {
+        iec->out[0] = 0x0f;     /* no disk */
+        iec->out_len = 1;
+        iec->out_pos = 0;
+        iec->burst_last = 1;
+    }
+    iec->burst = B_START;
+}
+
+static void burst_step(unsigned int devnr, serial_iec_device_state_t *iec, CLOCK clk_value);
+
+static void burst_alarm(CLOCK offset, void *data)
+{
+    unsigned int devnr = vice_ptr_to_uint(data);
+    serial_iec_device_state_t *iec = &(serial_iec_device_state[devnr]);
+
+    alarm_unset(iec->alarm);
+    if (iec->burst != B_SEND) {
+        return;
+    }
+    fast_send(devnr, iec->out[iec->out_pos++]);
+    iec->burst = B_WAIT;
+    if (iec->out_pos >= iec->out_len) {
+        if (iec->burst_last) {
+            burst_stop(devnr);
+            return;
+        }
+        burst_fill(devnr, iec, 0);
+    }
+    burst_step(devnr, iec, maincpu_clk);
+}
+
+static void burst_step(unsigned int devnr, serial_iec_device_state_t *iec, CLOCK clk_value)
+{
+    uint8_t clk = (iecbus_device_read() & IECBUS_DEVICE_READ_CLK) ? 1 : 0;
+
+    if (iec->burst == B_START && clk) {
+        iec->burst_clk = clk;
+        iec->burst = B_WAIT;
+    } else if (iec->burst == B_WAIT && clk != iec->burst_clk) {
+        iec->burst_clk = clk;
+        iec->burst = B_SEND;
+        if (iec->alarm == NULL) {
+            iec->alarm = alarm_new(maincpu_alarm_context, "BurstDevice",
+                                   burst_alarm, vice_uint_to_ptr(devnr));
+        }
+        /* a 1571 needs about as long for the eight bits */
+        alarm_set(iec->alarm, clk_value + (CLOCK)US2CYCLES(50));
+    }
+}
+
+/* Is it a burst command that we answer?  The utility commands (U0>...) go to
+   the backend, and so do those that write: they wait for data, not for us. */
+static int is_burst_command(uint8_t cmd)
+{
+    if ((cmd & 0x1f) == 0x1f) {
+        return 1;
+    }
+    return !(cmd & 0x10) && ((cmd & 0x0e) == 0x00 || (cmd & 0x0e) == 0x04 || (cmd & 0x0e) == 0x0a);
+}
+
+/* Passes on what has been kept back */
+static void command_flush(unsigned int devnr, serial_iec_device_state_t *iec)
+{
+    unsigned int i;
+
+    for (i = 0; i < iec->cmd_len; i++) {
+        serial_iec_bus_write(devnr, iec->secondary, iec->cmd[i], set_st);
+    }
+    iec->cmd_len = 0;
+}
+
+/* A byte for the backend.  The command channel keeps U0 back until it is clear
+   which command it is. */
+static void device_write(unsigned int devnr, serial_iec_device_state_t *iec, uint8_t byte)
+{
+    if ((iec->fast & FAST_ACTIVE) && (iec->secondary & 0x0f) == 0x0f && iec->cmd_state != CMD_OTHER) {
+        if (iec->cmd_state == CMD_START) {
+            static const uint8_t u0[2] = { 0x55, 0x30 };
+
+            if (iec->cmd_len < 2 ? byte != u0[iec->cmd_len] : !is_burst_command(byte)) {
+                iec->cmd_state = CMD_OTHER;
+                command_flush(devnr, iec);
+                serial_iec_bus_write(devnr, iec->secondary, byte, set_st);
+                return;
+            }
+            if (iec->cmd_len == 2) {
+                iec->cmd_state = CMD_BURST;
+            }
+        }
+        if (iec->cmd_len < sizeof iec->cmd) {
+            iec->cmd[iec->cmd_len++] = byte;
+        }
+        return;
+    }
+    serial_iec_bus_write(devnr, iec->secondary, byte, set_st);
+}
+
+static void receive_byte(unsigned int devnr, serial_iec_device_state_t *iec)
+{
+    /* We are currently listening for data
+       => pass received byte on to the upper level */
+#if IEC_DEVICE_DEBUG > 1
+    log_message(serial_iec_device_log,
+                "device %i received 0x%02x (%c) on channel %i",
+                devnr, iec->byte,
+                isprint((unsigned char)iec->byte) ? iec->byte : '.',
+                iec->secondary & 0x0f);
+#endif
+    set_st(iec->st[iec->secondary & 0x0f]);
+    device_write(devnr, iec, iec->byte);
+    iec->st[iec->secondary & 0x0f] = get_st();
+
+    if (iec->st[iec->secondary & 0x0f] != 0) {
+        /* there was an error during iec_bus_write => stop
+           listening.  This will signal
+           an error condition to the sender */
+        iec->state = P_DONE0;
+    } else {
+        /* Acknowledge frame by setting DATA=0 */
+        iecbus_device_write(devnr,
+                            (uint8_t)IECBUS_DEVICE_WRITE_CLK);
+
+        /* repeat from P_PRE2 (we know that CLK=0 so no
+           need to go to P_PRE1) */
+        iec->state = P_PRE2;
+    }
+}
+
+/* The computer has sent a byte over the fast lines */
+void serial_iec_device_fast_byte(uint8_t data, CLOCK clk_value)
+{
+    unsigned int i;
+
+    for (i = 0; i < IECBUS_NUM; i++) {
+        serial_iec_device_state_t *iec = &(serial_iec_device_state[i]);
+
+        if (!iec->enabled || !is_fast_unit(i)) {
+            continue;
+        }
+        /* the computer may have changed CLK since we were here */
+        serial_iec_device_exec_main(i, clk_value);
+        if ((iec->fast & FAST_ACTIVE) && (iec->flags & P_LISTENING) && !(iec->flags & P_ATN)
+            && iec->state == P_BIT0) {
+            iec->byte = data;
+            receive_byte(i, iec);
+        } else {
+            iec->fast |= FAST_HOST;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------------- */
+
 /* The computer has just changed the bus: the bytes are timed from here */
 void serial_iec_device_bus_changed(CLOCK clk_value)
 {
@@ -523,6 +858,9 @@ void serial_iec_device_bus_changed(CLOCK clk_value)
             && (iecbus_device_read() & IECBUS_DEVICE_READ_ATN)
             && (iec->state == J_LISTEN_READY || iec->state == J_TALK_WAIT || iec->state == J_LOAD_WAIT)) {
             jiffy_step(i, iec, clk_value);
+        } else if (iec->enabled && iec->burst != B_OFF && !(iec->flags & P_ATN)
+                   && (iecbus_device_read() & IECBUS_DEVICE_READ_ATN)) {
+            burst_step(i, iec, clk_value);
         }
     }
 }
@@ -551,6 +889,8 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
         iec->state = P_PRE0;
         iec->flags |= P_ATN;
         iec->jiffy = 0;
+        iec->fast = (iec->fast & FAST_HOST) ? FAST_ACTIVE : 0;
+        burst_stop(devnr);
         iec->primary = 0;
         iec->secondary_prev = iec->secondary;
         iec->secondary = 0;
@@ -608,6 +948,8 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                 if (iec->st[iec->secondary & 0x0f] == 0) {
                     iec->flags |= P_LISTENING;
                     iec->state = P_PRE1;
+                    iec->cmd_state = CMD_START;
+                    iec->cmd_len = 0;
                     if (iec->jiffy & JIFFY_ACTIVE) {
                         iec->state = J_LISTEN;
                         iec->timeout = clk_value + (CLOCK)US2CYCLES(100);
@@ -643,8 +985,18 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                was received in between the OPEN and now.  If the file cannot be
                opened, it will set st != 0. */
             set_st(iec->st[iec->secondary_prev & 0x0f]);
+            if (iec->cmd_state != CMD_BURST && iec->cmd_len > 0) {
+                /* just "U" or "U0" */
+                iec->secondary = iec->secondary_prev;
+                command_flush(devnr, iec);
+            }
             serial_iec_bus_unlisten(devnr, iec->secondary_prev, set_st);
             iec->st[iec->secondary_prev & 0x0f] = get_st();
+            if (iec->cmd_state == CMD_BURST) {
+                burst_begin(devnr, iec);
+            }
+            iec->cmd_state = CMD_START;
+            iec->cmd_len = 0;
         } else if (iec->primary == 0x5f && (iec->flags & P_TALKING)) {
             /* all devices were told to stop talking */
             serial_iec_bus_untalk(devnr, iec->secondary_prev, set_st);
@@ -669,6 +1021,11 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
         return;
     }
 
+    if (iec->burst != B_OFF && !(iec->flags & P_ATN)) {
+        burst_step(devnr, iec, clk_value);
+        return;
+    }
+
     if (iec->flags & (P_ATN | P_LISTENING)) {
         /* we are either under ATN or in "listening" mode */
 
@@ -690,10 +1047,26 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                 break;
             case P_PRE2:
                 /* wait for rising flank on CLK ("ready-to-send") */
-                if (bus & IECBUS_DEVICE_READ_CLK) {
+                if ((bus & IECBUS_DEVICE_READ_CLK) && (iec->fast & (FAST_ACTIVE | FAST_ANSWER)) == FAST_ACTIVE
+                    && is_fast_unit(devnr)
+                    && (iec->primary == 0x20 + devnr || iec->primary == 0x40 + devnr)) {
+                    /* tell the computer that we are fast, too.  It looks for
+                       that until we set DATA=1 */
+                    iec->fast |= FAST_ANSWER;
+                    fast_send(devnr, 0);
+                    iec->timeout = clk_value + (CLOCK)US2CYCLES(50);
+                    iec->state = F_ANSWER;
+                } else if (bus & IECBUS_DEVICE_READ_CLK) {
                     /* react by setting DATA=1 ("ready-for-data") */
                     iecbus_device_write(devnr, (uint8_t)(IECBUS_DEVICE_WRITE_CLK
                                                       | IECBUS_DEVICE_WRITE_DATA));
+                    iec->timeout = clk_value + (CLOCK)US2CYCLES(200);
+                    iec->state = P_READY;
+                }
+                break;
+            case F_ANSWER:
+                if (clk_value >= iec->timeout) {
+                    iecbus_device_write(devnr, (uint8_t)LINES_BOTH);
                     iec->timeout = clk_value + (CLOCK)US2CYCLES(200);
                     iec->state = P_READY;
                 }
@@ -754,6 +1127,7 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                     if (iec->jiffy & JIFFY_ACK) {
                         if (clk_value >= iec->timeout) {
                             iec->jiffy = JIFFY_ACTIVE;
+                            iec->fast = 0;
                             iecbus_device_write(devnr, (uint8_t)LINES_BOTH);
                         }
                     } else if (!(iec->jiffy & JIFFY_ACTIVE) && clk_value >= iec->timeout
@@ -815,33 +1189,7 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                             iec->state = P_PRE2;
                         }
                     } else if (iec->flags & P_LISTENING) {
-                        /* We are currently listening for data
-                           => pass received byte on to the upper level */
-#if IEC_DEVICE_DEBUG > 1
-                        log_message(serial_iec_device_log,
-                                    "device %i received 0x%02x (%c) on channel %i",
-                                    devnr, iec->byte,
-                                    isprint((unsigned char)iec->byte) ? iec->byte : '.',
-                                    iec->secondary & 0x0f);
-#endif
-                        set_st(iec->st[iec->secondary & 0x0f]);
-                        serial_iec_bus_write(devnr, iec->secondary, iec->byte, set_st);
-                        iec->st[iec->secondary & 0x0f] = get_st();
-
-                        if (iec->st[iec->secondary & 0x0f] != 0) {
-                            /* there was an error during iec_bus_write => stop
-                               listening.  This will signal
-                               an error condition to the sender */
-                            iec->state = P_DONE0;
-                        } else {
-                            /* Acknowledge frame by setting DATA=0 */
-                            iecbus_device_write(devnr,
-                                                (uint8_t)IECBUS_DEVICE_WRITE_CLK);
-
-                            /* repeat from P_PRE2 (we know that CLK=0 so no
-                               need to go to P_PRE1) */
-                            iec->state = P_PRE2;
-                        }
+                        receive_byte(devnr, iec);
                     }
                 }
                 break;
@@ -933,7 +1281,12 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
             case P_BIT5:
             case P_BIT6:
             case P_BIT7:
-                if (clk_value >= iec->timeout) {
+                if (iec->state == P_BIT0 && (iec->fast & FAST_ANSWER)) {
+                    /* the fast byte instead of the bits */
+                    iecbus_device_write(devnr, (uint8_t)IECBUS_DEVICE_WRITE_DATA);
+                    iec->timeout = clk_value + (CLOCK)US2CYCLES(50);
+                    iec->state = F_SEND;
+                } else if (clk_value >= iec->timeout) {
                     /* 60us have passed since we set CLK=1 to signal "data
                        valid" for the previous bit.
                        Pull CLK=0 and put next bit out on DATA. */
@@ -972,6 +1325,13 @@ static void serial_iec_device_exec_main(unsigned int devnr, CLOCK clk_value)
                        If this was the final bit then next state is P_DONE0 */
                     iec->timeout = clk_value + (CLOCK)US2CYCLES(60);
                     iec->state++;
+                }
+                break;
+            case F_SEND:
+                if (clk_value >= iec->timeout) {
+                    fast_send(devnr, iec->byte);
+                    iec->timeout = clk_value + (CLOCK)US2CYCLES(1000);
+                    iec->state = P_DONE1;
                 }
                 break;
             case P_DONE0:
