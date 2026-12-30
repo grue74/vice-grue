@@ -224,11 +224,26 @@ static void ieee_callback(GtkWidget *widget, int unit)
     }
 }
 
-/** \brief  Enable the host directory only for the PCIEC drive model
+/** \brief  Set sensitivity of \a widget if this machine has it
+ *
+ * \param[in]   widget      widget or `NULL`
+ * \param[in]   sensitive   new state
+ */
+static void set_option_sensitive(GtkWidget *widget, gboolean sensitive)
+{
+    if (widget != NULL) {
+        gtk_widget_set_sensitive(widget, sensitive);
+    }
+}
+
+/** \brief  Enable the options that work with PCIEC or only without it
+ *
+ * PCIEC is a directory, so everything about disks, ROMs and the mechanics of a
+ * drive does nothing there.
  *
  * \param[in]   unit    unit number (8-11)
  */
-static void update_fsdir(int unit)
+static void update_pciec_options(int unit)
 {
     int index = unit - DRIVE_UNIT_MIN;
 
@@ -237,6 +252,24 @@ static void update_fsdir(int unit)
 
         gtk_widget_set_sensitive(drive_fsdir_label[index], pciec);
         gtk_widget_set_sensitive(drive_fsdir[index], pciec);
+
+        set_option_sensitive(drive_read_only[index][0], !pciec);
+        set_option_sensitive(drive_tde[index], !pciec);
+        set_option_sensitive(drive_rpm[index], !pciec);
+        set_option_sensitive(drive_dos[index], !pciec);
+        set_option_sensitive(drive_size[index], !pciec);
+        set_option_sensitive(drive_hd_image[index], !pciec);
+        /* traps get in the way of PCIEC: can only be switched off there */
+        set_option_sensitive(drive_virtualdev[index],
+                             !pciec || gtk_toggle_button_get_active(
+                                 GTK_TOGGLE_BUTTON(drive_virtualdev[index])));
+        if (pciec) {
+            /* on_model_changed() does these when the model changes, but PCIEC
+             * may be the model already when the dialog opens */
+            set_option_sensitive(drive_extend[index], FALSE);
+            set_option_sensitive(drive_idle[index], FALSE);
+            set_option_sensitive(drive_parallel[index], FALSE);
+        }
     }
 }
 
@@ -250,7 +283,7 @@ static void on_pciec_part_changed(GtkWidget *widget, gpointer data)
     int unit = GPOINTER_TO_INT(data);
 
     drive_model_widget_sync_combo(drive_model[unit - DRIVE_UNIT_MIN]);
-    update_fsdir(unit);
+    update_pciec_options(unit);
 }
 
 /** \brief  Extra event handler for the drive model changes
@@ -264,7 +297,6 @@ static void on_model_changed(GtkWidget *widget, gpointer user_data)
     int unit = GPOINTER_TO_INT(user_data);
     int model = drive_model_widget_value_combo(widget);
 
-    update_fsdir(unit);
     /* PCIEC changes these, too */
     if (drive_bus_device[unit - DRIVE_UNIT_MIN] != NULL) {
         vice_gtk3_resource_check_button_sync(drive_bus_device[unit - DRIVE_UNIT_MIN]);
@@ -275,6 +307,7 @@ static void on_model_changed(GtkWidget *widget, gpointer user_data)
     if (drive_device_type[unit - DRIVE_UNIT_MIN] != NULL) {
         vice_gtk3_resource_combo_int_sync(drive_device_type[unit - DRIVE_UNIT_MIN]);
     }
+    update_pciec_options(unit);
     if (model == DRIVE_MODEL_PCIEC) {
         model = DRIVE_TYPE_NONE;
     }
@@ -971,10 +1004,12 @@ GtkWidget *settings_drive_widget_create(GtkWidget *parent)
 
         /* the bus device and its backend make the difference between None and PCIEC */
         if (drive_fsdir[index] != NULL) {
-            update_fsdir(unit);
+            update_pciec_options(unit);
             g_signal_connect(drive_bus_device[index], "toggled",
                              G_CALLBACK(on_pciec_part_changed), GINT_TO_POINTER(unit));
             g_signal_connect(drive_device_type[index], "changed",
+                             G_CALLBACK(on_pciec_part_changed), GINT_TO_POINTER(unit));
+            g_signal_connect(drive_virtualdev[index], "toggled",
                              G_CALLBACK(on_pciec_part_changed), GINT_TO_POINTER(unit));
         }
     }
