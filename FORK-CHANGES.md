@@ -3413,4 +3413,5 @@ saved in that emulator since. Upstream's file is still only read.
   now 1.8 / 10.4, JiffyDOS 1.5 / 7.2.
 - Not there: parallel cables, and loaders that put their own code into the drive. Use an emulated 1541 for those.
 - Tested with a program that uses the drive in every way the KERNAL offers, on x64sc, x128, x128sc and xplus4 with both
-  KERNALs, JiffyDOS with 100 random starts each, and next to emulated 1541, 1571 and 1581 drives.
+  KERNALs, JiffyDOS with 100 random starts each, and next to emulated 1541, 1571 and 1581 drives. xscpu64 and x64dtv only with
+  their normal KERNAL.
