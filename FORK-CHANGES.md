@@ -3379,3 +3379,17 @@ saved in that emulator since. Upstream's file is still only read.
 - **C64 mode:** both load the Swedish C64 KERNAL (325182-01), whose keyboard tables fit the Finnish C128 KERNAL's own. The
   Swedish and Norwegian machines now get theirs on every board, not only on a C128D/DCR. A C64 KERNAL chosen by the user stays.
 - The settings said "Finish" instead of "Finnish".
+
+## 84. x128sc: what the Z80 writes at 2 MHz also gets into another byte of RAM
+
+- **Measured on a real PAL C128** (`z80.c`): while `$D030` bit 0 is on, RAM seems to be still written to when the Z80
+  already puts out its next address. Which step of the system clock the write ends on decides where the byte goes, too:
+  - one step: an OUT or a write to memory also changes (page of the next address):(low byte of the address written to);
+  - the other step: a write to memory also changes the byte at the next address, mostly the next instruction, which then
+    runs changed. An OUT does nothing there.
+  - Reads are right, and nothing happens at 1 MHz.
+- 22 test programs, all RAM compared afterwards: 19 equal (one of them crashes on both), in two the C128 missed the last
+  try (it does it in 42 to 63 of 63 tries, `x128sc` always), one with code in the Z80's ROM differs.
+- The C128 test disk now gives the result of Xander Mol's flat C128 in the two tests that differed. Not every C128 does
+  it: Xander's C128D didn't, and the C128 of these measurements didn't three days earlier.
+- The log gets a warning the first time. CP/M 3.0 doesn't do such writes and works as before. `x128` is not changed.

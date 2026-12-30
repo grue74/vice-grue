@@ -212,6 +212,23 @@ void z80_clock_stretch(void)
    the Z80 does one more instruction then. In interrupt mode 2 it finds $FF on the
    bus: the vector is at I * 256 + $FF, low byte first. EI holds interrupts off for one instruction.
 
+   While 2 MHz is on, what the Z80 writes can get into another byte of RAM as well.
+   It looks as if RAM is still being written when the address changes to the one the
+   Z80 needs next, N (the bus itself was not measured, only what is in RAM afterwards):
+   - An OUT or a write to memory that ends at an odd T: the byte also goes to the
+     page of N, with the low byte of the address (or port) just written to.
+   - A write to memory that ends at an even T: the byte also goes to N itself. If that
+     is the next instruction, the Z80 executes what it has just written there.
+   - An OUT that ends at an even T, a write followed by T-states without an access (LDI),
+     and reads: nothing.
+   The register or byte that was meant gets it in any case. Seen in 42 to 63 of 63
+   tries, in both RAM banks, and never at 1 MHz; here it always happens. The same C128
+   passed a test program three days earlier that shows this now, and not every C128
+   showed it. When N is in the Z80's ROM, a write to memory that ends at an odd T
+   goes to RAM below $1000, not to $Dxxx as the Z80's own writes there. For an OUT
+   then, two bytes changed that fit no rule ($4948 and $C948 for port $D848, N = $091B):
+   not done here.
+
    Two things measured on the C128 that are not here:
    - A REU transfer started by the Z80 does not stop it. It goes on, and takes the
      bytes of the transfer for its instructions. Here the transfer waits until the
@@ -243,6 +260,16 @@ static CLOCK fast_t = 0;        /* it stops the VIC-II's requests from here */
 static int opcode_fetched = 0;  /* length of the opcode fetch done before the 8502 got the bus */
 static uint8_t opcode_latch = 0;
 static int interrupt_acknowledged = 0;  /* the same for the first machine cycle of an interrupt */
+
+/* The byte that is also written elsewhere at 2 MHz, see above */
+#define STRAY_NONE 0
+#define STRAY_LOW  1            /* to the page of the next address */
+#define STRAY_NEXT 2            /* to the next address */
+
+static int stray = STRAY_NONE;
+static int stray_io = 0;        /* it was an OUT */
+static uint8_t stray_low = 0;
+static uint8_t stray_value = 0;
 
 static void mcycles_clear(void)
 {
@@ -347,11 +374,54 @@ static void mcycle_access(void)
     log_error(LOG_DEFAULT, "Z80: access without a machine cycle, PC $%04x", z80_get_pc());
 }
 
+/* A write in the machine cycle that has just been done */
+static void stray_begin(uint16_t addr, uint8_t value, int io)
+{
+    stray = STRAY_NONE;
+    if (!fast_seen || (mcycle[mcycle_next - 1] & M_LENGTH) != (io ? 4 : 3)) {
+        return;
+    }
+    if (z80_t & 1) {
+        stray = STRAY_LOW;
+    } else if (!io) {
+        stray = STRAY_NEXT;
+    }
+    stray_io = io;
+    stray_low = (uint8_t)addr;
+    stray_value = value;
+}
+
+/* The Z80 goes on with this address */
+static void stray_end(uint16_t next)
+{
+    static int warned = 0;
+    uint16_t addr = (stray == STRAY_LOW) ? (uint16_t)((next & 0xff00) | stray_low) : next;
+    int kind = stray;
+
+    stray = STRAY_NONE;
+    if (kind == STRAY_NONE || addr >= 0xff00) {
+        /* $FFxx: not measured, and the MMU is there */
+        return;
+    }
+    if (!warned) {
+        warned = 1;
+        log_warning(LOG_DEFAULT, "C128: the Z80 writes at 2 MHz, PC $%04x. On a real C128 the byte can get into another place in RAM as well, here $%04x. Use 1 MHz.", z80_get_pc(), addr);
+    }
+    if (kind == STRAY_LOW && next < 0x1000 && z80mem_config < 2) {
+        if (!stray_io) {
+            mem_ram[addr] = stray_value;
+        }
+        return;
+    }
+    (*_z80mem_write_tab_ptr[addr >> 8])(addr, stray_value);
+}
+
 /* The rest of the instruction */
 static void mcycles_finish(void)
 {
     bus_sync_clock();
     while (mcycle_next < mcycle_count && t_done + (mcycle[mcycle_next] & M_LENGTH) <= t_wanted) {
+        stray = STRAY_NONE;
         mcycle_run(mcycle[mcycle_next++] & M_LENGTH);
     }
     if (t_done < t_wanted && mcycle_count == 0) {
@@ -548,6 +618,10 @@ static void instruction_end(void)
 {
     if (!z80_resumed) {
         mcycles_finish();
+        if (dma_request) {
+            stray = STRAY_NONE;     /* the 8502 is next: not measured */
+        }
+        stray_end(z80_get_pc());
     }
 }
 
@@ -586,12 +660,14 @@ static uint32_t fetched_opcode(uint32_t opcode)
     do {                                                                                            \
         uint8_t store_value = (uint8_t)(value);                                                     \
         mcycle_access();                                                                            \
+        stray_end((uint16_t)(addr));                                                                \
+        stray_begin((uint16_t)(addr), store_value, 0);                                              \
         (*_z80mem_write_tab_ptr[(uint16_t)(addr) >> 8])((uint16_t)(addr), store_value);             \
     } while (0)
 #undef IN
 #define IN(addr) (mcycle_access(), (io_read_tab[(addr) >> 8])((uint16_t)(addr)))
 #undef OUT
-#define OUT(addr, value) (mcycle_access(), (io_write_tab[(addr) >> 8])((uint16_t)(addr), (uint8_t)(value)))
+#define OUT(addr, value) (mcycle_access(), stray_begin((uint16_t)(addr), (uint8_t)(value), 1), (io_write_tab[(addr) >> 8])((uint16_t)(addr), (uint8_t)(value)))
 
 #define Z80_INSTRUCTION_START(opcode, mode) instruction_start(opcode, (mode) != INST_NONE)
 #define Z80_INSTRUCTION_END() instruction_end()
