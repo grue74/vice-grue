@@ -263,7 +263,11 @@ static void update_pciec_options(int unit)
         set_option_sensitive(drive_virtualdev[index],
                              !pciec || gtk_toggle_button_get_active(
                                  GTK_TOGGLE_BUTTON(drive_virtualdev[index])));
+        /* these two make it PCIEC: another drive model switches it off */
+        set_option_sensitive(drive_bus_device[index], !pciec);
         if (pciec) {
+            set_option_sensitive(drive_device_type_label[index], FALSE);
+            set_option_sensitive(drive_device_type[index], FALSE);
             /* on_model_changed() does these when the model changes, but PCIEC
              * may be the model already when the dialog opens */
             set_option_sensitive(drive_extend[index], FALSE);
