@@ -7884,7 +7884,7 @@ virtual device #8 to #11 is enabled.
 
 With the file system as its device type (@code{FileSystemDevice8=1}) and no
 drive emulated (@code{Drive8Type=0}) this is what the drive settings call
-``PCIEC (directory)''. On the serial bus such a device also uses the JiffyDOS
+``PC-IEC (directory)''. On the serial bus such a device also uses the JiffyDOS
 protocol if the computer has a JiffyDOS KERNAL, and the fast serial and burst
 protocols of the C128.
 

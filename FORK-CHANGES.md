@@ -3398,14 +3398,14 @@ saved in that emulator since. Upstream's file is still only read.
   the 1541U2+ in the port it varies, and so do some bits of the byte. `x128sc` always takes the page of the next address.
 - The log gets a warning the first time. CP/M 3.0 doesn't do such writes and works as before. `x128` is not changed.
 
-## 85. PCIEC: a folder of the PC as a fast drive (JiffyDOS, C128 burst)
+## 85. PC-IEC: a folder of the PC as a fast drive (JiffyDOS, C128 burst)
 
-- **New drive model "PCIEC (directory)"** in the drive settings (GTK), with the folder below it, for the C64, C128,
+- **New drive model "PC-IEC (directory)"** in the drive settings (GTK), with the folder below it, for the C64, C128,
   SuperCPU, Plus/4 and C64DTV emulators. It is the bus device VICE already had (`BusDevice8`=1, `FileSystemDevice8`=1,
   `Drive8Type`=0, `FSDevice8Dir`): choosing it sets these, choosing another model switches it off. Works as drive 8 to 11.
-  A good setup is a 1541 as drive 8 for disk images and PCIEC as drive 11 for the folder. Settings that do nothing for
-  PCIEC (true drive emulation, read-only, RPM, DOS expansion, CMD-HD, ...) are greyed out while it is chosen, and
-  so are the bus device and its backend: choose another drive model to switch PCIEC off.
+  A good setup is a 1541 as drive 8 for disk images and PC-IEC as drive 11 for the folder. Settings that do nothing for
+  PC-IEC (true drive emulation, read-only, RPM, DOS expansion, CMD-HD, ...) are greyed out while it is chosen, and
+  so are the bus device and its backend: choose another drive model to switch PC-IEC off.
 - **It speaks JiffyDOS** (`serial-iec-device.c`): LOAD, SAVE, and reading and writing byte by byte. Only the computer needs
   a JiffyDOS KERNAL (not included). Written from the timing of the KERNALs, no code from any drive firmware.
 - **It speaks the C128's fast serial protocol and burst LOAD**, with the C128's own KERNAL. Burst commands for sectors get

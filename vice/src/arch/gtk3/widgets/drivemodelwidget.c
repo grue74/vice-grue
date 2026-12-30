@@ -287,7 +287,7 @@ static int get_unit_number(GtkWidget *self)
 
 /** \brief  Can the machine have a directory as a drive on its serial bus?
  *
- * \return  TRUE if the PCIEC entry makes sense
+ * \return  TRUE if the PC-IEC entry makes sense
  */
 static gboolean has_pciec(void)
 {
@@ -410,7 +410,7 @@ static GtkListStore *create_combo_model(GtkWidget *self, gboolean show_all)
     if (has_pciec()) {
         gtk_list_store_append(model, &iter);
         gtk_list_store_set(model, &iter,
-                           COL_NAME, "PCIEC (directory)",
+                           COL_NAME, "PC-IEC (directory)",
                            COL_ID, DRIVE_MODEL_PCIEC,
                            -1);
     }

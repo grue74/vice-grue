@@ -152,7 +152,7 @@ static GtkWidget *drive_device_type_label[NUM_DISK_UNITS];
 /** \brief  Drive fixed-size widgets */
 static GtkWidget *drive_size[NUM_DISK_UNITS];
 
-/** \brief  Host directory labels and widgets of the PCIEC drive model */
+/** \brief  Host directory labels and widgets of the PC-IEC drive model */
 static GtkWidget *drive_fsdir_label[NUM_DISK_UNITS];
 static GtkWidget *drive_fsdir[NUM_DISK_UNITS];
 
@@ -236,9 +236,9 @@ static void set_option_sensitive(GtkWidget *widget, gboolean sensitive)
     }
 }
 
-/** \brief  Enable the options that work with PCIEC or only without it
+/** \brief  Enable the options that work with PC-IEC or only without it
  *
- * PCIEC is a directory, so everything about disks, ROMs and the mechanics of a
+ * PC-IEC is a directory, so everything about disks, ROMs and the mechanics of a
  * drive does nothing there.
  *
  * \param[in]   unit    unit number (8-11)
@@ -259,16 +259,16 @@ static void update_pciec_options(int unit)
         set_option_sensitive(drive_dos[index], !pciec);
         set_option_sensitive(drive_size[index], !pciec);
         set_option_sensitive(drive_hd_image[index], !pciec);
-        /* traps get in the way of PCIEC: can only be switched off there */
+        /* traps get in the way of PC-IEC: can only be switched off there */
         set_option_sensitive(drive_virtualdev[index],
                              !pciec || gtk_toggle_button_get_active(
                                  GTK_TOGGLE_BUTTON(drive_virtualdev[index])));
-        /* these two make it PCIEC: another drive model switches it off */
+        /* these two make it PC-IEC: another drive model switches it off */
         set_option_sensitive(drive_bus_device[index], !pciec);
         if (pciec) {
             set_option_sensitive(drive_device_type_label[index], FALSE);
             set_option_sensitive(drive_device_type[index], FALSE);
-            /* on_model_changed() does these when the model changes, but PCIEC
+            /* on_model_changed() does these when the model changes, but PC-IEC
              * may be the model already when the dialog opens */
             set_option_sensitive(drive_extend[index], FALSE);
             set_option_sensitive(drive_idle[index], FALSE);
@@ -277,7 +277,7 @@ static void update_pciec_options(int unit)
     }
 }
 
-/** \brief  Handler for changes that make a drive PCIEC or not
+/** \brief  Handler for changes that make a drive PC-IEC or not
  *
  * \param[in]   widget  widget that has changed (unused)
  * \param[in]   data    unit number
@@ -301,7 +301,7 @@ static void on_model_changed(GtkWidget *widget, gpointer user_data)
     int unit = GPOINTER_TO_INT(user_data);
     int model = drive_model_widget_value_combo(widget);
 
-    /* PCIEC changes these, too */
+    /* PC-IEC changes these, too */
     if (drive_bus_device[unit - DRIVE_UNIT_MIN] != NULL) {
         vice_gtk3_resource_check_button_sync(drive_bus_device[unit - DRIVE_UNIT_MIN]);
     }
@@ -593,7 +593,7 @@ static void create_vic20_layout(GtkWidget *left_grid,
     /* Right column widgets (none right now) */
 }
 
-/** \brief  Add the host directory for the PCIEC drive model
+/** \brief  Add the host directory for the PC-IEC drive model
  *
  * \param[in]   grid    grid of the left column
  * \param[in]   row     row in \a grid
@@ -605,7 +605,7 @@ static int add_fsdir_widget(GtkWidget *grid, int row, int unit)
 {
     int index = unit - DRIVE_UNIT_MIN;
 
-    drive_fsdir_label[index] = create_left_aligned_label("PCIEC directory");
+    drive_fsdir_label[index] = create_left_aligned_label("PC-IEC directory");
     drive_fsdir[index] = drive_fsdir_widget_create(unit);
     gtk_widget_set_margin_top(drive_fsdir_label[index], 8);
     gtk_widget_set_margin_top(drive_fsdir[index], 8);
@@ -1006,7 +1006,7 @@ GtkWidget *settings_drive_widget_create(GtkWidget *parent)
         gtk_widget_set_sensitive(drive_device_type_label[index], iecdev | virtdev);
         gtk_widget_set_sensitive(drive_device_type[index], iecdev | virtdev);
 
-        /* the bus device and its backend make the difference between None and PCIEC */
+        /* the bus device and its backend make the difference between None and PC-IEC */
         if (drive_fsdir[index] != NULL) {
             update_pciec_options(unit);
             g_signal_connect(drive_bus_device[index], "toggled",
