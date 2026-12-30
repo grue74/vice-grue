@@ -17,6 +17,10 @@
  * $VICERES FSDevice9HideCBMFiles   -vsid
  * $VICERES FSDevice10HideCBMFiles  -vsid
  * $VICERES FSDevice11HideCBMFiles  -vsid
+ * $VICERES FSDevice8HidePRG         -vsid
+ * $VICERES FSDevice9HidePRG         -vsid
+ * $VICERES FSDevice10HidePRG        -vsid
+ * $VICERES FSDevice11HidePRG        -vsid
  * $VICERES FSDevice8Dir            -vsid
  * $VICERES FSDevice9Dir            -vsid
  * $VICERES FSDevice10Dir           -vsid
@@ -110,6 +114,27 @@ static GtkWidget *create_fsdir_entry_widget(int unit)
 }
 
 
+/** \brief  Create check button to hide the .prg of file names
+ *
+ * \param[in]   unit    unit number (8-11)
+ *
+ * \return  GtkCheckButton
+ */
+static GtkWidget *create_hide_prg_widget(int unit)
+{
+    GtkWidget *check;
+
+    check = vice_gtk3_resource_check_button_new_sprintf(
+            "FSDevice%dHidePRG",
+            "Hide .prg in file names",
+            unit);
+    gtk_widget_set_tooltip_text(check,
+                                "GAME.PRG is listed as GAME and can be loaded"
+                                " with either name");
+    return check;
+}
+
+
 /** \brief  Create widget to select the host directory of \a unit
  *
  * \param[in]   unit    unit number (8-11)
@@ -128,6 +153,7 @@ GtkWidget *drive_fsdir_widget_create(int unit)
                               (gpointer)entry);
     gtk_grid_attach(GTK_GRID(grid), entry,  0, 0, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), browse, 1, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), create_hide_prg_widget(unit), 0, 1, 2, 1);
     gtk_widget_show_all(grid);
     return grid;
 }
@@ -168,6 +194,8 @@ static GtkWidget *create_p00_widget(int unit)
             "Only show P00 files",
             unit);
     gtk_grid_attach(GTK_GRID(grid), p00_only, 0, 2, 1, 1);
+
+    gtk_grid_attach(GTK_GRID(grid), create_hide_prg_widget(unit), 0, 3, 1, 1);
 
     gtk_widget_show_all(grid);
     return grid;

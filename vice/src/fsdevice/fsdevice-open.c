@@ -279,9 +279,17 @@ static int fsdevice_open_file(vdrive_t *vdrive, unsigned int secondary,
             fileio_command = FILEIO_COMMAND_WRITE;
         }
 
-        finfo = fileio_open(rname, fsdevice_get_path(vdrive->unit), format,
+        /* the file may be there with a hidden .prg */
+        newrname = NULL;
+        if (format == FILEIO_FORMAT_RAW && fsdevice_hide_prg_enabled[vdrive->unit - 8]) {
+            newrname = fsdevice_expand_shortname(vdrive, rname);
+        }
+
+        finfo = fileio_open(newrname != NULL ? newrname : rname,
+                            fsdevice_get_path(vdrive->unit), format,
                             fileio_command, bufinfo[secondary].type,
                             &bufinfo[secondary].reclen);
+        lib_free(newrname);
 
         if (finfo != NULL) {
             bufinfo[secondary].fileio_info = finfo;
@@ -359,6 +367,20 @@ static int fsdevice_open_file(vdrive_t *vdrive, unsigned int secondary,
     finfo = fileio_open(newrname, fsdevice_get_path(vdrive->unit), format,
                         fileio_command, bufinfo[secondary].type,
                         &bufinfo[secondary].reclen);
+
+    if (finfo == NULL && fsdevice_hide_prg_enabled[vdrive->unit - 8]
+        && cbmdos_parse_wildcard_check(rname, (unsigned int)strlen(rname)) > 0) {
+        /* the pattern may match the name without its .prg */
+        char *match = fsdevice_expand_wildcard(vdrive, rname);
+
+        if (match != NULL) {
+            lib_free(newrname);
+            newrname = match;
+            finfo = fileio_open(newrname, fsdevice_get_path(vdrive->unit), format,
+                                fileio_command, bufinfo[secondary].type,
+                                &bufinfo[secondary].reclen);
+        }
+    }
 
     /* If this turns out to be an existing REL file that was opened without
        specifying the mode, we need to re-open it so the underlying file

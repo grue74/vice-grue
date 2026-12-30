@@ -251,7 +251,7 @@ Audio (reSIDfp):
 
 Features:
 - HardSID USB: HardSID 4U / UPlay / Uno played directly over USB, no vendor driver (by Max Vilkki).
-- PCIEC: a folder of the PC as a fast drive. Drive model "PCIEC (directory)", speaks JiffyDOS and, on the C128, burst with the normal KERNAL: 15 KB in under 2 seconds.
+- PCIEC: a folder of the PC as a fast drive. Drive model "PCIEC (directory)", speaks JiffyDOS and, on the C128, burst with the normal KERNAL: 15 KB in under 2 seconds. `GAME.PRG` is found as `GAME`, too (can be switched off).
 - Ultimate 64 style CPU turbo, 1-48 MHz, in x64sc and x64 (U64 registers); tick box and light on the status bar.
 - Ultimate Command Interface (UCI) emulation: DOS, TCP/UDP network, control targets (netsid runs); its own settings page.
 - Sound is kept in warp mode when recording, so netsid captures are complete.

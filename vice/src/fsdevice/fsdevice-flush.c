@@ -222,7 +222,7 @@ static int fsdevice_flush_rmdir(vdrive_t *vdrive, char *arg)
 static int fsdevice_flush_rename(vdrive_t *vdrive, char *realarg)
 {
     unsigned int dnr = vdrive->unit - DRIVE_UNIT_MIN;
-    char *src, *dest, *tmp, *realsrc;
+    char *src, *dest, *tmp, *realsrc, *realdest;
     unsigned int format = 0, rc;
 
     DBG(("fsdevice_flush_rename '%s'\n", realarg));
@@ -258,9 +258,46 @@ static int fsdevice_flush_rename(vdrive_t *vdrive, char *realarg)
     fsdevice_limit_createnamelength(vdrive, dest);
 
     DBG(("fsdevice_flush_rename '%s' to '%s'\n", realsrc, dest));
-    rc = fileio_rename(realsrc, dest, fsdevice_get_path(vdrive->unit), format);
+    realdest = lib_strdup(dest);
+    if (fsdevice_hide_prg_enabled[vdrive->unit - DRIVE_UNIT_MIN]) {
+        char *found = fsdevice_expand_shortname(vdrive, dest);
+
+        /* GAME=GAME.PRG is allowed, to take the .prg away */
+        if (found != NULL && strcmp(found, dest)
+            && !(realsrc != NULL && !strcmp(found, realsrc) && fsdevice_has_prg(src))) {
+            /* it is there, with a hidden .prg */
+            lib_free(found);
+            lib_free(realsrc);
+            lib_free(realdest);
+            return CBMDOS_IPE_FILE_EXISTS;
+        }
+        lib_free(found);
+
+        if (realsrc != NULL && fsdevice_has_prg(realsrc) && !fsdevice_has_prg(src)
+            && !fsdevice_has_prg(dest)) {
+            /* keep what the C64 doesn't see */
+            char *full;
+
+            lib_free(realdest);
+            realdest = util_concat(dest, realsrc + strlen(realsrc) - 4, NULL);
+
+            full = util_concat(fsdevice_get_path(vdrive->unit), ARCHDEP_DIR_SEP_STR, dest, NULL);
+            charset_petconvstring((uint8_t *)full + strlen(fsdevice_get_path(vdrive->unit)) + 1,
+                                  CONVERT_TO_ASCII);
+            if (archdep_file_exists(full)) {
+                lib_free(full);
+                lib_free(realsrc);
+                lib_free(realdest);
+                return CBMDOS_IPE_FILE_EXISTS;
+            }
+            lib_free(full);
+        }
+    }
+
+    rc = fileio_rename(realsrc, realdest, fsdevice_get_path(vdrive->unit), format);
 
     lib_free(realsrc);
+    lib_free(realdest);
 
     switch (rc) {
         case FILEIO_FILE_NOT_FOUND:

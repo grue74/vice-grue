@@ -183,6 +183,21 @@ static UI_MENU_CALLBACK(set_hide_p00_files_callback)
     return NULL;
 }
 
+static UI_MENU_CALLBACK(set_hide_prg_callback)
+{
+    int drive;
+    int hide_prg;
+
+    drive = vice_ptr_to_int(param);
+    resources_get_int_sprintf("FSDevice%iHidePRG", &hide_prg, drive);
+    if (activated) {
+        resources_set_int_sprintf("FSDevice%iHidePRG", !hide_prg, drive);
+    } else if (hide_prg) {
+        return sdl_menu_text_tick;
+    }
+    return NULL;
+}
+
 static UI_MENU_CALLBACK(set_write_p00_files_callback)
 {
     int drive;
@@ -930,6 +945,11 @@ DRIVE_TYPE_MENU(11)
         {   .string   = "Hide non-P00 files",                 \
             .type     = MENU_ENTRY_OTHER_TOGGLE,              \
             .callback = set_hide_p00_files_callback,          \
+            .data     = (ui_callback_data_t)x                 \
+        },                                                    \
+        {   .string   = "Hide .prg in file names",            \
+            .type     = MENU_ENTRY_OTHER_TOGGLE,              \
+            .callback = set_hide_prg_callback,                \
             .data     = (ui_callback_data_t)x                 \
         },                                                    \
         SDL_MENU_LIST_END                                     \

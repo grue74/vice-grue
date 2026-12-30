@@ -39,6 +39,7 @@
 int fsdevice_convert_p00_enabled[4];
 int fsdevice_save_p00_enabled[4];
 int fsdevice_hide_cbm_files_enabled[4];
+int fsdevice_hide_prg_enabled[4];
 char *fsdevice_dir[4] = { NULL, NULL, NULL, NULL };
 int fsdevice_allow_long_names;
 int fsdevice_overwrite_existing_files;
@@ -71,6 +72,13 @@ static int set_fsdevice_hide_cbm_files(int val, void *param)
     }
 
     fsdevice_hide_cbm_files_enabled[vice_ptr_to_int(param) - 8] = val ? 1 : 0;
+    return 0;
+}
+
+static int set_fsdevice_hide_prg(int val, void *param)
+{
+    fsdevice_hide_prg_enabled[vice_ptr_to_int(param) - 8] = val ? 1 : 0;
+
     return 0;
 }
 
@@ -137,6 +145,18 @@ static const resource_int_t resources_int[] = {
     { "FSDevice11HideCBMFiles", 0, RES_EVENT_NO, NULL,
       &fsdevice_hide_cbm_files_enabled[3],
       set_fsdevice_hide_cbm_files, (void *)11 },
+    { "FSDevice8HidePRG", 1, RES_EVENT_NO, NULL,
+      &fsdevice_hide_prg_enabled[0],
+      set_fsdevice_hide_prg, (void *)8 },
+    { "FSDevice9HidePRG", 1, RES_EVENT_NO, NULL,
+      &fsdevice_hide_prg_enabled[1],
+      set_fsdevice_hide_prg, (void *)9 },
+    { "FSDevice10HidePRG", 1, RES_EVENT_NO, NULL,
+      &fsdevice_hide_prg_enabled[2],
+      set_fsdevice_hide_prg, (void *)10 },
+    { "FSDevice11HidePRG", 1, RES_EVENT_NO, NULL,
+      &fsdevice_hide_prg_enabled[3],
+      set_fsdevice_hide_prg, (void *)11 },
     { "FSDeviceLongNames", 0, RES_EVENT_NO, NULL,
       &fsdevice_allow_long_names,
       set_fsdevice_allow_long_names, NULL },

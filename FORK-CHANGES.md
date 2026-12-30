@@ -3409,6 +3409,10 @@ saved in that emulator since. Upstream's file is still only read.
 - **It speaks the C128's fast serial protocol and burst LOAD**, with the C128's own KERNAL. Burst commands for sectors get
   an error, as a folder has none.
 - Without either of them the normal serial protocol is used, unchanged.
+- **The `.prg` at the end of file names is hidden** ("Hide .prg in file names", `FSDevice8HidePRG`, `-fs8hideprg`, also for
+  9 to 11, default on, for every folder used as a drive): `game.prg` is listed as `GAME` and found as `GAME` and as
+  `GAME.PRG`, also with `*` and `?`, for rename and scratch, and when a program saves over it. If there is a file `game`
+  as well, both show their full names. SAVE makes new files without `.prg`, as before.
 - 15 KB with LOAD / SAVE, in seconds: C64 normal 20.7 / 17.2, JiffyDOS 1.5 / 5.0; C128 normal KERNAL before 23.4 / 20.4,
   now 1.8 / 10.4, JiffyDOS 1.5 / 7.2.
 - Not there: parallel cables, and loaders that put their own code into the drive. Use an emulated 1541 for those.

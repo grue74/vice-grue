@@ -7933,6 +7933,19 @@ Booleans specifying whether the drives should create P00 files instead of plain 
 Booleans specifying whether non-P00 files should be invisible for drives 8, 9, 10 and 11 respectively
 (all emulators except vsid).
 
+@vindex FSDevice8HidePRG
+@vindex FSDevice9HidePRG
+@vindex FSDevice10HidePRG
+@vindex FSDevice11HidePRG
+@item FSDevice8HidePRG
+@itemx FSDevice9HidePRG
+@itemx FSDevice10HidePRG
+@itemx FSDevice11HidePRG
+Booleans specifying whether the @file{.prg} at the end of file names is hidden for drives 8, 9, 10 and 11
+respectively. @file{game.prg} is then listed as GAME, and found with either name. If there is a file
+@file{game} as well, both keep their full names. Default: on
+(all emulators except vsid).
+
 @vindex FSDevice8Dir
 @vindex FSDevice9Dir
 @vindex FSDevice10Dir
@@ -8095,6 +8108,34 @@ Enable/disable hiding of CBM files for drive 10
 @itemx +fs11hidecbm
 Enable/disable hiding of CBM files for drive 11
 (@code{FSDevice11HideCBMFiles=1}, @code{FSDevice11HideCBMFiles=0})
+(all emulators except vsid).
+
+@findex -fs8hideprg, +fs8hideprg
+@item -fs8hideprg
+@itemx +fs8hideprg
+Hide or show @file{.prg} at the end of file names on drive 8
+(@code{FSDevice8HidePRG=1}, @code{FSDevice8HidePRG=0})
+(all emulators except vsid).
+
+@findex -fs9hideprg, +fs9hideprg
+@item -fs9hideprg
+@itemx +fs9hideprg
+Hide or show @file{.prg} at the end of file names on drive 9
+(@code{FSDevice9HidePRG=1}, @code{FSDevice9HidePRG=0})
+(all emulators except vsid).
+
+@findex -fs10hideprg, +fs10hideprg
+@item -fs10hideprg
+@itemx +fs10hideprg
+Hide or show @file{.prg} at the end of file names on drive 10
+(@code{FSDevice10HidePRG=1}, @code{FSDevice10HidePRG=0})
+(all emulators except vsid).
+
+@findex -fs11hideprg, +fs11hideprg
+@item -fs11hideprg
+@itemx +fs11hideprg
+Hide or show @file{.prg} at the end of file names on drive 11
+(@code{FSDevice11HidePRG=1}, @code{FSDevice11HidePRG=0})
 (all emulators except vsid).
 
 @findex -fslongnames, +fslongnames

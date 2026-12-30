@@ -37,5 +37,9 @@ int fsdevice_limit_namelength_ascii(vdrive_t *vdrive, char *name);
 
 char *fsdevice_expand_shortname(vdrive_t *vdrive, char *name);
 char *fsdevice_expand_shortname_ascii(vdrive_t *vdrive, char *name);
+char *fsdevice_expand_wildcard(vdrive_t *vdrive, const char *name);
+
+int fsdevice_has_prg(const char *name);
+int fsdevice_hide_prg(vdrive_t *vdrive, const char *path, char *name);
 
 #endif

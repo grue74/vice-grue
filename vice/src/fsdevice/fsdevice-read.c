@@ -431,6 +431,14 @@ static void command_directory_get(vdrive_t *vdrive, bufinfo_t *bufinfo,
 
         bufinfo->type = finfo->type;
 
+        if (finfo->format == FILEIO_FORMAT_RAW) {
+            strcpy(buf, direntry);
+            if (fsdevice_hide_prg(vdrive, bufinfo->dir, buf)) {
+                finfo->name[strlen(buf)] = '\0';
+                finfo->length = (unsigned int)strlen(buf);
+            }
+        }
+
         if (bufinfo->dirmask[0] == '\0') {
             break;
         }
