@@ -229,6 +229,10 @@ void z80_clock_stretch(void)
    then, two bytes changed that fit no rule ($4948 and $C948 for port $D848, N = $091B):
    not done here.
 
+   With an empty cartridge port the C128 does it, too. For the odd T, the page is often
+   a mix of the old and the new address ($52 for $56, $70 for $64), and with a cartridge
+   it varies, as do some bits of the byte. Here it is always the page of N.
+
    Two things measured on the C128 that are not here:
    - A REU transfer started by the Z80 does not stop it. It goes on, and takes the
      bytes of the transfer for its instructions. Here the transfer waits until the

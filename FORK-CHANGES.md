@@ -3392,4 +3392,8 @@ saved in that emulator since. Upstream's file is still only read.
   try (it does it in 42 to 63 of 63 tries, `x128sc` always), one with code in the Z80's ROM differs.
 - The C128 test disk now gives the result of Xander Mol's flat C128 in the two tests that differed. Not every C128 does
   it: Xander's C128D didn't, and the C128 of these measurements didn't three days earlier.
+- Measured again with the cartridge port empty (the 1541U2+ only as a drive on the serial bus): the C128 does it then,
+  too. The changed next instruction is always as here. The page in the first case is not: it is often a mix of the old
+  and the new address ($52 for $56, $58 for $5C, $70 for $64, $7A for $76), the same each time with an empty port. With
+  the 1541U2+ in the port it varies, and so do some bits of the byte. `x128sc` always takes the page of the next address.
 - The log gets a warning the first time. CP/M 3.0 doesn't do such writes and works as before. `x128` is not changed.
