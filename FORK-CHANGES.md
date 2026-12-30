@@ -3397,3 +3397,20 @@ saved in that emulator since. Upstream's file is still only read.
   and the new address ($52 for $56, $58 for $5C, $70 for $64, $7A for $76), the same each time with an empty port. With
   the 1541U2+ in the port it varies, and so do some bits of the byte. `x128sc` always takes the page of the next address.
 - The log gets a warning the first time. CP/M 3.0 doesn't do such writes and works as before. `x128` is not changed.
+
+## 85. PCIEC: a folder of the PC as a fast drive (JiffyDOS, C128 burst)
+
+- **New drive model "PCIEC (directory)"** in the drive settings (GTK), with the folder below it, for the C64, C128,
+  SuperCPU, Plus/4 and C64DTV emulators. It is the bus device VICE already had (`BusDevice8`=1, `FileSystemDevice8`=1,
+  `Drive8Type`=0, `FSDevice8Dir`): choosing it sets these, choosing another model switches it off. Works as drive 8 to 11.
+  A good setup is a 1541 as drive 8 for disk images and PCIEC as drive 11 for the folder.
+- **It speaks JiffyDOS** (`serial-iec-device.c`): LOAD, SAVE, and reading and writing byte by byte. Only the computer needs
+  a JiffyDOS KERNAL (not included). Written from the timing of the KERNALs, no code from any drive firmware.
+- **It speaks the C128's fast serial protocol and burst LOAD**, with the C128's own KERNAL. Burst commands for sectors get
+  an error, as a folder has none.
+- Without either of them the normal serial protocol is used, unchanged.
+- 15 KB with LOAD / SAVE, in seconds: C64 normal 20.7 / 17.2, JiffyDOS 1.5 / 5.0; C128 normal KERNAL before 23.4 / 20.4,
+  now 1.8 / 10.4, JiffyDOS 1.5 / 7.2.
+- Not there: parallel cables, and loaders that put their own code into the drive. Use an emulated 1541 for those.
+- Tested with a program that uses the drive in every way the KERNAL offers, on x64sc, x128, x128sc and xplus4 with both
+  KERNALs, JiffyDOS with 100 random starts each, and next to emulated 1541, 1571 and 1581 drives.

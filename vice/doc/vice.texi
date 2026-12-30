@@ -7882,6 +7882,12 @@ Note that, by default, all drives create P00 files on save.
 Booleans that specify whether IEC or IEEE-488 (bus) device emulation for
 virtual device #8 to #11 is enabled.
 
+With the file system as its device type (@code{FileSystemDevice8=1}) and no
+drive emulated (@code{Drive8Type=0}) this is what the drive settings call
+``PCIEC (directory)''. On the serial bus such a device also uses the JiffyDOS
+protocol if the computer has a JiffyDOS KERNAL, and the fast serial and burst
+protocols of the C128.
+
 @vindex FileSystemDevice8
 @vindex FileSystemDevice9
 @vindex FileSystemDevice10
