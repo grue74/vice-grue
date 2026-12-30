@@ -33,6 +33,13 @@
 #include <gtk/gtk.h>
 
 
+/** \brief  Entry of the combo box for a directory of the host as a drive
+ *
+ * Not a drive type: it stands for drive type None with the bus device on and
+ * the file system as its backend.
+ */
+#define DRIVE_MODEL_PCIEC   (-2)
+
 GtkWidget * drive_model_widget_create(int unit);
 void        drive_model_widget_update(GtkWidget *widget);
 

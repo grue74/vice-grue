@@ -36,10 +36,12 @@
 #include <gtk/gtk.h>
 
 #include "vice_gtk3.h"
+#include "attach.h"
 #include "drive-check.h"
 #include "drive.h"
 #include "driveparallelcablewidget.h"
 #include "drivewidgethelpers.h"
+#include "machine.h"
 #include "machine-drive.h"
 #include "resources.h"
 
@@ -283,11 +285,32 @@ static int get_unit_number(GtkWidget *self)
 }
 
 
+/** \brief  Can the machine have a directory as a drive on its serial bus?
+ *
+ * \return  TRUE if the PCIEC entry makes sense
+ */
+static gboolean has_pciec(void)
+{
+    switch (machine_class) {
+        case VICE_MACHINE_C64:      /* fall through */
+        case VICE_MACHINE_C64SC:    /* fall through */
+        case VICE_MACHINE_SCPU64:   /* fall through */
+        case VICE_MACHINE_C128:     /* fall through */
+        case VICE_MACHINE_PLUS4:    /* fall through */
+        case VICE_MACHINE_C64DTV:
+            return TRUE;
+        default:
+            /* xvic has no bus devices, the others have no serial bus */
+            return FALSE;
+    }
+}
+
+
 /** \brief  Get drive type (called model in the UI)
  *
  * \param[in]   self    combo box
  *
- * \return  drive type
+ * \return  drive type or DRIVE_MODEL_PCIEC
  */
 static int get_drive_type(GtkWidget *self)
 {
@@ -296,6 +319,16 @@ static int get_drive_type(GtkWidget *self)
 
     unit = get_unit_number(self);
     resources_get_int_sprintf("Drive%dType", &type, unit);
+    if (type == DRIVE_TYPE_NONE && has_pciec()) {
+        int bus = 0;
+        int backend = 0;
+
+        resources_get_int_sprintf("BusDevice%d", &bus, unit);
+        resources_get_int_sprintf("FileSystemDevice%d", &backend, unit);
+        if (bus && backend == ATTACH_DEVICE_FS) {
+            return DRIVE_MODEL_PCIEC;
+        }
+    }
     return type;
 }
 
@@ -317,10 +350,22 @@ static void on_combo_changed(GtkWidget *self, gpointer data)
     if (combo_val != resource_val) {
         void (*callback)(GtkWidget *, gpointer);
 
-        if (resources_set_int_sprintf("Drive%dType", combo_val, unit) < 0) {
+        int type = (combo_val == DRIVE_MODEL_PCIEC) ? DRIVE_TYPE_NONE : combo_val;
+
+        if (resource_val == DRIVE_MODEL_PCIEC) {
+            /* the bus device would keep the new drive off the bus */
+            resources_set_int_sprintf("BusDevice%d", 0, unit);
+        }
+        if (resources_set_int_sprintf("Drive%dType", type, unit) < 0) {
             /* TODO: flip combo back to previous value? */
             debug_gtk3("Failed to set resource Drive%dType to %d.", unit, combo_val);
             return;
+        }
+        if (combo_val == DRIVE_MODEL_PCIEC) {
+            /* over the bus, not with traps: that is what JiffyDOS needs */
+            resources_set_int_sprintf("TrapDevice%d", 0, unit);
+            resources_set_int_sprintf("FileSystemDevice%d", ATTACH_DEVICE_FS, unit);
+            resources_set_int_sprintf("BusDevice%d", 1, unit);
         }
 
         callback = g_object_get_data(G_OBJECT(self), "CallbackFunc");
@@ -361,6 +406,13 @@ static GtkListStore *create_combo_model(GtkWidget *self, gboolean show_all)
                                COL_ID, list[i].id,
                                -1);
         }
+    }
+    if (has_pciec()) {
+        gtk_list_store_append(model, &iter);
+        gtk_list_store_set(model, &iter,
+                           COL_NAME, "PCIEC (directory)",
+                           COL_ID, DRIVE_MODEL_PCIEC,
+                           -1);
     }
     return model;
 }

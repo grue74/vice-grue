@@ -72,6 +72,7 @@
 #include "drive.h"
 #include "drivedoswidget.h"
 #include "driveextendpolicywidget.h"
+#include "drivefsdevicewidget.h"
 #include "drivefixedsizewidget.h"
 #include "driveidlemethodwidget.h"
 #include "drivemodelwidget.h"
@@ -151,6 +152,10 @@ static GtkWidget *drive_device_type_label[NUM_DISK_UNITS];
 /** \brief  Drive fixed-size widgets */
 static GtkWidget *drive_size[NUM_DISK_UNITS];
 
+/** \brief  Host directory labels and widgets of the PCIEC drive model */
+static GtkWidget *drive_fsdir_label[NUM_DISK_UNITS];
+static GtkWidget *drive_fsdir[NUM_DISK_UNITS];
+
 /** \brief  CMD HD image widgets */
 static GtkWidget *drive_hd_image[NUM_DISK_UNITS];
 
@@ -219,6 +224,35 @@ static void ieee_callback(GtkWidget *widget, int unit)
     }
 }
 
+/** \brief  Enable the host directory only for the PCIEC drive model
+ *
+ * \param[in]   unit    unit number (8-11)
+ */
+static void update_fsdir(int unit)
+{
+    int index = unit - DRIVE_UNIT_MIN;
+
+    if (drive_fsdir[index] != NULL) {
+        gboolean pciec = drive_model_widget_value_combo(drive_model[index]) == DRIVE_MODEL_PCIEC;
+
+        gtk_widget_set_sensitive(drive_fsdir_label[index], pciec);
+        gtk_widget_set_sensitive(drive_fsdir[index], pciec);
+    }
+}
+
+/** \brief  Handler for changes that make a drive PCIEC or not
+ *
+ * \param[in]   widget  widget that has changed (unused)
+ * \param[in]   data    unit number
+ */
+static void on_pciec_part_changed(GtkWidget *widget, gpointer data)
+{
+    int unit = GPOINTER_TO_INT(data);
+
+    drive_model_widget_sync_combo(drive_model[unit - DRIVE_UNIT_MIN]);
+    update_fsdir(unit);
+}
+
 /** \brief  Extra event handler for the drive model changes
  *
  * \param[in]   widget      drive type radio button
@@ -229,6 +263,21 @@ static void on_model_changed(GtkWidget *widget, gpointer user_data)
     GtkWidget *option;
     int unit = GPOINTER_TO_INT(user_data);
     int model = drive_model_widget_value_combo(widget);
+
+    update_fsdir(unit);
+    /* PCIEC changes these, too */
+    if (drive_bus_device[unit - DRIVE_UNIT_MIN] != NULL) {
+        vice_gtk3_resource_check_button_sync(drive_bus_device[unit - DRIVE_UNIT_MIN]);
+    }
+    if (drive_virtualdev[unit - DRIVE_UNIT_MIN] != NULL) {
+        vice_gtk3_resource_check_button_sync(drive_virtualdev[unit - DRIVE_UNIT_MIN]);
+    }
+    if (drive_device_type[unit - DRIVE_UNIT_MIN] != NULL) {
+        vice_gtk3_resource_combo_int_sync(drive_device_type[unit - DRIVE_UNIT_MIN]);
+    }
+    if (model == DRIVE_MODEL_PCIEC) {
+        model = DRIVE_TYPE_NONE;
+    }
 
     option = drive_read_only[unit - DRIVE_UNIT_MIN][1];
     if (option != NULL) {
@@ -507,6 +556,27 @@ static void create_vic20_layout(GtkWidget *left_grid,
     /* Right column widgets (none right now) */
 }
 
+/** \brief  Add the host directory for the PCIEC drive model
+ *
+ * \param[in]   grid    grid of the left column
+ * \param[in]   row     row in \a grid
+ * \param[in]   unit    unit number (8-11)
+ *
+ * \return  next row in \a grid
+ */
+static int add_fsdir_widget(GtkWidget *grid, int row, int unit)
+{
+    int index = unit - DRIVE_UNIT_MIN;
+
+    drive_fsdir_label[index] = create_left_aligned_label("PCIEC directory");
+    drive_fsdir[index] = drive_fsdir_widget_create(unit);
+    gtk_widget_set_margin_top(drive_fsdir_label[index], 8);
+    gtk_widget_set_margin_top(drive_fsdir[index], 8);
+    gtk_grid_attach(GTK_GRID(grid), drive_fsdir_label[index], 0, row, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), drive_fsdir[index],       1, row, 1, 1);
+    return row + 1;
+}
+
 /** \brief  Create layout for x64, x64sc, xscpu64 and x128
  *
  * \param[in]   left_grid   grid of the left column
@@ -539,6 +609,8 @@ static void create_c64_layout(GtkWidget *left_grid,
     gtk_grid_attach(GTK_GRID(left_grid), drive_device_type_label[index], 0, left_row, 1, 1);
     gtk_grid_attach(GTK_GRID(left_grid), drive_device_type[index],       1, left_row, 1, 1);
     left_row++;
+
+    left_row = add_fsdir_widget(left_grid, left_row, unit);
 
     /* Fixed HD size */
     label = create_left_aligned_label("CMD-HD size");
@@ -617,6 +689,8 @@ static void create_plus4_layout(GtkWidget *left_grid,
     gtk_grid_attach(GTK_GRID(left_grid), drive_device_type_label[index], 0, left_row, 1, 1);
     gtk_grid_attach(GTK_GRID(left_grid), drive_device_type[index],       1, left_row, 1, 1);
     left_row++;
+
+    left_row = add_fsdir_widget(left_grid, left_row, unit);
 
     /* Drive RAM */
     drive_ram[index] = drive_ram_widget_create(unit);
@@ -894,6 +968,15 @@ GtkWidget *settings_drive_widget_create(GtkWidget *parent)
          */
         gtk_widget_set_sensitive(drive_device_type_label[index], iecdev | virtdev);
         gtk_widget_set_sensitive(drive_device_type[index], iecdev | virtdev);
+
+        /* the bus device and its backend make the difference between None and PCIEC */
+        if (drive_fsdir[index] != NULL) {
+            update_fsdir(unit);
+            g_signal_connect(drive_bus_device[index], "toggled",
+                             G_CALLBACK(on_pciec_part_changed), GINT_TO_POINTER(unit));
+            g_signal_connect(drive_device_type[index], "changed",
+                             G_CALLBACK(on_pciec_part_changed), GINT_TO_POINTER(unit));
+        }
     }
 
     mainlock_release();

@@ -31,5 +31,6 @@
 #include <gtk/gtk.h>
 
 GtkWidget *drive_fsdevice_widget_create(int unit);
+GtkWidget *drive_fsdir_widget_create(int unit);
 
 #endif

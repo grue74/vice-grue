@@ -110,6 +110,29 @@ static GtkWidget *create_fsdir_entry_widget(int unit)
 }
 
 
+/** \brief  Create widget to select the host directory of \a unit
+ *
+ * \param[in]   unit    unit number (8-11)
+ *
+ * \return  GtkGrid
+ */
+GtkWidget *drive_fsdir_widget_create(int unit)
+{
+    GtkWidget *grid   = vice_gtk3_grid_new_spaced(8, 0);
+    GtkWidget *entry  = create_fsdir_entry_widget(unit);
+    GtkWidget *browse = gtk_button_new_with_label("Browse ...");
+
+    g_signal_connect_unlocked(browse,
+                              "clicked",
+                              G_CALLBACK(on_fsdir_browse_clicked),
+                              (gpointer)entry);
+    gtk_grid_attach(GTK_GRID(grid), entry,  0, 0, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), browse, 1, 0, 1, 1);
+    gtk_widget_show_all(grid);
+    return grid;
+}
+
+
 /** \brief  Create widget to control P00-settings
  *
  * \param[in]   unit    unit number (8-11)
