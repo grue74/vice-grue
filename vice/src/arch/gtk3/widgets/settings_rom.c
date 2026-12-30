@@ -166,7 +166,7 @@ static const machine_rom_t machine_rom_list[] = {
     { "Kernal",                 "KernalName" },
     /* C128 kernals in UI description order */
     { "International kernal",   "KernalIntName" },
-    { "Finish kernal",          "KernalFIName" },
+    { "Finnish kernal",         "KernalFIName" },
     { "French kernal",          "KernalFRName" },
     { "German kernal",          "KernalDEName" },
     { "Italian kernal",         "KernalITName" },
@@ -191,7 +191,7 @@ static const machine_rom_t machine_rom_list[] = {
     /* C64, C64DTV, VIC20, PET, CBM II */
     { "Chargen",                "ChargenName" },
     { "International chargen",  "ChargenIntName" },     /* C128 */
-    { "Finish chargen",         "ChargenFIName" },      /* C128 */
+    { "Finnish chargen",        "ChargenFIName" },      /* C128 */
     { "French chargen",         "ChargenFRName" },      /* C128 */
     { "German chargen",         "ChargenDEName" },      /* C128 */
     { "Italian chargen",        "ChargenITName" },      /* C128 */
