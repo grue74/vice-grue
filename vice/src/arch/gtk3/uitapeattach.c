@@ -65,14 +65,6 @@ static ui_file_filter_t filters[] = {
 static GtkWidget *preview_widget = NULL;
 
 
-/** \brief  Last directory used
- *
- * When a tape is attached, this is set to the directory of that file. Since
- * it's heap-allocated by Gtk3, it must be freed with a call to
- * ui_tape_attach_shutdown() on emulator shutdown.
- */
-static gchar *last_dir = NULL;
-
 /** \brief  Last filename used */
 static gchar *last_file = NULL;
 
@@ -134,7 +126,7 @@ static void do_autostart(GtkWidget *widget, int port, int index, int autostart)
 #if 0
     debug_gtk3("Got port %d, index %d, autostart %d.", port, index, autostart);
 #endif
-    lastdir_update(widget, &last_dir, &last_file);
+    lastdir_remember(widget, LASTDIR_MEDIA, &last_file);
     filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(widget));
     filename_locale = file_chooser_convert_to_locale(filename);
     if (autostart_tape(
@@ -164,7 +156,7 @@ static void do_attach(GtkWidget *widget, int port)
     gchar *filename;
     gchar *filename_locale;
 
-    lastdir_update(widget, &last_dir, &last_file);
+    lastdir_remember(widget, LASTDIR_MEDIA, &last_file);
     filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(widget));
     /* ui_message("Opening file '%s' ...", filename); */
 
@@ -437,7 +429,7 @@ static GtkWidget *create_tape_attach_dialog(int port)
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
 
     /* set last directory */
-    lastdir_set(dialog, &last_dir, &last_file);
+    lastdir_open(dialog, LASTDIR_MEDIA, &last_file);
 
     /* add 'extra' widget: 'readonly' and 'show preview' checkboxes */
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(dialog),
@@ -497,5 +489,5 @@ void ui_tape_attach_show_dialog(int port)
  */
 void ui_tape_attach_shutdown(void)
 {
-    lastdir_shutdown(&last_dir, &last_file);
+    lastdir_shutdown(NULL, &last_file);
 }

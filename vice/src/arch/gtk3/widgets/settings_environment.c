@@ -43,6 +43,7 @@
  * $VICERES LogToFile       all
  * $VICERES LogToMonitor    all
  * $VICERES LogToStdout     all
+ * $VICERES MediaStartDir   all
  */
 
 static const vice_gtk3_radiogroup_entry_t loglevels[] = {
@@ -65,6 +66,8 @@ GtkWidget *settings_environment_widget_create(GtkWidget *parent)
     GtkWidget *grid2;
     GtkWidget *cwd_label;
     GtkWidget *cwd_widget;
+    GtkWidget *start_label;
+    GtkWidget *start_widget;
     GtkWidget *logfile_widget;
     GtkWidget *ane_label;
     GtkWidget *lxa_label;
@@ -87,6 +90,29 @@ GtkWidget *settings_environment_widget_create(GtkWidget *parent)
     /* CWD widget */
     cwd_widget = cwd_widget_create();
     gtk_grid_attach(GTK_GRID(grid), cwd_widget, 0, row, 1, 1);
+    row++;
+
+    /* Start folder of the image and SID dialogs */
+    start_label = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(start_label), "<b>Start folder for opening images</b>");
+    gtk_widget_set_halign(start_label, GTK_ALIGN_START);
+    gtk_widget_set_margin_top(start_label, 24);     /* extra space */
+    gtk_grid_attach(GTK_GRID(grid), start_label, 0, row, 1, 1);
+    row++;
+
+    start_widget = vice_gtk3_resource_filechooser_new("MediaStartDir",
+                                                      GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER);
+    gtk_widget_set_hexpand(start_widget, TRUE);
+    gtk_widget_set_tooltip_text(start_widget,
+            "The dialogs for disks, tapes, cartridges and SID files begin here"
+            " after each start of the emulator. Alt+Home in a dialog comes back"
+            " here.");
+    gtk_grid_attach(GTK_GRID(grid), start_widget, 0, row, 1, 1);
+    row++;
+
+    start_label = gtk_label_new("Empty: go on from the folder used last time.");
+    gtk_widget_set_halign(start_label, GTK_ALIGN_START);
+    gtk_grid_attach(GTK_GRID(grid), start_label, 0, row, 1, 1);
     row++;
 
     /* Logfile widget */

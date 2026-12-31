@@ -19360,6 +19360,11 @@ Set initial window height for the second window (C128),
 Enable/disable automatic saving of settings on exit
 (@code{SaveResourcesOnExit=1}, @code{SaveResourcesOnExit=0}).
 
+@findex -mediastartdir
+@item -mediastartdir <path>
+Folder the dialogs for images and SID files begin in, GTK3 only
+(@code{MediaStartDir}).
+
 @findex -confirmonexit, +confirmonexit
 @item -confirmonexit
 Confirm quitting VICE
@@ -19484,6 +19489,14 @@ String specifying the format of the quicksave screenshot (png, gif ,bmp, iff, pc
 Boolean specifying whether the emulator should save changed settings
 before exiting. If this is enabled, the user will be always prompted
 first, in case the settings have changed.
+
+@vindex MediaStartDir
+@item MediaStartDir
+String specifying the folder in which the dialogs for disk, tape and cartridge
+images and SID files begin after each start of the emulator. Alt+Home in a
+dialog goes back to it. When empty, the dialogs go on from the folder used last
+time, which is kept in the file @file{last-folders.txt} next to the settings
+file (GTK3 only).
 
 @vindex ConfirmOnExit
 @item ConfirmOnExit

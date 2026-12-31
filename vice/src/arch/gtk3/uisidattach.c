@@ -54,10 +54,6 @@ static ui_file_filter_t filters[] = {
 };
 
 
-/** \brief  Last used directory in dialog
- */
-static gchar *last_dir = NULL;
-
 /** \brief  Last used filename in dialog
  */
 static gchar *last_file = NULL;
@@ -125,7 +121,7 @@ static void on_response(GtkWidget *widget, gint response_id, gpointer user_data)
 
         /* 'Open' button, double-click on file */
         case GTK_RESPONSE_ACCEPT:
-            lastdir_update(widget, &last_dir, &last_file);
+            lastdir_remember(widget, LASTDIR_SID, &last_file);
             filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(widget));
 
             g_snprintf(text, sizeof text, "Opening '%s'", filename);
@@ -207,19 +203,13 @@ static GtkWidget *create_sid_attach_dialog(void)
             preview_widget);
 */
     /* set last used directory, if present, otherwise use HVSCRoot if set */
-    if (last_dir == NULL) {
+    if (!lastdir_open(dialog, LASTDIR_SID, &last_file)) {
         const char *hvsc_root = archdep_get_hvsc_dir();
 
         if (hvsc_root != NULL && *hvsc_root != '\0') {
-            /*
-             * The last_dir.c code uses GLib memory management, so use
-             * g_strdup() here and not lib_strdup(). I did, and it produced
-             * a nice segfault, and I actually wrote the lastdir code ;)
-             */
-            last_dir = g_strdup(hvsc_root);
+            gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), hvsc_root);
         }
     }
-    lastdir_set(dialog, &last_dir, &last_file);
 
     /* add filters */
     for (i = 0; filters[i].name != NULL; i++) {
@@ -259,5 +249,5 @@ void uisidattach_show_dialog(void)
  */
 void uisidattach_shutdown(void)
 {
-    lastdir_shutdown(&last_dir, &last_file);
+    lastdir_shutdown(NULL, &last_file);
 }

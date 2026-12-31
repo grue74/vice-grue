@@ -85,15 +85,6 @@ static ui_file_filter_t filters[] = {
 static GtkWidget *preview_widget = NULL;
 
 
-/** \brief  Last directory used
- *
- * When an image is attached, this is set to the directory of that file.
- *
- * Since it's heap-allocated by Gtk3, it must be freed with a call to
- * ui_smart_attach_shutdown() on emulator shutdown.
- */
-static gchar *last_dir = NULL;
-
 /** \brief  Last file selected
  */
 static gchar *last_file = NULL;
@@ -115,7 +106,7 @@ static void do_autostart(GtkWidget *dialog, int index, int autostart)
     gchar *filename;
     gchar *filename_locale;
 
-    lastdir_update(dialog, &last_dir, &last_file);
+    lastdir_remember(dialog, LASTDIR_MEDIA, &last_file);
     filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
     filename_locale = file_chooser_convert_to_locale(filename);
 
@@ -265,7 +256,7 @@ static void do_smart_attach(GtkWidget *widget, gpointer data)
     gchar *filename_locale;
     gchar *filename;
 
-    lastdir_update(widget, &last_dir, &last_file);
+    lastdir_remember(widget, LASTDIR_MEDIA, &last_file);
     filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(widget));
     filename_locale = file_chooser_convert_to_locale(filename);
 
@@ -635,7 +626,7 @@ static GtkWidget *create_smart_attach_dialog(void)
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
 
     /* set last used directory */
-    lastdir_set(dialog, &last_dir, &last_file);
+    lastdir_open(dialog, LASTDIR_MEDIA, &last_file);
 
     /* add 'extra' widget: 'readony' and 'show preview' checkboxes */
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(dialog),
@@ -686,5 +677,5 @@ void ui_smart_attach_dialog_show(void)
  */
 void ui_smart_attach_shutdown(void)
 {
-    lastdir_shutdown(&last_dir, &last_file);
+    lastdir_shutdown(NULL, &last_file);
 }

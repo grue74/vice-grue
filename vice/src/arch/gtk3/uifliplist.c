@@ -41,6 +41,7 @@
 #include "lib.h"
 #include "util.h"
 #include "filechooserhelpers.h"
+#include "lastdir.h"
 #include "ui.h"
 #include "uiactions.h"
 #include "uiapi.h"
@@ -232,6 +233,7 @@ static void fliplist_load_response(GtkWidget *widget,
     if (response_id == GTK_RESPONSE_ACCEPT) {
         /* TODO: read autoattach out of an extra widget. */
         /* TODO: Autoattach looks slightly buggy in fliplist.c */
+        lastdir_remember(widget, LASTDIR_MEDIA, NULL);
         fliplist_load_list(unit, filename, 0);
         g_snprintf(buffer, sizeof buffer, "Fliplist (#%d) loaded: '%s'",
                 unit, filename);
@@ -273,6 +275,7 @@ void ui_fliplist_load_dialog_show(int unit)
                      "response",
                      G_CALLBACK(fliplist_load_response),
                      GINT_TO_POINTER(unit));
+    lastdir_open(dialog, LASTDIR_MEDIA, NULL);
 
     gtk_widget_show_all(dialog);
 }
@@ -294,6 +297,7 @@ static void fliplist_save_response(GtkWidget *widget,
 
     filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(widget));
     if (response_id == GTK_RESPONSE_ACCEPT) {
+        lastdir_remember(widget, LASTDIR_MEDIA, NULL);
         fliplist_save_list(unit, filename);
         g_snprintf(buffer, sizeof buffer, "Fliplist (#%d) saved: '%s'",
                 unit, filename);
@@ -333,6 +337,7 @@ void ui_fliplist_save_dialog_show(int unit)
                      "response",
                      G_CALLBACK(fliplist_save_response),
                      GINT_TO_POINTER(unit));
+    lastdir_open(dialog, LASTDIR_MEDIA, NULL);
 
     gtk_widget_show_all(dialog);
 }

@@ -47,12 +47,6 @@
  */
 static void (*dialog_cb)(GSList *) = NULL;
 
-/** \brief  Last used directory of the dialog
- *
- * Used by the functions in lastdir.c
- */
-static gchar *last_used_dir = NULL;
-
 /** \brief  Last used file of the dialog
  *
  * Used by the functions in lastdir.c
@@ -85,11 +79,8 @@ static void on_response(GtkDialog *dialog, gint response_id, gpointer data)
 {
     if (response_id == GTK_RESPONSE_ACCEPT) {
         GSList *files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(dialog));
-        char *first = files->data;
-        gchar *dir = g_path_get_dirname(first);
 
-        lastdir_update_raw(dir, &last_used_dir, first, &last_used_file);
-        g_free(dir);    /* lastdir_update makes a copy */
+        lastdir_remember_file(files->data, LASTDIR_SID, &last_used_file);
         dialog_cb(files);
         g_slist_free(files);
     }
@@ -115,27 +106,15 @@ static GtkWidget *vsid_playlist_add_dialog_create(void)
 
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dialog), TRUE);
 
-    /*
-     * If this the first time adding a SID and HVSCRoot is set (or the env var
-     * HVSC_BASE) use that for the default directory.
-     *
-     * Unfortunately attaching SIDs via the main menu and this playlist each use
-     * their own `last_dir`, so perhaps I should merge them, or perhaps even
-     * remove the main menu item once the playlist works properly.
-     */
-    if (last_used_dir == NULL) {
+    /* Begin in the last used folder, shared with the "Load SID" dialog. If there
+     * is none and HVSCRoot is set (or the env var HVSC_BASE), use that. */
+    if (!lastdir_open(dialog, LASTDIR_SID, &last_used_file)) {
         const char *hvsc_root = archdep_get_hvsc_dir();
 
         if (hvsc_root != NULL && *hvsc_root != '\0') {
-            /*
-             * The last_dir.c code uses GLib memory management, so use
-             * g_strdup() here and not lib_strdup(). I did, and it produced
-             * a nice segfault, and I actually wrote the lastdir code ;)
-             */
-            last_used_dir = g_strdup(hvsc_root);
+            gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), hvsc_root);
         }
     }
-    lastdir_set(dialog, &last_used_dir, &last_used_file);
 
     g_signal_connect(dialog, "response", G_CALLBACK(on_response), NULL);
     g_signal_connect_unlocked(dialog, "destroy", G_CALLBACK(on_destroy), NULL);
@@ -158,11 +137,11 @@ void vsid_playlist_add_dialog_exec(void (*callback)(GSList *files))
 
 /** \brief  Free memory used by the lastdir.c functions
  *
- * Frees the `last_used_dir` and `last_used_file` strings.
+ * Frees the `last_used_file` string.
  *
  * Called on emulator shutdown.
  */
 void vsid_playlist_add_dialog_free(void)
 {
-    lastdir_shutdown(&last_used_dir, &last_used_file);
+    lastdir_shutdown(NULL, &last_used_file);
 }

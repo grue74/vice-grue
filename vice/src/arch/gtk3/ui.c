@@ -92,6 +92,7 @@
 #include "jamdialog.h"
 #include "joystick.h"
 #include "kbd.h"
+#include "lastdir.h"
 #include "lib.h"
 #include "lightpen.h"
 #include "log.h"
@@ -168,6 +169,7 @@ static int set_native_monitor(gboolean use_native_monitorl, void *unused);
 static int set_monitor_font(const gchar *font_description, void *unused);
 static int set_monitor_bg(const gchar *color, void *unused);
 static int set_monitor_fg(const gchar *color, void *unused);
+static int set_media_start_dir(const char *dir, void *unused);
 static int set_fullscreen_decorations(gboolean fullscreen_decorations, void *unused);
 static int set_pause_on_settings(gboolean pause_on_settings, void *unused);
 static int set_pause_on_focus_loss(int val, void *unused);
@@ -216,6 +218,7 @@ typedef struct ui_resources_s {
                                      VTE monitor font */
     char *monitor_bg;           /**< Monitor background color */
     char *monitor_fg;           /**< Monitor foreground color */
+    char *media_start_dir;      /**< MediaStartDir (fork) */
     int autostart_on_doubleclick;   /**< Use autostart on double-clicking in
                                          file attach dialogs (bool) */
 #if 0
@@ -282,6 +285,9 @@ static const resource_string_t resources_string[] = {
         &ui_resources.monitor_fg, set_monitor_fg, NULL },
     { "MonitorBG", "#000000", RES_EVENT_NO, NULL,
         &ui_resources.monitor_bg, set_monitor_bg, NULL },
+    /* folder the image and SID dialogs begin in, empty = the last used one */
+    { "MediaStartDir", "", RES_EVENT_NO, NULL,
+        &ui_resources.media_start_dir, set_media_start_dir, NULL },
 
     RESOURCE_STRING_LIST_END
 };
@@ -426,6 +432,9 @@ static const cmdline_option_t cmdline_options_common[] =
     { "+pauseonfocusloss", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
         NULL, NULL, "PauseOnFocusLoss", (void *)0,
         NULL, "Do not pause emulation while another program has the focus" },
+    { "-mediastartdir", SET_RESOURCE, CMDLINE_ATTRIB_NEED_ARGS,
+        NULL, NULL, "MediaStartDir", NULL,
+        "<path>", "Folder the dialogs for images begin in (empty: the last used one)" },
     { "-saveres", SET_RESOURCE, CMDLINE_ATTRIB_NONE,
         NULL, NULL, "SaveResourcesOnExit", (void *)1,
         NULL, "Save settings on exit" },
@@ -1297,6 +1306,20 @@ static int window_index_from_param(void *param)
     int index = vice_ptr_to_int(param);
     return (index >= 0 && index < NUM_WINDOWS) ? index : -1;
 }
+
+/** \brief  Set MediaStartDir resource
+ *
+ * \param[in]   dir     folder, or empty to go on from the last used folder
+ * \param[in]   unused  extra data (unused)
+ *
+ * \return  0
+ */
+static int set_media_start_dir(const char *dir, void *unused)
+{
+    util_string_set(&ui_resources.media_start_dir, dir != NULL ? dir : "");
+    return 0;
+}
+
 
 /** \brief  Set settings node path to activate on UI startup
  *
@@ -3116,6 +3139,7 @@ void ui_resources_shutdown(void)
     lib_free(ui_resources.monitor_font);
     lib_free(ui_resources.monitor_fg);
     lib_free(ui_resources.monitor_bg);
+    lib_free(ui_resources.media_start_dir);
 }
 
 
@@ -3130,6 +3154,7 @@ void ui_shutdown(void)
     uidata_shutdown();
     ui_statusbar_shutdown();
     cart_image_widgets_shutdown();
+    lastdir_groups_shutdown();
     settings_keyboard_widget_shutdown();
     actions_settings_shutdown();
     settings_rom_widget_shutdown();

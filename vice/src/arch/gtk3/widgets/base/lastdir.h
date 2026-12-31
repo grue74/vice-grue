@@ -36,6 +36,20 @@ void lastdir_set(GtkWidget *widget, gchar **last_dir, gchar **last_file);
 void lastdir_update(GtkWidget *widget, gchar **last_dir, gchar **last_file);
 void lastdir_update_raw(char *dirname, char **last_dir,
                         char *filename, char **last_file);
+/** \brief  Dialogs that share the last used folder, kept for the next start of the emulator
+ */
+typedef enum {
+    LASTDIR_MEDIA,  /**< disk, tape and cartridge images, flip lists */
+    LASTDIR_SID,    /**< SID files */
+
+    LASTDIR_GROUPS
+} lastdir_group_t;
+
+gboolean lastdir_open(GtkWidget *widget, lastdir_group_t group, gchar **last_file);
+void lastdir_remember(GtkWidget *widget, lastdir_group_t group, gchar **last_file);
+void lastdir_remember_file(const char *filename, lastdir_group_t group, gchar **last_file);
+void lastdir_groups_shutdown(void);
+
 void lastdir_shutdown(gchar **last_dir, gchar **last_file);
 
 #endif

@@ -32,6 +32,7 @@
 #include "basedialogs.h"
 #include "widgethelpers.h"
 #include "filechooserhelpers.h"
+#include "lastdir.h"
 #include "util.h"
 #include "lib.h"
 #include "attach.h"
@@ -98,6 +99,7 @@ static void on_response(GtkDialog *dialog, gint response_id, gpointer data)
             g_free(filename);
             if (status) {
                 /* image creation and attaching was succesful, exit dialog */
+                lastdir_remember(GTK_WIDGET(dialog), LASTDIR_MEDIA, NULL);
                 gtk_widget_destroy(GTK_WIDGET(dialog));
             }
             break;
@@ -196,6 +198,7 @@ void ui_tape_create_dialog_show(int port)
 
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog),
             TRUE);
+    lastdir_open(dialog, LASTDIR_MEDIA, NULL);
 
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(dialog),
             create_extra_widget());

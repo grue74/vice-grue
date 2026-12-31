@@ -198,10 +198,6 @@ static ui_file_filter_t filters[] = {
 };
 
 
-/** \brief  Last used directory
- */
-static gchar *last_dir = NULL;
-
 /** \brief  Last used filename
  */
 static gchar *last_file = NULL;
@@ -290,7 +286,7 @@ static void on_response(GtkWidget *dialog, gint response_id, gpointer data)
             gtk_widget_destroy(dialog);
             break;
         case GTK_RESPONSE_ACCEPT:
-            lastdir_update(dialog, &last_dir, &last_file);
+            lastdir_remember(dialog, LASTDIR_MEDIA, &last_file);
             filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
             if (filename != NULL) {
                 gchar *filename_locale = file_chooser_convert_to_locale(filename);
@@ -1035,7 +1031,7 @@ static GtkWidget *cart_dialog_internal(gboolean set_as_default,
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
 
     /* set last directory */
-    lastdir_set(dialog, &last_dir, &last_file);
+    lastdir_open(dialog, LASTDIR_MEDIA, &last_file);
 
     /* add extra widget */
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(dialog),
@@ -1135,5 +1131,5 @@ void ui_cart_default_attach(GtkWidget *widget, void (*callback)(void))
  */
 void ui_cart_shutdown(void)
 {
-    lastdir_shutdown(&last_dir, &last_file);
+    lastdir_shutdown(NULL, &last_file);
 }

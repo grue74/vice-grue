@@ -3531,3 +3531,16 @@ of the sections before, about 1,300 settings, 25 frames each:
   sections 75, 86 and 87 (one of them nearer to the real picture, the others the same), the VDC test disk (as near to the
   real C128 as before), and 98 VDC programs in x128sc and x128, three moments each without pressing keys. One picture
   differed once in x128sc, but was the same in nine more runs of each version.
+
+## 90. The dialogs for images remember their folder (GTK3)
+
+- The dialogs for disks, tapes, cartridges, Smart attach, new disk and tape images and flip lists share the last used
+  folder, and it is still known after a restart. Before, each dialog had its own, forgotten at exit, and those for new
+  images and flip lists had none. The dialogs for SID files share another one.
+- The folder is kept for each emulated machine in `last-folders.txt` next to the settings file, also when the settings
+  aren't saved on exit.
+- A file picked from the dialog's "Recent" list or its search counts too: its folder wasn't remembered before.
+- New setting **Host > Environment > Start folder for opening images** (`MediaStartDir`, `-mediastartdir <path>`): with a
+  folder there, the first dialog after each start of the emulator begins in it. It is also in the list on the left of the
+  dialog, and Alt+Home goes there. Empty (default): go on from the folder used last time.
+- A folder that doesn't exist any more is ignored.

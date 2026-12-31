@@ -38,6 +38,7 @@
 #include "driveunitwidget.h"
 #include "filechooserhelpers.h"
 #include "imagecontents.h"
+#include "lastdir.h"
 #include "lib.h"
 #include "resources.h"
 #include "ui.h"
@@ -143,6 +144,7 @@ static void on_response(GtkDialog *dialog, gint response_id, gpointer data)
             g_free(filename);
             if (status) {
                 /* image creation and attaching was succesful, exit dialog */
+                lastdir_remember(GTK_WIDGET(dialog), LASTDIR_MEDIA, NULL);
                 gtk_widget_destroy(GTK_WIDGET(dialog));
             }
             break;
@@ -426,6 +428,7 @@ void ui_disk_create_dialog_show(gint unit)
 
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog),
                                                    TRUE);
+    lastdir_open(dialog, LASTDIR_MEDIA, NULL);
 
     filter = create_file_chooser_filter(file_chooser_filter_disk, FALSE);
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);

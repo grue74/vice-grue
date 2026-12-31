@@ -83,14 +83,6 @@ static GtkWidget *preview_widget = NULL;
 static GtkWidget *driveno_widget = NULL;
 
 
-/** \brief  Last directory used
- *
- * When a disk is attached, this is set to the directory of that file. Since
- * it's heap-allocated by Gtk3, it must be freed with a call to
- * ui_disk_attach_shutdown() on emulator shutdown.
- */
-static gchar *last_dir = NULL;
-
 /** \brief  Last filename used */
 static gchar *last_file = NULL;
 
@@ -205,7 +197,7 @@ static void do_autostart(GtkWidget *widget, int index, int autostart)
     gchar *filename;
     gchar *filename_locale;
 
-    lastdir_update(widget, &last_dir, &last_file);
+    lastdir_remember(widget, LASTDIR_MEDIA, &last_file);
     filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(widget));
     /* convert filename to current locale */
     filename_locale = file_chooser_convert_to_locale(filename);
@@ -244,7 +236,7 @@ static void do_attach(GtkWidget *widget, gpointer user_data)
     gchar *filename_locale;
     gchar buffer[1024];
 
-    lastdir_update(widget, &last_dir, &last_file);
+    lastdir_remember(widget, LASTDIR_MEDIA, &last_file);
 
     filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(widget));
     /* convert filename to current locale */
@@ -542,7 +534,7 @@ static GtkWidget *create_disk_attach_dialog(gint unit, gint drive)
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
 
     /* set last directory */
-    lastdir_set(dialog, &last_dir, &last_file);
+    lastdir_open(dialog, LASTDIR_MEDIA, &last_file);
 
     /* add 'extra' widget: 'readony' and 'show preview' checkboxes */
     if (unit < DRIVE_UNIT_MIN || unit > DRIVE_UNIT_MAX) {
@@ -594,5 +586,5 @@ void ui_disk_attach_dialog_show(int unit, int drive)
  */
 void ui_disk_attach_shutdown(void)
 {
-    lastdir_shutdown(&last_dir, &last_file);
+    lastdir_shutdown(NULL, &last_file);
 }

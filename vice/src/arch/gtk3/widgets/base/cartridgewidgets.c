@@ -78,9 +78,6 @@ static const char *tag_defaults[CART_IMAGE_COUNT] = {
     "quaternary"
 };
 
-/** \brief  Last used directory in file dialogs */
-static char *last_dir = NULL;
-
 /** \brief  Last used filename in file dialogs */
 static char *last_file = NULL;
 
@@ -114,7 +111,7 @@ static void on_open_response(GtkDialog *self, gint response, gpointer data)
             /* move view to last part of filename string since that's the most
              * significant part visually */
             gtk_editable_set_position(GTK_EDITABLE(entry), -1);
-            lastdir_update(GTK_WIDGET(self), &last_dir, &last_file);
+            lastdir_remember(GTK_WIDGET(self), LASTDIR_MEDIA, &last_file);
         }
         g_free(filename);
     }
@@ -159,7 +156,7 @@ static void on_save_response(GtkDialog *self, gint response, gpointer data)
         }
         if (result == 0) {
             /* update last used directory and filename */
-            lastdir_update(GTK_WIDGET(self), &last_dir, &last_file);
+            lastdir_remember(GTK_WIDGET(self), LASTDIR_MEDIA, &last_file);
         } else {
             char title[256];
 
@@ -194,7 +191,7 @@ static void on_save_clicked(GtkButton *self, gpointer data)
     const char *path;
 
     dialog = save_dialog_new(state);
-    lastdir_set(dialog, &last_dir, &last_file);
+    lastdir_open(dialog, LASTDIR_MEDIA, &last_file);
     path = mediator_get_resource_string(state->mediator);
     if (path != NULL && *path != '\0') {
         char *dirname = g_path_get_dirname(path);
@@ -326,7 +323,7 @@ static void on_filename_icon_press(GtkEntry             *self,
     GtkWidget *dialog;
 
     dialog = open_dialog_new(data);
-    lastdir_set(dialog, &last_dir, &last_file);
+    lastdir_open(dialog, LASTDIR_MEDIA, &last_file);
     gtk_widget_show(dialog);
 }
 
@@ -854,5 +851,5 @@ void cart_image_widget_update_sensitivity(GtkWidget *widget)
  */
 void cart_image_widgets_shutdown(void)
 {
-    lastdir_shutdown(&last_dir, &last_file);
+    lastdir_shutdown(NULL, &last_file);
 }
