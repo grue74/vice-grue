@@ -3484,9 +3484,12 @@ following one another or in one line only.
 - Not exact: an edge within a character of a decision, as in section 86; R27 with a pulse in every line before the end of
   the display (characters 50 to 83), where the real VDC adds it to every row although one pulse does nothing there; R27
   of a bitmap; the rows after a refresh that didn't end (the right ones are disturbed, but not in the same way).
-- Attributes switched off in every line while they are being fetched: the real VDC then shows the old attributes ANDed
-  with the characters it fetches. That is exact for half of the rows, but a rule that fits the others and the pictures
-  with attributes switched on wasn't found, so it isn't emulated.
+- Attributes switched off in every line while they are being fetched: right already. An earlier version of this text said
+  that the real VDC mixes the old attributes with the characters there. That was the scaler in front of the capture card:
+  where the picture changes from frame to frame, it blends neighbouring lines. Measured again in colour through the RGB
+  output, with a different byte for every character and attribute, and counting only lines that weren't blended: 97 % of
+  9,588 lines in 20 settings show what x128sc shows, to two characters. Most of the others are the edge between old and new
+  attributes about three characters away in some runs, or single lines that can't be read well.
 - Not measured, because the display or the scaler loses the picture: changes that alter the length of a line (R0, R22 high
   half, double width), and the sync registers.
 - Checked: the 252 settings of section 86 and the 180 of section 75 (the same as before), the VDC test disk
