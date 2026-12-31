@@ -75,8 +75,8 @@ static const uint8_t regmask[38] = {
    R1, R25, R27 and R36 count at once, also in the middle of a line. The end of
    the display part and of a fetch is where a counter equals R1: if R1 gets
    smaller than the counter, the display part takes the whole line, and the
-   fetch goes on until its counter has wrapped. With R27 the last fetch of a row
-   takes some slots more.
+   fetch goes on until its counter has wrapped. With R27 the first fetch of a
+   row takes some slots more.
 
    What the CPU gets from R31 was read in advance: after a write to R19, and
    after every access to R31 from the next address. An access through R31 or R19
@@ -100,6 +100,7 @@ static const uint8_t regmask[38] = {
 #define COPY_TIED       2
 #define COPY_HIT_DELAY  1       /* an access disturbs a copy not before so many slots after the next one */
 #define SLOTS_STEP      5       /* to add R27 */
+#define SLOTS_STEP_2    3       /* the same after the attributes, if it was done after the characters, too */
 #define SLOT_PHASE      29491   /* the slots begin 0.45 slots after the line (in 1/65536) */
 
 /* The VDC's column counter, which is compared with R1, R34 and R35, is so many slots ahead (in 1/65536) */
@@ -110,6 +111,12 @@ static const uint8_t regmask[38] = {
 
 /* It is decided so many slots (in 1/65536) after the beginning of a line if it is the last one of its row */
 #define ROW_END_AT      (5 * 65536 / 2)
+
+/* Until here (1.6 slots, in 1/65536) attributes that are switched on again are still fetched for the next row */
+#define FETCH_ASKED_AT  104858
+
+/* From here on the number of the next line is compared with R9 (3.4 slots, in 1/65536) */
+#define ROW_COMPARE_FROM 222822
 
 /* When the column counter didn't meet R1 in a line, the counter for the row buffers has gone on by so much when the next
    line begins (it goes back to 0 where the fetches end, that is before the end of the line) */
@@ -128,6 +135,7 @@ static struct {
     int in_border;
     int slot;                   /* next slot to give away */
     int fetch_wanted[2];        /* characters, attributes of the next row */
+    int asked;                  /* the next row is to be fetched from this line on */
     int new_row;                /* this line asked for a fetch, which hasn't begun */
     int fetch;                  /* what is being fetched: 0, 1, -1: nothing */
     int fetch_count;            /* (a fetch that is stopped leaves it as it is: the next one is so much shorter) */
@@ -135,6 +143,7 @@ static struct {
     int skip_wanted;            /* what was fetched, but R27 isn't added yet: characters 1, attributes 2 */
     unsigned int skip_used;     /* R27 at that moment, a row before */
     int skip_slot;              /* when it is, SLOT_NOT_READY: not known yet */
+    int skip_lost;              /* the slots for that are lost already in this row */
     int fetch_tail;             /* 1: this is the slot after a fetch */
     int cpu;                    /* what waits for a slot: CPU_... */
     int block_lost;             /* fill: the next slot is lost */
@@ -299,10 +308,12 @@ static int cpu_slot(int s)
     return 1;
 }
 
-/* The mode doesn't need this fetch */
-/* R27 is added to the addresses once for all that was fetched. That is what it was when the row before was ready. If it
-   isn't 0, that takes SLOTS_STEP of the slots for fetches (often in the next line). Then the VDC looks at R27 for the next
-   time; if there was nothing to add, it does that right after the last byte. `now': it is so late */
+/* R27 is added to the address after each fetch, of characters or attributes. That is what it was after the fetch before
+   (with attributes: the value seen after the characters is for the attributes, the one after the attributes for the next
+   row's characters). If it isn't 0, that takes SLOTS_STEP of the slots for fetches after the first fetch of a row (often
+   in the next line). After the attributes that came behind characters it takes SLOTS_STEP_2, and the CPU can have them.
+   Then the VDC looks at R27 for the next time; if there was nothing to add, it does that right after the last byte.
+   `now': it is so late */
 static void slots_skip(int now)
 {
     if (slots.skip_wanted && slots.skip_slot != SLOT_NOT_READY && slots.skip_slot <= now) {
@@ -318,6 +329,7 @@ static void slots_skip(int now)
     }
 }
 
+/* The mode doesn't need this fetch */
 static void slots_no_fetch(int which)
 {
     slots.fetch_wanted[which] = 0;
@@ -384,19 +396,21 @@ static void slots_run(int end)
                     vdc_fetch_one(slots.fetch);
                     slots.fetch_count = (slots.fetch_count + 1) & 0xff;
                     if (slots.fetch_count == vdc.regs[1]) {
+                        slots_skip(s);
                         slots.skip_wanted |= 1 << slots.fetch;
-                        if (!(slots.fetch == 0 && slots.fetch_wanted[1])) {
-                            if (slots.skip_used) {
-                                slots.fetch_step = SLOTS_STEP;
-                            } else {
-                                slots.skip_slot = s + 1;
-                            }
+                        if (!slots.skip_used) {
+                            slots.skip_slot = s + 1;
+                        } else if (slots.fetch == 1 && slots.skip_lost) {
+                            slots.skip_slot = s + SLOTS_STEP_2;
+                        } else {
+                            slots.fetch_step = SLOTS_STEP;
                         }
+                        slots.skip_lost = (slots.fetch == 0 && slots.fetch_wanted[1] && slots.skip_used);
                     }
                 }
                 if (slots.fetch_count == vdc.regs[1] && !slots.fetch_step) {
                     slots.fetch_wanted[slots.fetch] = 0;
-                    if (slots.skip_wanted && !(slots.fetch == 0 && slots.fetch_wanted[1]) && slots.skip_slot == SLOT_NOT_READY) {
+                    if (slots.skip_wanted && slots.skip_slot == SLOT_NOT_READY) {
                         slots.skip_slot = s;
                         slots_skip(s);
                     }
@@ -660,6 +674,7 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins, int fetch)
     slots.copy_hit_from = (slots.copy_hit_from > slots.total) ? slots.copy_hit_from - slots.total : 0;
     slots.first_slot = -1;
     slots.new_row = 0;
+    slots.asked = fetch && vdc.regs[1] && vdc.regs[1] < vdc.xchars_total;
     slots.again_from = -1;
     slots.shift = (!slots.in_border && slots.display >= slots.total) ? SHIFT : 0;
     vdc.buffer_shift = row_begins ? 0 : slots.shift;
@@ -957,8 +972,10 @@ void vdc_store(uint16_t addr, uint8_t value)
         case 9:                 /* R09  Rasters between two display lines */
             if (slots_position(maincpu_clk) < ROW_END_AT) {
                 vdc_row_end_changed();
+            } else if (slots_position(maincpu_clk) >= ROW_COMPARE_FROM) {
+                vdc_compare_row_end(oldval);
+                vdc_compare_row_end(vdc.regs[9]);
             }
-            vdc_compare_row_end();
             if ((vdc.regs[9] & 0x1fu) != (oldval & 0x1fu)) {
                 vdc.raster_ycounter_max = vdc.regs[9] & 0x1f;
                 if (vdc.raster_ycounter_max < 16) {
@@ -1059,6 +1076,9 @@ void vdc_store(uint16_t addr, uint8_t value)
             break;
 
         case 25:
+            if (slots.asked && (vdc.regs[25] & 0x40) && !(oldval & 0x40) && slots_position(maincpu_clk) < FETCH_ASKED_AT) {
+                slots.fetch_wanted[1] = 1;
+            }
             if ((vdc.regs[25] & 0x0Fu) != (oldval & 0x0Fu)) {
                 /* Horizontal smooth scroll */
 #ifdef ALLOW_UNALIGNED_ACCESS

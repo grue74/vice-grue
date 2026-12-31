@@ -704,6 +704,7 @@ static struct {
     int hit;                    /* the next line is the last one of a row, or was at some moment */
     int now;                    /* this one is */
     int over;                   /* the one before it was: the next row is fetched */
+    unsigned int this_y;        /* the number of this line, as it was compared */
 } row_end;
 
 static void take_start_address(int which)
@@ -821,11 +822,13 @@ static int is_last_line(unsigned int y)
 }
 
 /* A row's last line does two things. The next row is fetched after it: for that the number of the next line is compared
-   with R9, all the time, and it is enough if they are the same at any moment. The row ends if the line has the number
-   R9 a few characters after its beginning. So a changed R9 can fetch a row more, and the one before it is never shown */
-void vdc_compare_row_end(void)
+   with R9, and it is enough if they are the same at any moment (from slot ROW_COMPARE_FROM of a line until the end of the
+   row is decided in the next one, see vdc-mem.c). The row ends if the line has the number R9 a few characters after its
+   beginning. So a changed R9 can fetch a row more, and the one before it is never shown. `last': the value of R9 */
+void vdc_compare_row_end(unsigned int last)
 {
-    if (is_last_line(height.next_y)) {
+    last &= 0x1f;
+    if (height.next_y == last || height.next_y + vdc.interlaced == last) {
         row_end.hit = 1;
     }
 }
@@ -833,6 +836,9 @@ void vdc_compare_row_end(void)
 /* R9 has changed before the end of the row was decided in this line */
 void vdc_row_end_changed(void)
 {
+    if (is_last_line(row_end.this_y)) {
+        row_end.now = 1;
+    }
     if (!vdc.vert_fine_adj) {
         vdc.row_counter_latch = is_last_line(vdc.row_counter_y);
     }
@@ -1253,6 +1259,8 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
     }
     height.last_hit = height.hit;
     height.hit = 0;
+    vdc_compare_row_end(vdc.regs[9]);
+    row_end.this_y = height.next_y;
     if (vdc.draw_counter_y == (vdc.regs[9] & 0x1F) || (vdc.draw_counter_y + vdc.interlaced) == (vdc.regs[9] & 0x1F)) {
         height.next_y = 0;
     } else {
@@ -1262,7 +1270,6 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
     row_end.over = row_end.now && vdc.draw_active;
     row_end.now = row_end.hit;
     row_end.hit = 0;
-    vdc_compare_row_end();
 
     this_line.active = vdc.draw_active;
     this_line.done = 0;

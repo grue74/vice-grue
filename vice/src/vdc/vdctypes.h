@@ -307,7 +307,7 @@ void vdc_fetch_begins(int which, unsigned int place);
 void vdc_fetch_one(int which);
 void vdc_fetch_ends(int which, unsigned int skip);
 void vdc_compare_height(void);
-void vdc_compare_row_end(void);
+void vdc_compare_row_end(unsigned int last);
 void vdc_row_end_changed(void);
 void vdc_bitmap_changed(int column);
 

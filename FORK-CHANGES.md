@@ -3462,7 +3462,7 @@ following one another or in one line only.
 - **R9 is compared twice.** The next row is fetched if the number of the next line was equal to R9 at any moment of a
   line. The row ends only if the line has the number R9 about 2.5 characters after its beginning. So changing R9 for a
   moment can fetch a row more, and the one before it is never shown.
-- **R27 is looked at once per row**, right after the last byte of the fetch, and added a row later, to the characters
+- **R27 is looked at once per row** (twice with attributes: section 88), right after the last byte of the fetch, and added a row later, to the characters
   and the attributes. If it isn't 0, adding it takes 5 fetch slots, often in the next line, and only then the VDC looks at
   it again. With a pulse in every line every second row can be moved by that.
 - **R36 (refresh)** ends the refresh where its counter (4 bits) is equal to it. If it gets smaller during the refresh, the
@@ -3492,3 +3492,39 @@ following one another or in one line only.
 - Checked: the 252 settings of section 86 and the 180 of section 75 (the same as before), the VDC test disk
   (as near to the real C128 as before), and 98 VDC programs in x128sc and x128, three moments each without pressing
   keys: the same pictures as before.
+
+## 88. x128, x128sc: when the VDC looks at R9, R25 and R27, to a tenth of a character
+
+Files: `src/vdc/vdc.c`, `src/vdc/vdc-mem.c`
+
+The CPU can reach the VDC in steps of about 2 characters only (one cycle at 1 MHz; the 8502 at 2 MHz and the Z80 give no
+finer ones). But the VDC has a clock of its own, so its lines move against the CPU's by 0.12 characters each. The test
+draws a slanted bar with that in every frame, which tells the place of the CPU's writes in that frame to about a tenth of
+a character. Then a register is changed for 4 cycles (8 characters) in one line. Measured on the real PAL C128 (8563)
+of the sections before, about 1,300 settings, 25 frames each:
+
+- **R27 is added after each fetch**, not once per row: after the characters, and again after the attributes. What is
+  added is the value the VDC saw after the fetch before. So with attributes switched on, the value seen after the characters
+  goes to the attributes of the row, and the one seen after the attributes to the characters of the next one. Without
+  attributes nothing changes (section 87).
+- If R27 isn't 0, the 5 lost memory accesses come after the characters, before the attributes are fetched. After the
+  attributes the VDC looks at R27 about 3 characters later, but the CPU can have these accesses.
+- **R9 and the number of the next line** are compared from about 3.4 characters after the beginning of a line on, until
+  about 2.5 characters into the next one. It was the whole line, so a change could count 3.4 characters too early.
+- **Attributes switched off** (R25 bit 6) for the end of a line and the first 1.6 characters of the next one are
+  fetched all the same.
+- Right already: attributes switched off and on elsewhere, R36 getting smaller, the background colour.
+- Wrong characters per frame (64 lines of 80), mean over all places in a line:
+
+  | changed in one line | before | now |
+  |---|---|---|
+  | R9 7 to 3, line 2 of a row | 50 | 7 |
+  | R27 0 to 1 with attributes, line 2 | 62 | 0.8 |
+  | attributes off, line 0 | 18 | 5 |
+
+- Not exact: windows of about one character at the edges of a decision; a write to R27 at one place (character 43 of the
+  bar's scale) garbles one line of the real picture.
+- Checked: the fills and writes of section 55 (36 tests, the same memory timing as before), the older settings of
+  sections 75, 86 and 87 (one of them nearer to the real picture, the others the same), the VDC test disk (as near to the
+  real C128 as before), and 98 VDC programs in x128sc and x128, three moments each without pressing keys. One picture
+  differed once in x128sc, but was the same in nine more runs of each version.
