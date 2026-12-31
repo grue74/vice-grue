@@ -276,6 +276,7 @@ struct vdc_s {
     unsigned int scrnbufdraw;
     uint8_t attrbuf[0x200];
     unsigned int attrbufdraw;   /* (always the same as scrnbufdraw) */
+    unsigned int buffer_shift;  /* this line shows the buffers from here on */
 
     /* The rest of the row is empty (R23) */
     int row_dark;
@@ -299,16 +300,12 @@ void vdc_slots_reset(void);
 void vdc_slots_finish(void);
 void vdc_slots_line_ends(void);
 unsigned int vdc_slots_display_width(void);
-#define VDC_FETCH_NOTHING   0
-#define VDC_FETCH_WAITS     1
-#define VDC_FETCH_RUNS      2
-int vdc_slots_fetch_state(int which);
 void vdc_slots_cancel_fetches(void);
 #define VDC_BLACK_SPANS     18
 int vdc_slots_black(int *from, int *to, int width);
-void vdc_fetch_begins(int which, unsigned int width);
-void vdc_fetch_stops(int which, unsigned int width);
-void vdc_fetch_ends(int which, unsigned int width);
+void vdc_fetch_begins(int which, unsigned int place);
+void vdc_fetch_one(int which);
+void vdc_fetch_ends(int which);
 void vdc_compare_height(void);
 void vdc_bitmap_changed(int column);
 

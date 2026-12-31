@@ -694,9 +694,9 @@ static void draw_std_text(void)
         - (vdc.regs[22] >> 4) * ((vdc.regs[25] & 0x10) ? 2 : 1);
 
     /* attr_ptr = vdc.ram + ((vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask);*/    /* keep pre-buffer pointer set-up for testing */
-    attr_ptr = &vdc.attrbuf[vdc.attrbufdraw];
+    attr_ptr = &vdc.attrbuf[vdc.attrbufdraw + vdc.buffer_shift];
     /* screen_ptr = vdc.ram + ((vdc.screen_adr + vdc.mem_counter) & vdc.vdc_address_mask);*/ /* as above */
-    screen_ptr = &vdc.scrnbuf[vdc.attrbufdraw];
+    screen_ptr = &vdc.scrnbuf[vdc.attrbufdraw + vdc.buffer_shift];
     char_index = (vdc.chargen_adr & vdc.vdc_address_mask) + vdc.raster.ycounter;
 
     calculate_draw_masks();
@@ -1020,7 +1020,7 @@ static void draw_std_bitmap(void)
         - (vdc.regs[22] >> 4) * ((vdc.regs[25] & 0x10) ? 2 : 1);
 
     /*attr_ptr = vdc.ram + ((vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask);*/    /* keep pre-buffer pointer set-up for testing */
-    attr_ptr = &vdc.attrbuf[vdc.attrbufdraw];
+    attr_ptr = &vdc.attrbuf[vdc.attrbufdraw + vdc.buffer_shift];
     bitmap_index = vdc.screen_adr + vdc.bitmap_counter;
 
     calculate_draw_masks();

@@ -679,10 +679,12 @@ static struct {
     unsigned int address[2];    /* the counters: characters or bitmap from vdc.screen_adr on, attributes from vdc.attribute_adr */
     int at_start[2];            /* the start address is still to be taken */
     unsigned int origin[2][2];  /* where buffer 0 and 1 have their characters and attributes from */
-    unsigned int fetch_from[2]; /* the last fetch: from here ... */
-    unsigned int fetch_width[2];        /* ... so many */
-    uint8_t old[2][0x100];      /* what was in the buffer before */
+    unsigned int place[2];      /* where the next one goes in the buffer */
 } next_fetch;
+
+/* A buffer has so many places. After the last one it goes on in the middle */
+#define BUFFER_PLACES   82
+#define BUFFER_MIDDLE   41
 
 /* The bitmap in the current line */
 static struct {
@@ -719,22 +721,6 @@ static void take_start_address(int which)
     }
 }
 
-/* Read `width' characters (`which' = 0) or attributes (1) into the buffer that isn't on the screen */
-static void fill_buffer(int which, unsigned int from, unsigned int width)
-{
-    unsigned int buffer = vdc.attrbufdraw ^ 0x100;
-    uint8_t *to = (which ? vdc.attrbuf : vdc.scrnbuf) + buffer;
-    unsigned int i, j;
-
-    for (i = 0, j = 0; i <= width; i++, j++) {
-        if (j == 82) {
-            j = 41;
-        }
-        to[j] = vdc_ram_read((uint16_t)(from + i));
-    }
-    next_fetch.origin[which][buffer >> 8] = from;
-}
-
 /* The display part of the line is over */
 static void display_ends(void)
 {
@@ -746,49 +732,49 @@ static void display_ends(void)
     }
 }
 
-/* The fetch of the next row's characters (`which' = 0) or attributes (1) begins. It will take `width' slots */
-void vdc_fetch_begins(int which, unsigned int width)
+/* The fetch of the next row's characters (`which' = 0) or attributes (1) begins, at `place' in the buffer that isn't on
+   the screen */
+void vdc_fetch_begins(int which, unsigned int place)
 {
-    uint8_t *buffer = (which ? vdc.attrbuf : vdc.scrnbuf) + (vdc.attrbufdraw ^ 0x100);
-
     if (which == 0) {
         display_ends();
     }
     if (next_fetch.at_start[which]) {
         take_start_address(which);
     }
-    next_fetch.fetch_from[which] = (which ? vdc.attribute_adr : vdc.screen_adr) + next_fetch.address[which];
-    next_fetch.fetch_width[which] = width;
-    memcpy(next_fetch.old[which], buffer, 0x100);
-    fill_buffer(which, next_fetch.fetch_from[which], width);
-    if (width < vdc.regs[1]) {
-        /* a fetch before this one was stopped */
-        memcpy(buffer + width, next_fetch.old[which] + width, 0x100 - width);
-    }
-    next_fetch.address[which] = (next_fetch.address[which] + width + vdc.skip_after_line) & vdc.vdc_address_mask;
+    next_fetch.place[which] = place;
+    next_fetch.origin[which][(vdc.attrbufdraw ^ 0x100) >> 8] = (which ? vdc.attribute_adr : vdc.screen_adr) + next_fetch.address[which] - place;
 }
 
-/* It took `width' slots: not R1 of them if R1 has changed on the way */
-void vdc_fetch_ends(int which, unsigned int width)
+/* One character or attribute of it */
+void vdc_fetch_one(int which)
 {
-    unsigned int more = width - next_fetch.fetch_width[which];
+    uint8_t *buffer = (which ? vdc.attrbuf : vdc.scrnbuf) + (vdc.attrbufdraw ^ 0x100);
+    unsigned int from = (which ? vdc.attribute_adr : vdc.screen_adr) + next_fetch.address[which];
 
-    if (more) {
-        next_fetch.address[which] = (next_fetch.address[which] + more) & vdc.vdc_address_mask;
-        if (width > 0xff) {
-            /* around once more, over what was there */
-            fill_buffer(which, next_fetch.fetch_from[which] + (width & ~0xffu), width & 0xff);
-        }
+    buffer[next_fetch.place[which]++] = vdc_ram_read((uint16_t)from);
+    if (next_fetch.place[which] == BUFFER_PLACES) {
+        next_fetch.place[which] = BUFFER_MIDDLE;
     }
+    next_fetch.address[which] = (next_fetch.address[which] + 1) & vdc.vdc_address_mask;
 }
 
-/* The mode has changed and doesn't need this fetch any more: only `width' bytes were read */
-void vdc_fetch_stops(int which, unsigned int width)
+/* It got all of them */
+void vdc_fetch_ends(int which)
 {
-    if (width < next_fetch.fetch_width[which]) {
-        memcpy((which ? vdc.attrbuf : vdc.scrnbuf) + (vdc.attrbufdraw ^ 0x100) + width, next_fetch.old[which] + width, 0x100 - width);
-        next_fetch.address[which] = (next_fetch.fetch_from[which] - (which ? vdc.attribute_adr : vdc.screen_adr) + width) & vdc.vdc_address_mask;
+    next_fetch.address[which] = (next_fetch.address[which] + vdc.skip_after_line) & vdc.vdc_address_mask;
+}
+
+/* All at once */
+static void fetch_all(int which)
+{
+    unsigned int i;
+
+    vdc_fetch_begins(which, 0);
+    for (i = 0; i < vdc.regs[1]; i++) {
+        vdc_fetch_one(which);
     }
+    vdc_fetch_ends(which);
 }
 
 /* The fetches of the row below the picture, all at once */
@@ -796,38 +782,18 @@ static void fetch_first_row(void)
 {
     vdc_slots_cancel_fetches();
     if (!(vdc.regs[25] & 0x80)) {
-        vdc_fetch_begins(0, vdc.regs[1]);
+        fetch_all(0);
     }
     if (vdc.regs[25] & 0x40) {
-        vdc_fetch_begins(1, vdc.regs[1]);
+        fetch_all(1);
     }
 }
 
-/* A row begins */
+/* A row begins. A fetch that waits or runs goes on in the other buffer */
 static void row_begins(void)
 {
-    int which, running[2];
-
-    for (which = 0; which < 2; which++) {
-        running[which] = 0;
-        switch (vdc_slots_fetch_state(which)) {
-            case VDC_FETCH_WAITS:       /* rows of few lines: there was no time for it. FIXME: not measured */
-                vdc_fetch_begins(which, vdc.regs[1]);
-                break;
-            case VDC_FETCH_RUNS:
-                running[which] = 1;
-                break;
-            default:
-                break;
-        }
-    }
     vdc.scrnbufdraw ^= 0x100;
     vdc.attrbufdraw = vdc.scrnbufdraw;
-    for (which = 0; which < 2; which++) {
-        if (running[which] && (which ? (vdc.regs[25] & 0x40) : !(vdc.regs[25] & 0x80))) {
-            vdc_fetch_begins(which, vdc.regs[1]);
-        }
-    }
     vdc.text_counter = (next_fetch.origin[0][vdc.scrnbufdraw >> 8] - vdc.screen_adr) & vdc.vdc_address_mask;
     vdc.mem_counter = (next_fetch.origin[1][vdc.attrbufdraw >> 8] - vdc.attribute_adr) & vdc.vdc_address_mask;
     vdc.row_dark = 0;
@@ -872,6 +838,49 @@ void vdc_bitmap_changed(int column)
     this_line.bitmap = bitmap;
 }
 
+/* The last line went on to column `columns', behind the last one that was drawn. Without an end there is no border */
+static void draw_more_columns(unsigned int columns, int width)
+{
+    static uint32_t line[(VDC_SCREEN_WIDTH + 0x100 * 32) / 4];
+    raster_t *raster = &vdc.raster;
+    uint8_t *draw_buffer_ptr;
+    unsigned int current_line = raster->current_line;
+    unsigned int text_cols = vdc.screen_text_cols;
+    unsigned int bitmap_cols = vdc.mem_counter_inc;
+    int from = (int)(vdc.border_width + text_cols * vdc.charwidth);
+    int to, i;
+
+    if (columns > (width - vdc.border_width) / vdc.charwidth + 1) {
+        columns = (width - vdc.border_width) / vdc.charwidth + 1;
+    }
+    to = (int)(vdc.border_width + columns * vdc.charwidth);
+    if (to > width) {
+        to = width;
+    }
+    if (from >= to) {
+        return;
+    }
+    for (i = BUFFER_PLACES; i < 0x100; i++) {
+        int place = BUFFER_MIDDLE + (i - BUFFER_PLACES) % (BUFFER_PLACES - BUFFER_MIDDLE);
+
+        vdc.scrnbuf[vdc.scrnbufdraw + i] = vdc.scrnbuf[vdc.scrnbufdraw + place];
+        vdc.attrbuf[vdc.attrbufdraw + i] = vdc.attrbuf[vdc.attrbufdraw + place];
+    }
+    draw_buffer_ptr = raster->draw_buffer_ptr;
+    raster->draw_buffer_ptr = (uint8_t *)line;
+    vdc.screen_text_cols = vdc.mem_counter_inc = columns;
+    raster_modes_draw_line(raster->modes, raster->video_mode);
+    vdc.screen_text_cols = text_cols;
+    vdc.mem_counter_inc = bitmap_cols;
+    raster->draw_buffer_ptr = draw_buffer_ptr;
+
+    raster->current_line = drawn.line;
+    raster_draw_buffer_ptr_update(raster);
+    memcpy(raster->draw_buffer_ptr + from, (uint8_t *)line + from, to - from);
+    raster->cache[drawn.line].is_dirty = 1;
+    raster->current_line = current_line;
+}
+
 /* The line that was drawn last is over: what R1, R34 and R35 leave of it */
 static void line_ends(void)
 {
@@ -885,6 +894,9 @@ static void line_ends(void)
     if (vdc.raster.video_mode != VDC_IDLE_MODE && vdc_slots_display_width() < vdc.screen_text_cols) {
         cut_from = (int)(vdc.border_width + vdc_slots_display_width() * vdc.charwidth);
         text_end = (int)(vdc.border_width + (vdc.screen_text_cols + 1) * vdc.charwidth);
+    }
+    if (drawn.valid && this_line.active && vdc.raster.video_mode != VDC_IDLE_MODE && vdc_slots_display_width() > vdc.screen_text_cols) {
+        draw_more_columns(vdc_slots_display_width(), width);
     }
     display_ends();
     count = vdc_slots_black(from, to, width);

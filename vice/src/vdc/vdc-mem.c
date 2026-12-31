@@ -105,6 +105,13 @@ static const uint8_t regmask[38] = {
 /* The VDC's column counter, which is compared with R1, R34 and R35, is so many slots ahead (in 1/65536) */
 #define COLUMN_LEAD     199885  /* 3.05 */
 
+/* A fetch looks at R1 so many slots late (in 1/65536) */
+#define FETCH_LAG       65536
+
+/* When the column counter didn't meet R1 in a line, the counter for the row buffers has gone on by so much when the next
+   line begins (it goes back to 0 where the fetches end, that is before the end of the line) */
+#define SHIFT           2
+
 static struct {
     CLOCK line_clk;             /* the line began here... */
     unsigned int line_frac;     /* ... and so many 1/65536 cycles later */
@@ -113,13 +120,14 @@ static struct {
     int display;                /* display slots in this line */
     int refresh_from;           /* first refresh slot */
     int free_from;              /* first slot after display and refresh */
+    int again_from;             /* the column counter meets R1 once more in this line: refresh slots from here on, too. -1: no */
+    int shift;                  /* it didn't in the last line: the buffer's counter begins at SHIFT */
     int in_border;
     int slot;                   /* next slot to give away */
     int fetch_wanted[2];        /* characters, attributes of the next row */
     int new_row;                /* this line asked for a fetch, which hasn't begun */
     int fetch;                  /* what is being fetched: 0, 1, -1: nothing */
     int fetch_count;            /* (a fetch that is stopped leaves it as it is: the next one is so much shorter) */
-    unsigned int fetch_total;   /* the same, without wrapping */
     int fetch_step;             /* slots left of those for R27 */
     int fetch_tail;             /* 1: this is the slot after a fetch */
     int cpu;                    /* what waits for a slot: CPU_... */
@@ -290,7 +298,6 @@ static void slots_no_fetch(int which)
 {
     slots.fetch_wanted[which] = 0;
     if (slots.fetch == which) {
-        vdc_fetch_stops(which, slots.fetch_total);
         slots.fetch = -1;
     }
 }
@@ -305,14 +312,23 @@ static void slots_run(int end)
         end = slots.total;
     }
     for (s = slots.slot; s < end; s++) {
-        if (!slots.cpu && slots.fetch < 0 && !slots.fetch_wanted[0] && !slots.fetch_wanted[1]) {
+        if (!slots.cpu && slots.fetch < 0 && !slots.fetch_wanted[0] && !slots.fetch_wanted[1] && slots.again_from < 0) {
             slots.fetch_tail = 0;
             s = end;
             break;
         }
+        /* attributes switched off for a moment are not fetched for this row, not even if that was during the display */
+        if (!(vdc.regs[25] & 0x40)) {
+            slots_no_fetch(1);
+        }
         if (s < slots.display) {
             s = ((slots.display < end) ? slots.display : end) - 1;
             continue;
+        }
+        if (s == slots.again_from) {
+            slots.refresh_from = s;
+            slots.free_from = s + (vdc.regs[36] & 0x0f);
+            slots.again_from = -1;
         }
         if (s >= slots.refresh_from && s < slots.free_from) {
             continue;
@@ -321,16 +337,12 @@ static void slots_run(int end)
         if (vdc.regs[25] & 0x80) {
             slots_no_fetch(0);
         }
-        if (!(vdc.regs[25] & 0x40)) {
-            slots_no_fetch(1);
-        }
         if (slots.fetch < 0 && (slots.fetch_wanted[0] || slots.fetch_wanted[1])
             && !(slots.new_row && !slots.in_border && s == slots.free_from && slots.cpu == CPU_BLOCK)) {
             slots.fetch = slots.fetch_wanted[0] ? 0 : 1;
-            slots.fetch_total = 0;
             slots.fetch_step = 0;
             slots.new_row = 0;
-            vdc_fetch_begins(slots.fetch, (vdc.regs[1] - slots.fetch_count) & 0xff);
+            vdc_fetch_begins(slots.fetch, slots.shift);
         }
         if (slots.fetch >= 0) {
             if ((s > slots.free_from && s < slots.total - 2)
@@ -338,8 +350,8 @@ static void slots_run(int end)
                 if (slots.fetch_step) {
                     slots.fetch_step--;
                 } else {
+                    vdc_fetch_one(slots.fetch);
                     slots.fetch_count = (slots.fetch_count + 1) & 0xff;
-                    slots.fetch_total++;
                     if (slots.fetch_count == vdc.regs[1] && vdc.regs[27]
                         && !(slots.fetch == 0 && slots.fetch_wanted[1])) {
                         slots.fetch_step = SLOTS_STEP;
@@ -347,7 +359,7 @@ static void slots_run(int end)
                 }
                 if (slots.fetch_count == vdc.regs[1] && !slots.fetch_step) {
                     slots.fetch_wanted[slots.fetch] = 0;
-                    vdc_fetch_ends(slots.fetch, slots.fetch_total);
+                    vdc_fetch_ends(slots.fetch);
                     slots.fetch = -1;
                     slots.fetch_count = 0;
                     slots.fetch_tail = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
@@ -400,6 +412,8 @@ static void slots_new_width(int reg, int value)
             slots.display = slots.refresh_from = (value >= now) ? value : slots.total;
         }
         slots.free_from = slots.refresh_from + (vdc.regs[36] & 0x0f) + slots.in_border;
+    } else if (reg == 1 && !slots.in_border) {
+        slots.again_from = (value >= now && value < slots.total) ? value : -1;
     } else if (reg == 36 && now < slots.free_from) {
         slots.free_from = slots.refresh_from + (value & 0x0f) + slots.in_border;
         if (slots.free_from < now) {
@@ -475,12 +489,6 @@ void vdc_slots_line_ends(void)
 unsigned int vdc_slots_display_width(void)
 {
     return slots.in_border ? vdc.regs[1] : (unsigned int)slots.display;
-}
-
-/* What the characters (`which' = 0) or attributes (1) of the next row wait for */
-int vdc_slots_fetch_state(int which)
-{
-    return (slots.fetch == which) ? VDC_FETCH_RUNS : slots.fetch_wanted[which] ? VDC_FETCH_WAITS : VDC_FETCH_NOTHING;
 }
 
 void vdc_slots_cancel_fetches(void)
@@ -601,6 +609,9 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins)
     slots.copy_hit_from = (slots.copy_hit_from > slots.total) ? slots.copy_hit_from - slots.total : 0;
     slots.first_slot = -1;
     slots.new_row = 0;
+    slots.again_from = -1;
+    slots.shift = (!slots.in_border && slots.display >= slots.total) ? SHIFT : 0;
+    vdc.buffer_shift = row_begins ? 0 : slots.shift;
     slots.slot = 0;
     slots.line_clk = clk;
     slots.line_frac = frac;
@@ -632,6 +643,7 @@ void vdc_slots_reset(void)
 {
     memset(&slots, 0, sizeof(slots));
     slots.fetch = -1;
+    slots.again_from = -1;
     slots.ready = -1;
     slots.line_clk = maincpu_clk;
     slots.read_ahead = vdc_ram_read((uint16_t)((vdc.regs[18] << 8) | vdc.regs[19]));
@@ -743,7 +755,7 @@ void vdc_store(uint16_t addr, uint8_t value)
     /* otherwise we are writing to $d601
     save the old register value in case we need it for reference */
     if (vdc.update_reg == 1 || vdc.update_reg == 25 || vdc.update_reg == 27 || vdc.update_reg == 36) {
-        slots_run((slots_position(maincpu_clk) + 0xffff) >> 16);
+        slots_run((slots_position(maincpu_clk) + ((vdc.update_reg == 1) ? FETCH_LAG : 0) + 0xffff) >> 16);
         slots_new_width(vdc.update_reg, value);
         if (vdc.update_reg == 25 && slots.fetch >= 0 && ((slots.fetch == 0) ? (value & 0x80) : !(value & 0x40))) {
             /* the mode doesn't need the fetch that is running */

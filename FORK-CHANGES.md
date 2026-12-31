@@ -3299,10 +3299,8 @@ and attributes, so that every row shows which addresses it came from.
 - **R23:** the rest of a row is empty after the line where R23 was equal to the line counter. A shorter or
   longer value in the middle of a row changes nothing any more once that line is over.
 - The column counter that is compared with R1, R34 and R35 is 3 characters ahead of the memory accesses.
-- Not exact: when a program changes the attribute bit or R1 in every line, the last place of a fetch can be one
-  or two characters off, which moves the rows after it. R1 changed so that a running fetch misses its end
-  (the real VDC then reads 256 characters more) works only in some cases. R5 > R9 with interlace and
-  the 8568's picture are not measured.
+- R1 or the attribute bit changed in every line, and fetches that miss their end: section 86. R5 > R9 with interlace
+  and the 8568's picture are not measured.
 - Checked: all rolling and interlaced pictures of 73 and 74 are the same or nearer to the real ones, and so are the
   text/bitmap splits, now also right at the edge of a row. In the pictures of 21 VDC programs and 6 demos only the
   black parts of the border are new, and two lines of `testvdc.prg`. The VDC test disk gives the same result as
@@ -3421,3 +3419,36 @@ saved in that emulator since. Upstream's file is still only read.
 - Tested with a program that uses the drive in every way the KERNAL offers, on x64sc, x128, x128sc and xplus4 with both
   KERNALs, JiffyDOS with 100 random starts each, and next to emulated 1541, 1571 and 1581 drives. xscpu64 and x64dtv only with
   their normal KERNAL.
+
+## 86. x128, x128sc: the VDC when R1 or the attribute bit changes in every line
+
+Measured on the same real PAL C128 (8563, 16 KB): 252 settings, each with a pulse of 20 cycles in 150 lines following
+one another, at one of 63 places in the line. The pulse switches the attributes on, or off, or R1 from 80 to 40, or from
+40 to 80.
+
+- **A fetch reads byte by byte** and ends when its counter (8 bits) is equal to R1, looked at right after each byte. If
+  R1 changes so that the counter misses it, 256 more are read and all rows after it are moved.
+- **The row buffers have 82 places.** After the last one a fetch goes on in the middle (41), so the first 41 characters
+  of such a row stay right.
+- **Each time the column counter meets R1** the refresh slots follow, also for the second time in a line.
+- **A line where it never meets R1** has no refresh and no fetch, and no right border either: the characters go on. The next
+  line shows the row buffers 2 characters further (not if it is the first one of a row), and a fetch that begins there
+  puts its first byte in place 2.
+- **A row without a fetch** shows what was in the buffer. x128sc fetched the row at once, and one byte too many.
+- **Attributes switched off for a moment while the line is displayed** are not fetched for the next row either.
+- How near it is, in cells of 8 pixels that are wrong (a cell that is wrong by chance counts half the time):
+
+  | changed in every line | before | now | settings without a wrong row |
+  |---|---|---|---|
+  | attributes on | 1.4 % | 1.4 % | 58 of 63 |
+  | attributes off | 7.0 % | 5.8 % | 43 of 63 (was 20) |
+  | R1 80 to 40 | 30.1 % | 10.6 % | 28 of 63 (was 0) |
+  | R1 40 to 80 | 20.3 % | 7.6 % | 21 of 63 (was 11) |
+
+- Not exact: a pulse whose edge is within half a character of a decision. The real picture isn't the same from one run to
+  the next there, and one wrong fetch moves all rows after it. Attributes switched off in every line while the
+  attributes themselves are being fetched: the real VDC then changes the attributes of a row after its first line,
+  which isn't understood yet.
+- Checked: the 180 settings of section 75 (three are nearer to the real pictures, the others the same), the VDC test disk
+  (as near to the real C128 as before), and 98 VDC programs in x128sc and x128, three moments each without pressing keys:
+  the same pictures as before.
