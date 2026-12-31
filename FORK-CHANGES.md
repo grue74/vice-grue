@@ -3562,7 +3562,8 @@ came from tests with R27 = 1 only.
   change in one line, the settings of sections 75, 86 and 87 (only those with R27 changed, and they are nearer), the VDC
   test disk (as near as before), and 98 VDC programs in x128sc and x128, three moments each without pressing keys: the
   same pictures as before. (Four of the flickering VDC IHFLI pictures differed in the last run, but not in five more
-  runs, where the old version now and then differs from itself too. The last small change was tried with x128sc only.)
+  runs, where the old version now and then differs from itself too.)
+- Section 91 has a simpler rule for the 3 memory accesses, and what was not exact here for R1 and bitmaps.
 
 ## 90. The dialogs for images remember their folder (GTK3)
 
@@ -3576,3 +3577,38 @@ came from tests with R27 = 1 only.
   folder there, the first dialog after each start of the emulator begins in it. It is also in the list on the left of the
   dialog, and Alt+Home goes there. Empty (default): go on from the folder used last time.
 - A folder that doesn't exist any more is ignored.
+
+## 91. x128, x128sc: VDC fetches that don't fit into a row, R27 of bitmaps, rows of one line
+
+Measured on the same real PAL C128 (8563, 16 KB), in colour as in section 89. New tests: R1, R27, R36, R6, R9 and the
+attribute bit changed for 4 to 8 cycles in one line of one row, R1 and R27 the same way in a bitmap, and 216 still pictures
+with rows of 2 to 8 lines, where the characters and attributes of a row often don't fit into its memory accesses.
+
+- **Each of the two row buffers has its own counter.** When a line ends before the column counter meets R1, the buffer on
+  the screen goes on 2 places further, and only that one. If it was the last line of the row, the next fetch into that
+  buffer begins at place 2.
+- **A fetch of characters that is still running when a row begins** goes on in the other buffer, from its first place, and
+  the first line of the new row is shown 2 characters off. That also happens when the last character came in the very last
+  memory access for fetches of the row.
+- **Attributes that aren't ready when a row begins** give way to the next characters, but the counter isn't reset: of these
+  only as many are read as were missing from the attributes. (Rows of 3 lines, 80 characters: the rows begin at 0, 40, 120,
+  160, 240 ...) x128sc finished the attributes first.
+- **R27: every line loses one memory access for fetches** if R27 isn't 0 where its display part ends, and the value is
+  added right after the last byte. This replaces the 3 accesses after the fetch of section 89: with 80 characters and rows
+  of 8 lines it is the same until the characters are ready, with other heights it isn't. All results of section 89 stay as
+  they are (126 of 127). The memory timing tests of section 55 with R27 set agree: when the CPU's block fills end fits 7 to
+  9 accesses lost in each row on the real C128, 7 in x128sc now, and 5 before.
+- **R27 of a bitmap** is looked at where the display part of each line ends, and not at the end of the line: there it is
+  noted whether it is 0, and the value is added about one cycle later. If only one of the two is 0, the address goes on by 1
+  or by R27 - 1.
+- **Rows of one line (R9 = 0) show nothing at all**, and the blank bit of $D600 stays set, interlaced or not, whatever R1,
+  R4, R6 and the mode are. A program that waits for the end of the blank waits for ever.
+- Pictures with low rows: with R27 = 0 or 3, attributes on or off and R1 = 30 to 80, 167 of 168 are now as on the C128 but for
+  the noise of the capture; before, up to 93 % of the characters were wrong in those whose fetches don't fit.
+- An older test of R27 in a bitmap (section 87): 15.3 % wrong pixels, now 4.3 %.
+- Right already: R36 (also 0), R6, R9 7 to 3 and the attribute bit changed in one line.
+- Not exact: rows of 2 or 3 lines with R1 = 90 or 100, attributes that don't fit there with R27 as well, edges within a
+  cycle of a decision. Not measured: R9 changed to 0 and back within a picture, the 8568.
+- Checked: the settings of sections 75 and 86 to 89 (as before or nearer), the 36 memory timing tests of section 55 (as
+  before without R27, nearer with it), the VDC test disk (as near as before), and 98 VDC programs in x128sc and x128 at
+  three moments each, without pressing keys: the same pictures as before.

@@ -305,6 +305,8 @@ void vdc_slots_cancel_fetches(void);
 int vdc_slots_black(int *from, int *to, int width);
 void vdc_fetch_begins(int which, unsigned int place);
 void vdc_fetch_one(int which);
+void vdc_fetch_other_buffer(int which);
+extern void vdc_bitmap_skip_changes(int slots);
 void vdc_fetch_ends(int which, unsigned int skip);
 void vdc_compare_height(void);
 void vdc_compare_row_end(unsigned int last);

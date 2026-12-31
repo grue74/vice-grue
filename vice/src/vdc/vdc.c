@@ -691,6 +691,7 @@ static struct {
     int active;                 /* this is a line of a picture */
     int done;                   /* its display part is over */
     int bitmap;
+    int skip_noted;     /* R27 wasn't 0 where the display part ended, -1: not there yet */
 } this_line;
 
 /* The rest of a row is empty after its line R23: R23 is compared one line before that one, all the time */
@@ -728,13 +729,46 @@ static void take_start_address(int which)
     }
 }
 
+/* In bitmap mode R27 is looked at twice: where the display part ends it is noted whether it is 0,
+   and a little later its value is added. If it is 0 only then, the address still goes one further, as after a fetch; if
+   it was 0 only before, one less is added.
+   `slots': how far behind the end of the display part it is now, before R27 changes */
+#define BITMAP_SKIP_SLOTS 2
+
+static void note_bitmap_skip(void)
+{
+    if (this_line.skip_noted < 0) {
+        this_line.skip_noted = vdc.skip_after_line != 0;
+    }
+}
+
+static void display_ends(void);
+
+void vdc_bitmap_skip_changes(int slots)
+{
+    if (this_line.active && this_line.bitmap && !this_line.done) {
+        if (slots >= 0) {
+            note_bitmap_skip();
+        }
+        if (slots >= BITMAP_SKIP_SLOTS) {
+            display_ends();
+        }
+    }
+}
+
 /* The display part of the line is over */
 static void display_ends(void)
 {
     if (!this_line.done) {
         this_line.done = 1;
         if (this_line.active && this_line.bitmap) {
-            next_fetch.address[0] = (vdc.bitmap_counter + vdc_slots_display_width() + vdc.skip_after_line) & vdc.vdc_address_mask;
+            unsigned int skip = vdc.skip_after_line;
+
+            note_bitmap_skip();
+            if (this_line.skip_noted != (skip != 0)) {
+                skip = skip ? skip - 1 : 1;
+            }
+            next_fetch.address[0] = (vdc.bitmap_counter + vdc_slots_display_width() + skip) & vdc.vdc_address_mask;
         }
     }
 }
@@ -751,6 +785,12 @@ void vdc_fetch_begins(int which, unsigned int place)
     }
     next_fetch.place[which] = place;
     next_fetch.origin[which][(vdc.attrbufdraw ^ 0x100) >> 8] = (which ? vdc.attribute_adr : vdc.screen_adr) + next_fetch.address[which] - place;
+}
+
+/* A row begins while a fetch is running */
+void vdc_fetch_other_buffer(int which)
+{
+    next_fetch.place[which] = 0;
 }
 
 /* One character or attribute of it */
@@ -984,7 +1024,8 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
         /* FIXME: not clamping to 8bits here so the "> vdc.regs[4]" case below catches reg#4=$FF and still shows an image. */
 
         /* FIXME this seems a bit messy and/or is in the wrong spot */
-        if (vdc.row_counter == 1) { /* we think anything visible starts on internal row 1 */
+        /* With rows of one line the 8563 shows nothing at all, and the blank bit stays set, interlaced or not */
+        if (vdc.row_counter == 1 && (vdc.regs[9] & 0x1f)) { /* we think anything visible starts on internal row 1 */
             vdc.display_enable = 1;
         }
 
@@ -1273,6 +1314,7 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
 
     this_line.active = vdc.draw_active;
     this_line.done = 0;
+    this_line.skip_noted = -1;
     this_line.bitmap = !!(vdc.regs[25] & 0x80);
     vdc.bitmap_counter = next_fetch.address[0];
     vdc.raster.ycounter = vdc.draw_counter_y;   /* FIXME quick hack. maybe just use ycounter in the first place? Check side effects with memory inc functions */
