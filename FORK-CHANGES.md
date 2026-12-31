@@ -3607,8 +3607,28 @@ with rows of 2 to 8 lines, where the characters and attributes of a row often do
   the noise of the capture; before, up to 93 % of the characters were wrong in those whose fetches don't fit.
 - An older test of R27 in a bitmap (section 87): 15.3 % wrong pixels, now 4.3 %.
 - Right already: R36 (also 0), R6, R9 7 to 3 and the attribute bit changed in one line.
-- Not exact: rows of 2 or 3 lines with R1 = 90 or 100, attributes that don't fit there with R27 as well, edges within a
-  cycle of a decision. Not measured: R9 changed to 0 and back within a picture, the 8568.
+- Not exact: rows of 2 or 3 lines with R1 = 90 or 100 (better in section 92), attributes that don't fit there with R27 as
+  well, edges within a cycle of a decision. Not measured: R9 changed to 0 and back within a picture, the 8568.
 - Checked: the settings of sections 75 and 86 to 89 (as before or nearer), the 36 memory timing tests of section 55 (as
   before without R27, nearer with it), the VDC test disk (as near as before), and 98 VDC programs in x128sc and x128 at
   three moments each, without pressing keys: the same pictures as before.
+
+## 92. x128, x128sc: the first row of a picture after fetches that didn't fit
+
+From the recordings of section 91 (real PAL C128, 8563), without new measurements: with rows of 2 or 3 lines and 90 or 100
+characters the rows of the picture came from wrong addresses.
+
+- **The counter isn't reset at the end of a picture either.** What the last row didn't get is dropped, but the first row of
+  the next picture is fetched with the counter where it was, so fewer characters are read, and all later rows begin that
+  much earlier.
+- **A fetch that is still running when the row below the picture begins** goes on at the start address (R12/R13 or
+  R20/R21).
+- In the settings looked at row by row, the rows now begin at the same addresses as on the C128. Of the six worst settings
+  (70 to 91 % wrong characters before) three are right now but for 5 to 8 %.
+- What a row doesn't fetch is left over from the pictures before it, so a comparison has to come from the same setting as on
+  the C128. The first comparison didn't, and counted 16 to 19 % in those three.
+- Not exact: rows of 2 lines with attributes that don't fit: R1 = 90, and R1 = 80 to 100 with R27 = 3 (24 to 51 % wrong,
+  nearly all in the right part of the rows).
+- Checked: the other 1,660 pictures of section 91's tests (none changed), the tests of sections 75 and 86 to 89, the 36
+  memory timing tests of section 55 and the VDC test disk (as before), and 98 VDC programs in x128sc and x128 at three
+  moments each, without pressing keys: the same pictures as before.

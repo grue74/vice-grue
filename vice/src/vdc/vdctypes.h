@@ -300,7 +300,7 @@ void vdc_slots_reset(void);
 void vdc_slots_finish(void);
 void vdc_slots_line_ends(void);
 unsigned int vdc_slots_display_width(void);
-void vdc_slots_cancel_fetches(void);
+int vdc_slots_cancel_fetches(void);
 #define VDC_BLACK_SPANS     18
 int vdc_slots_black(int *from, int *to, int width);
 void vdc_fetch_begins(int which, unsigned int place);

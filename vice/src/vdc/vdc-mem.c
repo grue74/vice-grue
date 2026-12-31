@@ -535,8 +535,13 @@ unsigned int vdc_slots_display_width(void)
     return slots.in_border ? vdc.regs[1] : (unsigned int)slots.display;
 }
 
-void vdc_slots_cancel_fetches(void)
+int vdc_slots_cancel_fetches(void)
 {
+    int count;
+
+    slots_run(slots.total);
+    slots_skip(slots.total);
+    count = (slots.fetch_count == 0xff) ? -1 : slots.fetch_count;
     slots.fetch_wanted[0] = slots.fetch_wanted[1] = 0;
     slots.fetch = -1;
     slots.fetch_count = vdc.skip_after_line ? 0xff : 0;
@@ -544,6 +549,7 @@ void vdc_slots_cancel_fetches(void)
     slots.skip_slot = SLOT_NOT_READY;
     slots.skip_noted = 0;
     slots.chars_end = -1;
+    return count;
 }
 
 /* R34 and R35 switch the picture on and off, border and all: on where the VDC's column counter equals R34, off (black)

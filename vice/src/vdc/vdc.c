@@ -787,9 +787,12 @@ void vdc_fetch_begins(int which, unsigned int place)
     next_fetch.origin[which][(vdc.attrbufdraw ^ 0x100) >> 8] = (which ? vdc.attribute_adr : vdc.screen_adr) + next_fetch.address[which] - place;
 }
 
-/* A row begins while a fetch is running */
+/* A row begins while a fetch is running. If it is the row below the picture, the rest comes from the start address */
 void vdc_fetch_other_buffer(int which)
 {
+    if (next_fetch.at_start[which]) {
+        take_start_address(which);
+    }
     next_fetch.place[which] = 0;
 }
 
@@ -812,27 +815,29 @@ void vdc_fetch_ends(int which, unsigned int skip)
     next_fetch.address[which] = (next_fetch.address[which] + skip) & vdc.vdc_address_mask;
 }
 
-/* All at once */
-static void fetch_all(int which)
+/* All at once, `count' of them are there already */
+static void fetch_all(int which, int count)
 {
-    unsigned int i;
-
     vdc_fetch_begins(which, 0);
-    for (i = 0; i < vdc.regs[1]; i++) {
+    for (; count < (int)vdc.regs[1]; count++) {
         vdc_fetch_one(which);
     }
-    vdc_fetch_ends(which, vdc.skip_after_line);
+    /* see slots_skip() */
+    vdc_fetch_ends(which, vdc.skip_after_line ? vdc.skip_after_line - 1 : 0);
 }
 
 /* The fetches of the row below the picture, all at once */
 static void fetch_first_row(void)
 {
-    vdc_slots_cancel_fetches();
+    /* what the last row of the picture didn't get is dropped, but the counter isn't reset: so much less is fetched here */
+    int count = vdc_slots_cancel_fetches();
+
     if (!(vdc.regs[25] & 0x80)) {
-        fetch_all(0);
+        fetch_all(0, count);
+        count = vdc.skip_after_line ? -1 : 0;
     }
     if (vdc.regs[25] & 0x40) {
-        fetch_all(1);
+        fetch_all(1, count);
     }
 }
 
