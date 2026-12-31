@@ -3462,7 +3462,7 @@ following one another or in one line only.
 - **R9 is compared twice.** The next row is fetched if the number of the next line was equal to R9 at any moment of a
   line. The row ends only if the line has the number R9 about 2.5 characters after its beginning. So changing R9 for a
   moment can fetch a row more, and the one before it is never shown.
-- **R27 is looked at once per row** (twice with attributes: section 88), right after the last byte of the fetch, and added a row later, to the characters
+- **R27 is looked at once per row** (twice with attributes: section 88; the whole rule: section 89), right after the last byte of the fetch, and added a row later, to the characters
   and the attributes. If it isn't 0, adding it takes 5 fetch slots, often in the next line, and only then the VDC looks at
   it again. With a pulse in every line every second row can be moved by that.
 - **R36 (refresh)** ends the refresh where its counter (4 bits) is equal to it. If it gets smaller during the refresh, the
@@ -3531,6 +3531,38 @@ of the sections before, about 1,300 settings, 25 frames each:
   sections 75, 86 and 87 (one of them nearer to the real picture, the others the same), the VDC test disk (as near to the
   real C128 as before), and 98 VDC programs in x128sc and x128, three moments each without pressing keys. One picture
   differed once in x128sc, but was the same in nine more runs of each version.
+
+## 89. x128, x128sc: how the VDC adds R27, measured in colour
+
+Measured on the same real PAL C128 (8563, 16 KB) through its RGB output, with characters and attributes that can both be
+read back from the picture. The scaler in front of the capture card blends lines where the picture changes from frame to
+frame, so only lines that weren't blended count. In the new test R27 has another value (1, 2, 4 ... 128) in each of 8
+lines: what is added to an address shows which line it was taken from. This replaces the rule for R27 of section 88, which
+came from tests with R27 = 1 only.
+
+- While a row is being fetched, the VDC notes if R27 isn't 0 **where the display part of a line ends** (column counter =
+  R1). Then it waits for 3 memory accesses after the fetch, often in the next line, and adds what R27 is **then**. After the
+  characters it gives up as soon as R27 is 0 there.
+- If that wasn't noted, it adds what R27 is right after the last byte of the fetch.
+- Adding R27 **takes the place of the last step of the address**, and that step goes to the next fetch: this one reads one
+  byte more (it isn't seen) and its address ends one further. So R27 = 8 for the characters of one row only moves them by 7
+  and the attributes by 1. With R27 always the same nothing changes: every row is R1 + R27 further.
+- All 127 settings with a value for each line are as on the real C128, but for one at the edge of a decision, where
+  x128sc's pictures alternate. (Rows that couldn't be read are not compared: in 5 settings.)
+- With a pulse in 150 lines the lines that agree went from 28 % to 87 to 100 % at the places where the old rule failed
+  (cycles 43 to 49). The older pictures of section 87, measured without colour: 13.1 % wrong pixels, now 3.0 %.
+- The same with the values of the NTSC KERNAL (R0 = 126, R4 = 32, R7 = 29; only the CPU keeps its PAL clock): 62 of 64
+  settings as on the real C128, 41 with the old rule; the other two are one CPU cycle off at an edge. The frame is as long
+  as in x128sc: 264 lines, 59.65 Hz (16517.9 CPU cycles, x128sc 16516.7).
+- Right already, measured again in colour: R9 7 to 3 (98 %; the 15 % of section 87 were the scaler's blending), and R36 5
+  to 0 where the refresh isn't hit. Places where the scaler loses the picture can't be judged.
+- Not exact: R27 going back to 0 just where the display part ends (the real VDC then loses a whole fetch now and then); a
+  refresh that doesn't end (R36 = 0); R1 changed during a fetch, as in section 86; R27 of a bitmap.
+- Checked: the 36 memory timing tests of section 55 (as near to the real C128 as before), the tests of section 88 with a
+  change in one line, the settings of sections 75, 86 and 87 (only those with R27 changed, and they are nearer), the VDC
+  test disk (as near as before), and 98 VDC programs in x128sc and x128, three moments each without pressing keys: the
+  same pictures as before. (Four of the flickering VDC IHFLI pictures differed in the last run, but not in five more
+  runs, where the old version now and then differs from itself too. The last small change was tried with x128sc only.)
 
 ## 90. The dialogs for images remember their folder (GTK3)
 

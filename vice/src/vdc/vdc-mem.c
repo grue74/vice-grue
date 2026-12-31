@@ -99,8 +99,7 @@ static const uint8_t regmask[38] = {
 #define COPY_BYTES      3       /* bytes of a copy that are on their way to the CPU */
 #define COPY_TIED       2
 #define COPY_HIT_DELAY  1       /* an access disturbs a copy not before so many slots after the next one */
-#define SLOTS_STEP      5       /* to add R27 */
-#define SLOTS_STEP_2    3       /* the same after the attributes, if it was done after the characters, too */
+#define SLOTS_STEP      3       /* to add R27, if that was noted before the fetch ended */
 #define SLOT_PHASE      29491   /* the slots begin 0.45 slots after the line (in 1/65536) */
 
 /* The VDC's column counter, which is compared with R1, R34 and R35, is so many slots ahead (in 1/65536) */
@@ -139,11 +138,12 @@ static struct {
     int new_row;                /* this line asked for a fetch, which hasn't begun */
     int fetch;                  /* what is being fetched: 0, 1, -1: nothing */
     int fetch_count;            /* (a fetch that is stopped leaves it as it is: the next one is so much shorter) */
-    int fetch_step;             /* slots left of those for R27 */
-    int skip_wanted;            /* what was fetched, but R27 isn't added yet: characters 1, attributes 2 */
-    unsigned int skip_used;     /* R27 at that moment, a row before */
+    int first_done;             /* a fetch of this row is over */
+    int second_fetch;           /* the last fetch was the second one of the row */
+    int skip_noted;             /* R27 wasn't 0 where the display part of a line ended */
+    int skip_wait;              /* slots left until then, 0: not waiting */
+    int skip_which;             /* what was fetched, but R27 isn't added yet, -1: nothing */
     int skip_slot;              /* when it is, SLOT_NOT_READY: not known yet */
-    int skip_lost;              /* the slots for that are lost already in this row */
     int fetch_tail;             /* 1: this is the slot after a fetch */
     int cpu;                    /* what waits for a slot: CPU_... */
     int block_lost;             /* fill: the next slot is lost */
@@ -308,23 +308,25 @@ static int cpu_slot(int s)
     return 1;
 }
 
-/* R27 is added to the address after each fetch, of characters or attributes. That is what it was after the fetch before
-   (with attributes: the value seen after the characters is for the attributes, the one after the attributes for the next
-   row's characters). If it isn't 0, that takes SLOTS_STEP of the slots for fetches after the first fetch of a row (often
-   in the next line). After the attributes that came behind characters it takes SLOTS_STEP_2, and the CPU can have them.
-   Then the VDC looks at R27 for the next time; if there was nothing to add, it does that right after the last byte.
+/* R27 is added to the address after each fetch, of characters or attributes (measured on an 8563, with another value in
+   every line):
+   - While a row is being fetched the VDC notes if R27 isn't 0 where the column counter meets R1. Then adding it takes
+     SLOTS_STEP of the slots for fetches (often in the next line), and the value is what R27 is after them. If it is 0 at
+     one of them that is given up, and the next fetch begins. After the attributes that came behind characters it isn't
+     given up, but the CPU can have these slots.
+   - Otherwise the value is what R27 is right after the last byte.
+   - If it is 0, nothing is done. If not, that takes the place of the last step of the address, and the counter of the
+     next fetch (the attributes, or the next row) begins one lower: it gets one byte more, which isn't seen, and its
+     address goes one further. With R27 always the same, each row is R1 + R27 further.
    `now': it is so late */
 static void slots_skip(int now)
 {
-    if (slots.skip_wanted && slots.skip_slot != SLOT_NOT_READY && slots.skip_slot <= now) {
-        if (slots.skip_wanted & 1) {
-            vdc_fetch_ends(0, slots.skip_used);
+    if (slots.skip_which >= 0 && slots.skip_slot != SLOT_NOT_READY && slots.skip_slot <= now) {
+        if (vdc.skip_after_line) {
+            vdc_fetch_ends(slots.skip_which, vdc.skip_after_line - 1);
+            slots.fetch_count = (slots.fetch_count - 1) & 0xff;
         }
-        if (slots.skip_wanted & 2) {
-            vdc_fetch_ends(1, slots.skip_used);
-        }
-        slots.skip_used = vdc.skip_after_line;
-        slots.skip_wanted = 0;
+        slots.skip_which = -1;
         slots.skip_slot = SLOT_NOT_READY;
     }
 }
@@ -348,7 +350,8 @@ static void slots_run(int end)
         end = slots.total;
     }
     for (s = slots.slot; s < end; s++) {
-        if (!slots.cpu && slots.fetch < 0 && !slots.fetch_wanted[0] && !slots.fetch_wanted[1] && slots.again_from < 0) {
+        if (!slots.cpu && slots.fetch < 0 && !slots.fetch_wanted[0] && !slots.fetch_wanted[1] && slots.again_from < 0
+            && !slots.skip_wait) {
             slots.fetch_tail = 0;
             s = end;
             break;
@@ -366,6 +369,9 @@ static void slots_run(int end)
             slots.free_from = s + (vdc.regs[36] & 0x0f);
             slots.again_from = -1;
         }
+        if (s == slots.refresh_from && vdc.skip_after_line && (slots.fetch_wanted[0] || slots.fetch_wanted[1])) {
+            slots.skip_noted = 1;
+        }
         if (s >= slots.refresh_from && s < slots.free_from) {
             continue;
         }
@@ -373,47 +379,43 @@ static void slots_run(int end)
         if (vdc.regs[25] & 0x80) {
             slots_no_fetch(0);
         }
+        if (slots.skip_wait) {
+            if (s > slots.free_from && s < slots.total - 2) {
+                if (!vdc.skip_after_line && !slots.second_fetch) {
+                    slots.skip_wait = 0;
+                    slots.skip_which = -1;
+                } else if (--slots.skip_wait == 0) {
+                    slots.skip_slot = s + 1;
+                }
+            }
+            if (!slots.second_fetch) {
+                continue;
+            }
+        }
         if (slots.fetch < 0 && (slots.fetch_wanted[0] || slots.fetch_wanted[1])
             && !(slots.new_row && !slots.in_border && s == slots.free_from && slots.cpu == CPU_BLOCK)) {
             slots.fetch = slots.fetch_wanted[0] ? 0 : 1;
-            slots.fetch_step = 0;
             slots.new_row = 0;
-            if (slots.fetch == 0) {
-                /* the attributes didn't come */
-                if (slots.skip_wanted) {
-                    slots.skip_slot = s;
-                    slots_skip(s);
-                }
-            }
             vdc_fetch_begins(slots.fetch, slots.shift);
         }
         if (slots.fetch >= 0) {
             if ((s > slots.free_from && s < slots.total - 2)
                 || (slots.in_border && s < slots.refresh_from)) {
-                if (slots.fetch_step) {
-                    slots.fetch_step--;
-                } else {
-                    vdc_fetch_one(slots.fetch);
-                    slots.fetch_count = (slots.fetch_count + 1) & 0xff;
-                    if (slots.fetch_count == vdc.regs[1]) {
-                        slots_skip(s);
-                        slots.skip_wanted |= 1 << slots.fetch;
-                        if (!slots.skip_used) {
-                            slots.skip_slot = s + 1;
-                        } else if (slots.fetch == 1 && slots.skip_lost) {
-                            slots.skip_slot = s + SLOTS_STEP_2;
-                        } else {
-                            slots.fetch_step = SLOTS_STEP;
-                        }
-                        slots.skip_lost = (slots.fetch == 0 && slots.fetch_wanted[1] && slots.skip_used);
+                vdc_fetch_one(slots.fetch);
+                slots.fetch_count = (slots.fetch_count + 1) & 0xff;
+                if (slots.fetch_count == vdc.regs[1]) {
+                    slots_skip(s);
+                    slots.skip_which = slots.fetch;
+                    if (slots.skip_noted) {
+                        slots.skip_wait = SLOTS_STEP;
+                        slots.skip_slot = SLOT_NOT_READY;
+                    } else {
+                        slots.skip_slot = s + 1;
                     }
-                }
-                if (slots.fetch_count == vdc.regs[1] && !slots.fetch_step) {
+                    slots.skip_noted = 0;
                     slots.fetch_wanted[slots.fetch] = 0;
-                    if (slots.skip_wanted && slots.skip_slot == SLOT_NOT_READY) {
-                        slots.skip_slot = s;
-                        slots_skip(s);
-                    }
+                    slots.second_fetch = (slots.fetch == 1 && slots.first_done);
+                    slots.first_done = 1;
                     slots.fetch = -1;
                     slots.fetch_count = 0;
                     slots.fetch_tail = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
@@ -555,7 +557,11 @@ void vdc_slots_cancel_fetches(void)
 {
     slots.fetch_wanted[0] = slots.fetch_wanted[1] = 0;
     slots.fetch = -1;
-    slots.fetch_count = 0;
+    slots.fetch_count = vdc.skip_after_line ? 0xff : 0;
+    slots.skip_which = -1;
+    slots.skip_slot = SLOT_NOT_READY;
+    slots.skip_wait = 0;
+    slots.skip_noted = 0;
 }
 
 /* R34 and R35 switch the picture on and off, border and all: on where the VDC's column counter equals R34, off (black)
@@ -699,6 +705,10 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins, int fetch)
         /* get the next one */
         if (vdc.regs[1]) {
             slots.new_row = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
+            if (slots.new_row) {
+                slots.skip_noted = 0;
+                slots.first_done = 0;
+            }
             slots.fetch_wanted[0] |= !(vdc.regs[25] & 0x80);
             slots.fetch_wanted[1] |= !!(vdc.regs[25] & 0x40);
         }
@@ -710,7 +720,7 @@ void vdc_slots_reset(void)
     memset(&slots, 0, sizeof(slots));
     slots.fetch = -1;
     slots.skip_slot = SLOT_NOT_READY;
-    slots.skip_used = vdc.skip_after_line;
+    slots.skip_which = -1;
     slots.again_from = -1;
     slots.ready = -1;
     slots.line_clk = maincpu_clk;
