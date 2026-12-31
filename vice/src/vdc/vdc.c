@@ -650,7 +650,7 @@ static void draw_line(void)
     }
 }
 
-/* Register `reg' (24, 25, 26 or 28), which had the value `old', has changed the picture from pixel `x' of the current line on.
+/* Register `reg' (22, 24, 25, 26 or 28), which had the value `old', has changed the picture from pixel `x' of the current line on.
    `next_x' is the same place, counted in the next line */
 void vdc_line_changed(int x, int next_x, int reg, uint8_t old)
 {
@@ -699,6 +699,12 @@ static struct {
     int hit;                    /* they were the same in this line, ... */
     int last_hit;               /* ... in the last one */
 } height;
+
+static struct {
+    int hit;                    /* the next line is the last one of a row, or was at some moment */
+    int now;                    /* this one is */
+    int over;                   /* the one before it was: the next row is fetched */
+} row_end;
 
 static void take_start_address(int which)
 {
@@ -760,9 +766,9 @@ void vdc_fetch_one(int which)
 }
 
 /* It got all of them */
-void vdc_fetch_ends(int which)
+void vdc_fetch_ends(int which, unsigned int skip)
 {
-    next_fetch.address[which] = (next_fetch.address[which] + vdc.skip_after_line) & vdc.vdc_address_mask;
+    next_fetch.address[which] = (next_fetch.address[which] + skip) & vdc.vdc_address_mask;
 }
 
 /* All at once */
@@ -774,7 +780,7 @@ static void fetch_all(int which)
     for (i = 0; i < vdc.regs[1]; i++) {
         vdc_fetch_one(which);
     }
-    vdc_fetch_ends(which);
+    vdc_fetch_ends(which, vdc.skip_after_line);
 }
 
 /* The fetches of the row below the picture, all at once */
@@ -806,6 +812,33 @@ void vdc_compare_height(void)
 
     if (last >= height.next_y && last <= height.next_y + vdc.interlaced) {
         height.hit = 1;
+    }
+}
+
+static int is_last_line(unsigned int y)
+{
+    return y == (vdc.regs[9] & 0x1fu) || y + vdc.interlaced == (vdc.regs[9] & 0x1fu);
+}
+
+/* A row's last line does two things. The next row is fetched after it: for that the number of the next line is compared
+   with R9, all the time, and it is enough if they are the same at any moment. The row ends if the line has the number
+   R9 a few characters after its beginning. So a changed R9 can fetch a row more, and the one before it is never shown */
+void vdc_compare_row_end(void)
+{
+    if (is_last_line(height.next_y)) {
+        row_end.hit = 1;
+    }
+}
+
+/* R9 has changed before the end of the row was decided in this line */
+void vdc_row_end_changed(void)
+{
+    if (!vdc.vert_fine_adj) {
+        vdc.row_counter_latch = is_last_line(vdc.row_counter_y);
+    }
+    if (vdc.draw_active && !vdc.prime_draw) {
+        vdc.draw_counter_latch = is_last_line(vdc.draw_counter_y);
+        height.next_y = vdc.draw_counter_latch ? 0 : (vdc.draw_counter_y + 1 + vdc.interlaced) & 0x1f;
     }
 }
 
@@ -1226,6 +1259,10 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
         height.next_y = (vdc.draw_counter_y + 1 + vdc.interlaced) & 0x1F;
     }
     vdc_compare_height();
+    row_end.over = row_end.now && vdc.draw_active;
+    row_end.now = row_end.hit;
+    row_end.hit = 0;
+    vdc_compare_row_end();
 
     this_line.active = vdc.draw_active;
     this_line.done = 0;
@@ -1263,7 +1300,7 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
         vdc.draw_counter, vdc.draw_counter_y, vdc.raster.current_line, vdc.draw_active, vdc.vsync, vdc.mem_counter, vdc.bitmap_counter,
         (vdc.attribute_adr + vdc.mem_counter) & vdc.vdc_address_mask, (vdc.screen_adr + vdc.bitmap_counter) & vdc.vdc_address_mask, vdc.frame_counter); */
 
-    vdc_slots_new_line(maincpu_clk - offset, next_line_accu, row_is_new);
+    vdc_slots_new_line(maincpu_clk - offset, next_line_accu, row_is_new, row_is_new || row_end.over);
 
     /* actually draw the current raster line */
     draw_line();

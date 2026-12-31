@@ -295,7 +295,7 @@ void vdc_calculate_xsync(void);
 void vdc_line_changed(int x, int next_x, int reg, uint8_t old);
 void vdc_pen_row_start(uint8_t *row, unsigned int *y);
 void vdc_pen_row_next(uint8_t *row, unsigned int *y);
-void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins);
+void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins, int fetch);
 void vdc_slots_reset(void);
 void vdc_slots_finish(void);
 void vdc_slots_line_ends(void);
@@ -305,8 +305,10 @@ void vdc_slots_cancel_fetches(void);
 int vdc_slots_black(int *from, int *to, int width);
 void vdc_fetch_begins(int which, unsigned int place);
 void vdc_fetch_one(int which);
-void vdc_fetch_ends(int which);
+void vdc_fetch_ends(int which, unsigned int skip);
 void vdc_compare_height(void);
+void vdc_compare_row_end(void);
+void vdc_row_end_changed(void);
 void vdc_bitmap_changed(int column);
 
 #endif

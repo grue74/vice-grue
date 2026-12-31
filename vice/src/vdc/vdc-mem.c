@@ -99,7 +99,7 @@ static const uint8_t regmask[38] = {
 #define COPY_BYTES      3       /* bytes of a copy that are on their way to the CPU */
 #define COPY_TIED       2
 #define COPY_HIT_DELAY  1       /* an access disturbs a copy not before so many slots after the next one */
-#define SLOTS_STEP      5       /* more slots per row if R27 isn't 0 */
+#define SLOTS_STEP      5       /* to add R27 */
 #define SLOT_PHASE      29491   /* the slots begin 0.45 slots after the line (in 1/65536) */
 
 /* The VDC's column counter, which is compared with R1, R34 and R35, is so many slots ahead (in 1/65536) */
@@ -107,6 +107,9 @@ static const uint8_t regmask[38] = {
 
 /* A fetch looks at R1 so many slots late (in 1/65536) */
 #define FETCH_LAG       65536
+
+/* It is decided so many slots (in 1/65536) after the beginning of a line if it is the last one of its row */
+#define ROW_END_AT      (5 * 65536 / 2)
 
 /* When the column counter didn't meet R1 in a line, the counter for the row buffers has gone on by so much when the next
    line begins (it goes back to 0 where the fetches end, that is before the end of the line) */
@@ -129,6 +132,9 @@ static struct {
     int fetch;                  /* what is being fetched: 0, 1, -1: nothing */
     int fetch_count;            /* (a fetch that is stopped leaves it as it is: the next one is so much shorter) */
     int fetch_step;             /* slots left of those for R27 */
+    int skip_wanted;            /* what was fetched, but R27 isn't added yet: characters 1, attributes 2 */
+    unsigned int skip_used;     /* R27 at that moment, a row before */
+    int skip_slot;              /* when it is, SLOT_NOT_READY: not known yet */
     int fetch_tail;             /* 1: this is the slot after a fetch */
     int cpu;                    /* what waits for a slot: CPU_... */
     int block_lost;             /* fill: the next slot is lost */
@@ -294,6 +300,24 @@ static int cpu_slot(int s)
 }
 
 /* The mode doesn't need this fetch */
+/* R27 is added to the addresses once for all that was fetched. That is what it was when the row before was ready. If it
+   isn't 0, that takes SLOTS_STEP of the slots for fetches (often in the next line). Then the VDC looks at R27 for the next
+   time; if there was nothing to add, it does that right after the last byte. `now': it is so late */
+static void slots_skip(int now)
+{
+    if (slots.skip_wanted && slots.skip_slot != SLOT_NOT_READY && slots.skip_slot <= now) {
+        if (slots.skip_wanted & 1) {
+            vdc_fetch_ends(0, slots.skip_used);
+        }
+        if (slots.skip_wanted & 2) {
+            vdc_fetch_ends(1, slots.skip_used);
+        }
+        slots.skip_used = vdc.skip_after_line;
+        slots.skip_wanted = 0;
+        slots.skip_slot = SLOT_NOT_READY;
+    }
+}
+
 static void slots_no_fetch(int which)
 {
     slots.fetch_wanted[which] = 0;
@@ -342,6 +366,13 @@ static void slots_run(int end)
             slots.fetch = slots.fetch_wanted[0] ? 0 : 1;
             slots.fetch_step = 0;
             slots.new_row = 0;
+            if (slots.fetch == 0) {
+                /* the attributes didn't come */
+                if (slots.skip_wanted) {
+                    slots.skip_slot = s;
+                    slots_skip(s);
+                }
+            }
             vdc_fetch_begins(slots.fetch, slots.shift);
         }
         if (slots.fetch >= 0) {
@@ -352,14 +383,23 @@ static void slots_run(int end)
                 } else {
                     vdc_fetch_one(slots.fetch);
                     slots.fetch_count = (slots.fetch_count + 1) & 0xff;
-                    if (slots.fetch_count == vdc.regs[1] && vdc.regs[27]
-                        && !(slots.fetch == 0 && slots.fetch_wanted[1])) {
-                        slots.fetch_step = SLOTS_STEP;
+                    if (slots.fetch_count == vdc.regs[1]) {
+                        slots.skip_wanted |= 1 << slots.fetch;
+                        if (!(slots.fetch == 0 && slots.fetch_wanted[1])) {
+                            if (slots.skip_used) {
+                                slots.fetch_step = SLOTS_STEP;
+                            } else {
+                                slots.skip_slot = s + 1;
+                            }
+                        }
                     }
                 }
                 if (slots.fetch_count == vdc.regs[1] && !slots.fetch_step) {
                     slots.fetch_wanted[slots.fetch] = 0;
-                    vdc_fetch_ends(slots.fetch);
+                    if (slots.skip_wanted && !(slots.fetch == 0 && slots.fetch_wanted[1]) && slots.skip_slot == SLOT_NOT_READY) {
+                        slots.skip_slot = s;
+                        slots_skip(s);
+                    }
                     slots.fetch = -1;
                     slots.fetch_count = 0;
                     slots.fetch_tail = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
@@ -414,6 +454,12 @@ static void slots_new_width(int reg, int value)
         slots.free_from = slots.refresh_from + (vdc.regs[36] & 0x0f) + slots.in_border;
     } else if (reg == 1 && !slots.in_border) {
         slots.again_from = (value >= now && value < slots.total) ? value : -1;
+    } else if (reg == 36 && !slots.in_border && now > slots.refresh_from && now < slots.free_from - 1) {
+        /* the refresh ends when its counter (4 bits) is the same as R36, and it can miss that. It never is with 0 */
+        slots.free_from = (value & 0x0f) ? slots.refresh_from + (value & 0x0f) : slots.total;
+        while (slots.free_from < now) {
+            slots.free_from += 16;
+        }
     } else if (reg == 36 && now < slots.free_from) {
         slots.free_from = slots.refresh_from + (value & 0x0f) + slots.in_border;
         if (slots.free_from < now) {
@@ -584,14 +630,19 @@ int vdc_slots_black(int *from, int *to, int width)
     return spans;
 }
 
-/* A new raster line begins at `clk' + `frac' / 65536. `row_begins': it is the first one of a row */
-void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins)
+/* A new raster line begins at `clk' + `frac' / 65536. `row_begins': it is the first one of a row, `fetch': the next
+   row is to be fetched */
+void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins, int fetch)
 {
     int refresh = vdc.regs[36] & 0x0f;
     unsigned int per_line = vdc.xsync_increment ? vdc.xsync_increment : 1;
     int i;
 
     slots_run(slots.total);
+    slots_skip(slots.total - 1);
+    if (slots.skip_slot != SLOT_NOT_READY) {
+        slots.skip_slot -= slots.total;
+    }
     if (slots.ready != SLOT_NOT_READY) {
         slots.ready = (slots.ready >= slots.total) ? slots.ready - slots.total : -1;
     }
@@ -629,7 +680,7 @@ void vdc_slots_new_line(CLOCK clk, unsigned int frac, int row_begins)
         slots.refresh_from = slots.free_from = slots.total;
         slots.fetch_wanted[0] = slots.fetch_wanted[1] = 0;
         slots.fetch = -1;
-    } else if (row_begins) {
+    } else if (fetch) {
         /* get the next one */
         if (vdc.regs[1]) {
             slots.new_row = !(slots.fetch_wanted[0] || slots.fetch_wanted[1]);
@@ -643,6 +694,8 @@ void vdc_slots_reset(void)
 {
     memset(&slots, 0, sizeof(slots));
     slots.fetch = -1;
+    slots.skip_slot = SLOT_NOT_READY;
+    slots.skip_used = vdc.skip_after_line;
     slots.again_from = -1;
     slots.ready = -1;
     slots.line_clk = maincpu_clk;
@@ -902,6 +955,10 @@ void vdc_store(uint16_t addr, uint8_t value)
             break;
 
         case 9:                 /* R09  Rasters between two display lines */
+            if (slots_position(maincpu_clk) < ROW_END_AT) {
+                vdc_row_end_changed();
+            }
+            vdc_compare_row_end();
             if ((vdc.regs[9] & 0x1fu) != (oldval & 0x1fu)) {
                 vdc.raster_ycounter_max = vdc.regs[9] & 0x1f;
                 if (vdc.raster_ycounter_max < 16) {
@@ -966,6 +1023,10 @@ void vdc_store(uint16_t addr, uint8_t value)
             /* TODO - changes to this register are real time, so need raster_changes() type call, but why bother... */
             vdc_calculate_charwidth();
             vdc_calculate_xsync();
+            if (((vdc.regs[22] ^ oldval) & 0xf0) == 0 && vdc.regs[22] != oldval) {
+                /* only how much of each character is displayed */
+                picture_changed(22, oldval);
+            }
 #ifdef REG_DEBUG
             log_message(vdc.log, "REG 22 only partially supported!");
 #endif
@@ -1038,7 +1099,7 @@ void vdc_store(uint16_t addr, uint8_t value)
             }
             vdc_calculate_charwidth();
             vdc_calculate_xsync();
-            if (((vdc.regs[25] ^ oldval) & 0xcf) && !((vdc.regs[25] ^ oldval) & 0x10)) {
+            if (((vdc.regs[25] ^ oldval) & 0xef) && !((vdc.regs[25] ^ oldval) & 0x10)) {
                 picture_changed(25, oldval);
             }
 #ifdef REG_DEBUG
@@ -1094,6 +1155,8 @@ void vdc_store(uint16_t addr, uint8_t value)
             /* We need to redraw the current line if this changes,
             as cache will be wrong. Uses xsmooth_color hack (see reg 25) */
             vdc.raster.xsmooth_color++;
+            slots_run((slots_position(maincpu_clk) + 0xffff) >> 16);
+            slots_skip(slots_position(maincpu_clk) >> 16);
             vdc.skip_after_line = vdc.regs[27];
             /* emulate quirk of v0, where 0 means 0 and all other values mean one more! */
             if ((vdc.revision == VDC_REVISION_0) && (vdc.regs[27])) {

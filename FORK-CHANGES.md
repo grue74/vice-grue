@@ -3267,7 +3267,7 @@ All of it measured in the 80 column picture of a real PAL C128 (8563, 16 KB).
 - **Within a line** also R25 (bitmap, horizontal scroll) and R28 (character address) show from the same
   place on as R26 and R24.
 - Still different then, solved in 75: R25 bit 6 (attributes), R1, R23 and R35 switched within a line.
-  R5 > R9 with interlace (no steady picture on the real machine) and the 8568 are not measured.
+  The 8568 is not measured. R5 > R9 with interlace: section 87.
 - The pictures of 20 VDC programs and of 24 moments in 6 VDC demos are the same as before, also those of
   the distorter in Risen from Oblivion VDC V2. `testvdc.prg` differs: it uses R6 = R4 with R5 = R9.
   The VDC test disk gives the same result as before.
@@ -3299,8 +3299,8 @@ and attributes, so that every row shows which addresses it came from.
 - **R23:** the rest of a row is empty after the line where R23 was equal to the line counter. A shorter or
   longer value in the middle of a row changes nothing any more once that line is over.
 - The column counter that is compared with R1, R34 and R35 is 3 characters ahead of the memory accesses.
-- R1 or the attribute bit changed in every line, and fetches that miss their end: section 86. R5 > R9 with interlace
-  and the 8568's picture are not measured.
+- R1 or the attribute bit changed in every line, and fetches that miss their end: section 86. R5 > R9 with
+  interlace: section 87. The 8568's picture is not measured.
 - Checked: all rolling and interlaced pictures of 73 and 74 are the same or nearer to the real ones, and so are the
   text/bitmap splits, now also right at the edge of a row. In the pictures of 21 VDC programs and 6 demos only the
   black parts of the border are new, and two lines of `testvdc.prg`. The VDC test disk gives the same result as
@@ -3447,8 +3447,48 @@ one another, at one of 63 places in the line. The pulse switches the attributes 
 
 - Not exact: a pulse whose edge is within half a character of a decision. The real picture isn't the same from one run to
   the next there, and one wrong fetch moves all rows after it. Attributes switched off in every line while the
-  attributes themselves are being fetched: the real VDC then changes the attributes of a row after its first line,
-  which isn't understood yet.
+  attributes themselves are being fetched: section 87.
 - Checked: the 180 settings of section 75 (three are nearer to the real pictures, the others the same), the VDC test disk
   (as near to the real C128 as before), and 98 VDC programs in x128sc and x128, three moments each without pressing keys:
   the same pictures as before.
+
+## 87. x128, x128sc: more VDC registers changed in the middle of a line
+
+Measured on the same real PAL C128 (8563, 16 KB): about 600 settings, each with a pulse of 20 cycles, in 150 lines
+following one another or in one line only.
+
+- **R22 (low half) and semigraphics (R25 bit 5)** count from the place in the line where they change. The whole line was
+  drawn one way before.
+- **R9 is compared twice.** The next row is fetched if the number of the next line was equal to R9 at any moment of a
+  line. The row ends only if the line has the number R9 about 2.5 characters after its beginning. So changing R9 for a
+  moment can fetch a row more, and the one before it is never shown.
+- **R27 is looked at once per row**, right after the last byte of the fetch, and added a row later, to the characters
+  and the attributes. If it isn't 0, adding it takes 5 fetch slots, often in the next line, and only then the VDC looks at
+  it again. With a pulse in every line every second row can be moved by that.
+- **R36 (refresh)** ends the refresh where its counter (4 bits) is equal to it. If it gets smaller during the refresh, the
+  counter can miss it and goes around once. It never ends in that line if R36 becomes 0.
+- **R5 > R9 with interlace** misses the end of the frame as without it: 256 rows (1,024 lines per field with rows of 8
+  lines and R8 = 3). VICE did that already.
+- Already right: R24 (scrolling, reverse), R25 (scrolling), R26, R28, R11, R13, R15, R21, R23, and R36 getting larger.
+- Wrong pixels in the pictures with a pulse in 150 lines, mean of eight places in the line (the capture itself has 0.3 to
+  0.5 %):
+
+  | changed in every line | before | now |
+  |---|---|---|
+  | semigraphics | 13 % | 5.6 % (1.5 to 2.4 % but for one place where the scaler loses the picture) |
+  | R22 78 to 74, 74 to 78 | 9 % | 1.5 %, 1.9 % |
+  | R9 7 to 3 | 37 % | 15 % |
+  | R27 0 to 1 | 21 % | 13 % |
+  | R36 5 to 0 | 2.8 % | 3.1 % |
+
+- Not exact: an edge within a character of a decision, as in section 86; R27 with a pulse in every line before the end of
+  the display (characters 50 to 83), where the real VDC adds it to every row although one pulse does nothing there; R27
+  of a bitmap; the rows after a refresh that didn't end (the right ones are disturbed, but not in the same way).
+- Attributes switched off in every line while they are being fetched: the real VDC then shows the old attributes ANDed
+  with the characters it fetches. That is exact for half of the rows, but a rule that fits the others and the pictures
+  with attributes switched on wasn't found, so it isn't emulated.
+- Not measured, because the display or the scaler loses the picture: changes that alter the length of a line (R0, R22 high
+  half, double width), and the sync registers.
+- Checked: the 252 settings of section 86 and the 180 of section 75 (the same as before), the VDC test disk
+  (as near to the real C128 as before), and 98 VDC programs in x128sc and x128, three moments each without pressing
+  keys: the same pictures as before.
