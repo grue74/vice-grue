@@ -29,6 +29,7 @@
  * $VICERES SidResid6581VoiceRange  vsid
  * $VICERES SidResid6581SummerSpread  vsid
  * $VICERES SidResid6581MixerSpread   vsid
+ * $VICERES SidResid6581SwitchDC      vsid
  * $VICERES SidFilters              vsid
  * $VICERES SidEngine               vsid
  * $VICERES SidModel                vsid
@@ -263,6 +264,13 @@ static const mixer_scale_t fp_scales_6581[] = {
       "The same for the 6581 output mixer: higher mixes several filter modes"
       " (LP+BP, all three) and several unfiltered voices quieter, as real"
       " chips do. Applies while playing." },
+    { "Filter switch DC", "SidResid6581SwitchDC", "%1.0f",
+      RESIDFP_6581_SWITCH_DC_MIN, RESIDFP_6581_SWITCH_DC_MAX,
+      RESIDFP_6581_SWITCH_DC_MIN, RESIDFP_6581_SWITCH_DC_MAX, 10.0,
+      "How much a voice moves the 6581 mixer's resting level when it is sent"
+      " into the filter. It sets the levels of samples played with $D418 while"
+      " voices go through the filter; music hardly changes. Real chips: about"
+      " -1100. Applies while playing." },
     { NULL, NULL, NULL, 0, 0, 0, 0, 0, NULL }
 };
 

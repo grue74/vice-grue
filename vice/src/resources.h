@@ -169,6 +169,7 @@ int resources_save(const char *fname);
 
 /* load resources from a file, keep existing settings */
 int resources_load(const char *fname);
+int resources_loaded_from_file(void);
 
 /* restore settings to defaults, then load settings from a file. this is used
    for actual settings (vicerc) */

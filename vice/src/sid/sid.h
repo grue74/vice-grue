@@ -311,6 +311,15 @@ void sid_residfp_migrate_defaults(void);
 #define RESIDFP_6581_MIXER_SPREAD_ONE             1000
 #define RESIDFP_6581_MIXER_SPREAD_DEFAULT         0
 
+/* 6581 filter-switch DC: the DC step at the mixer per voice routed into the
+   filter (0 = reSIDfp, real chips about -1100), and the volume's 16 steps as
+   measured on real chips (1) or even (0 = reSIDfp). Both set the levels of
+   $D418 samples, e.g. Mahoney's 8-bit samples with voices through the filter */
+#define RESIDFP_6581_SWITCH_DC_MIN                -4000
+#define RESIDFP_6581_SWITCH_DC_MAX                4000
+#define RESIDFP_6581_SWITCH_DC_DEFAULT            0
+#define RESIDFP_6581_VOLUME_STEPS_DEFAULT         0
+
 /* resonance strength x1000 (both models): the resonance ladder gain is divided
    by it, so 2000 doubles Q (on the 6581 not at resonance 15) */
 #define RESIDFP_RESONANCE_STRENGTH_MIN            250

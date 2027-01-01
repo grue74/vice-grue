@@ -36,20 +36,31 @@
      * fitted. Five values then moved by 1 (ResonanceQ, VoiceRange, OpampGain,
      * K3, K8) so that none equals a chip profile's: VICE's settings-file
      * migration tells a default from a saved value by the value. Up to then
-     * "6581 average (16 chips)" (16 chips, error 0.065). */
+     * "6581 average (16 chips)" (16 chips, error 0.065).
+     * 1 Jan 2027: back to the median SummerShift (5), because -94 put the
+     * levels of $D418 samples with routed voices 16 % off two real chips (now
+     * 4 %); the lead notes stay clean with VoiceRange 1660 (-48.7 dB, Wizball
+     * #4 -38.9) and MixerSpread 999 (as the two chips); cutoff map refitted,
+     * error 0.055. The group averages: MixerSpread 1000, 1000, 850.
+     *
+     * SwitchDC and VolumeSteps of every row (1 Jan 2027): measured on chips 6
+     * (1185) and 13 (3488) with all 256 $D418 values; -1100 puts the level of
+     * the empty mixer where theirs is in every profile but 3488 grue's, which
+     * has a VoiceDC (-1923). They change $D418 samples, hardly the music. */
     { "6581 average (22 chips)",
-      "SidResid6581FilterCurve=0;SidResid6581FilterRange=602;"
+      "SidResid6581FilterCurve=0;SidResid6581FilterRange=642;"
       "SidResid6581DacRatio=2213;SidResid6581Snake=993;"
       "SidResid6581OpampGain=891;SidResid6581ResonanceQ=979;"
-      "SidResid6581WaveOffset=1524;SidResid6581VoiceRange=1544;"
-      "SidResid6581SummerSpread=1704;SidResid6581SummerShift=-94;"
-      "SidResid6581MixerSpread=634;"
-      "SidResid6581CurveK0=684;SidResid6581CurveK1=492;"
-      "SidResid6581CurveK2=74;SidResid6581CurveK3=-243;"
+      "SidResid6581WaveOffset=1524;SidResid6581VoiceRange=1660;"
+      "SidResid6581SummerSpread=1704;SidResid6581SummerShift=5;"
+      "SidResid6581MixerSpread=999;"
+      "SidResid6581CurveK0=484;SidResid6581CurveK1=492;"
+      "SidResid6581CurveK2=68;SidResid6581CurveK3=-238;"
       "SidResid6581CurveK4=-396;SidResid6581CurveK5=-436;"
       "SidResid6581CurveK6=-538;SidResid6581CurveK7=-38;"
       "SidResid6581CurveK8=-217;SidResid6581DacSlope=1828;"
-      "SidResid6581VthOffset=1;SidResid6581DacSaturation=0" },
+      "SidResid6581VthOffset=1;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* GROUP AVERAGE DARK (19 Dec 2026):
      * the 3 dark 6581s of the average above (cutoff below 2 kHz at FC 1024, the
      * grouping of the sidtest VSID page): chips 10, 18, 31.
@@ -65,13 +76,14 @@
       "SidResid6581OpampGain=842;SidResid6581ResonanceQ=1148;"
       "SidResid6581WaveOffset=1600;SidResid6581VoiceRange=1616;"
       "SidResid6581SummerSpread=1729;SidResid6581SummerShift=-1;"
-      "SidResid6581MixerSpread=715;SidResid6581CurveK0=327;"
+      "SidResid6581MixerSpread=1000;SidResid6581CurveK0=327;"
       "SidResid6581CurveK1=15;SidResid6581CurveK2=-211;"
       "SidResid6581CurveK3=-44;SidResid6581CurveK4=-348;"
       "SidResid6581CurveK5=-624;SidResid6581CurveK6=-718;"
       "SidResid6581CurveK7=-696;SidResid6581CurveK8=788;"
       "SidResid6581DacSlope=1895;SidResid6581VthOffset=200;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* GROUP AVERAGE MEDIUM (19 Dec 2026):
      * the 13 medium 6581s of the average above (2-12 kHz at FC 1024, the grouping
      * of the sidtest VSID page): chips 2, 4, 9, 11, 13, 19, 21, 24, 25, 26, 30,
@@ -85,13 +97,14 @@
       "SidResid6581OpampGain=892;SidResid6581ResonanceQ=978;"
       "SidResid6581WaveOffset=1535;SidResid6581VoiceRange=1682;"
       "SidResid6581SummerSpread=1862;SidResid6581SummerShift=7;"
-      "SidResid6581MixerSpread=702;SidResid6581CurveK0=219;"
+      "SidResid6581MixerSpread=1000;SidResid6581CurveK0=219;"
       "SidResid6581CurveK1=265;SidResid6581CurveK2=108;"
       "SidResid6581CurveK3=-149;SidResid6581CurveK4=-309;"
       "SidResid6581CurveK5=-378;SidResid6581CurveK6=-423;"
       "SidResid6581CurveK7=224;SidResid6581CurveK8=-696;"
       "SidResid6581DacSlope=1713;SidResid6581VthOffset=15;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* GROUP AVERAGE LIGHT (19 Dec 2026):
      * the 6 light 6581s of the average above (12 kHz or more at FC 1024, the
      * grouping of the sidtest VSID page): chips 3, 5, 6, 12, 28, 29.
@@ -104,13 +117,14 @@
       "SidResid6581OpampGain=912;SidResid6581ResonanceQ=1050;"
       "SidResid6581WaveOffset=1176;SidResid6581VoiceRange=1403;"
       "SidResid6581SummerSpread=1388;SidResid6581SummerShift=3;"
-      "SidResid6581MixerSpread=622;SidResid6581CurveK0=428;"
+      "SidResid6581MixerSpread=850;SidResid6581CurveK0=428;"
       "SidResid6581CurveK1=238;SidResid6581CurveK2=10;"
       "SidResid6581CurveK3=-206;SidResid6581CurveK4=-390;"
       "SidResid6581CurveK5=-420;SidResid6581CurveK6=-534;"
       "SidResid6581CurveK7=-84;SidResid6581CurveK8=996;"
       "SidResid6581DacSlope=1700;SidResid6581VthOffset=-210;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* Retired on 10 Dec 2026 (after v3.10-gsync-21): the eight profiles fitted
      * to music alone, before the test program ("6581R3", "6581R3 Spijkerhoek",
      * "6581R3 (5 tunes)", "6581R3 Wizball", "6581R4", "6581R4 Barbarian",
@@ -149,7 +163,8 @@
       "SidResid6581CurveK5=-763;SidResid6581CurveK6=-720;"
       "SidResid6581CurveK7=-604;SidResid6581CurveK8=754;"
       "SidResid6581DacSlope=2000;SidResid6581VthOffset=-95;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 23/83; KOREA AH215709 (chip 4 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
      * to the frame-exact filter test. Filter test 5.30 -> 1.90 dB; six tunes
@@ -170,7 +185,8 @@
       "SidResid6581CurveK4=-228;SidResid6581CurveK5=-298;"
       "SidResid6581CurveK6=-9;SidResid6581CurveK7=1000;"
       "SidResid6581CurveK8=-762;SidResid6581DacSlope=1823;"
-      "SidResid6581VthOffset=50;SidResid6581DacSaturation=0" },
+      "SidResid6581VthOffset=50;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 3284; THAILAND TH285562 (chip 5 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
      * to the frame-exact filter test. Filter test 4.87 -> 1.75 dB; six tunes
@@ -189,7 +205,8 @@
       "SidResid6581CurveK5=-386;SidResid6581CurveK6=-328;"
       "SidResid6581CurveK7=576;SidResid6581CurveK8=992;"
       "SidResid6581DacSlope=1743;SidResid6581VthOffset=-200;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 3384; TAIWAN GH315165 (chip 9 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
      * to the frame-exact filter test. Filter test 4.15 -> 1.83 dB; six tunes
@@ -208,7 +225,8 @@
       "SidResid6581CurveK4=-444;SidResid6581CurveK5=-538;"
       "SidResid6581CurveK6=-506;SidResid6581CurveK7=877;"
       "SidResid6581CurveK8=-1000;SidResid6581DacSlope=1916;"
-      "SidResid6581VthOffset=15;SidResid6581DacSaturation=0" },
+      "SidResid6581VthOffset=15;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 3484; TAIWAN GH331166 2 (chip 10 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
      * to the frame-exact filter test. Filter test 10.31 -> 2.12 dB; six tunes
@@ -227,7 +245,8 @@
       "SidResid6581CurveK4=-436;SidResid6581CurveK5=-637;"
       "SidResid6581CurveK6=-775;SidResid6581CurveK7=-464;"
       "SidResid6581CurveK8=800;SidResid6581DacSlope=1960;"
-      "SidResid6581VthOffset=260;SidResid6581DacSaturation=0" },
+      "SidResid6581VthOffset=260;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 0784 (Korea; chip 18 of the fork's test recordings,
      * recorded by Trurl on his C64, board 250407 rev C), 2026-12-03:
      * fitted to the frame-exact filter test. A very dark chip: the cutoff
@@ -254,7 +273,8 @@
       "SidResid6581CurveK0=795;SidResid6581CurveK1=15;SidResid6581CurveK2=-211;"
       "SidResid6581CurveK3=-216;SidResid6581CurveK4=-289;SidResid6581CurveK5=-550;"
       "SidResid6581CurveK6=-580;SidResid6581CurveK7=-283;SidResid6581CurveK8=788;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 CBM 1185; KOREA AH425575 3 (chip 6 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
      * to the frame-exact filter test. Filter test 5.33 -> 1.93 dB; six tunes
@@ -275,7 +295,8 @@
       "SidResid6581CurveK2=-127;SidResid6581CurveK3=-365;SidResid6581CurveK4=-528;"
       "SidResid6581CurveK5=-679;SidResid6581CurveK6=-755;SidResid6581CurveK7=1000;"
       "SidResid6581CurveK8=1000;SidResid6581DacSlope=1839;SidResid6581VthOffset=-220;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 CBM 2185; KOREA AH195852 3 (chip 11 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: the
      * 1983-85 chips' shared circuit fit with this chip's own values. Filter test
@@ -309,7 +330,8 @@
       "SidResid6581CurveK5=-536;SidResid6581CurveK6=354;"
       "SidResid6581CurveK7=1000;SidResid6581CurveK8=-141;"
       "SidResid6581DacSlope=1997;SidResid6581VthOffset=-80;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 0586 (chip 19 of the fork's test recordings, recorded by
      * Rixa), 2026-12-03: fitted to the frame-exact filter test. Filter test 5.05
      * -> 1.84 dB (reSIDfp default -> this). */
@@ -336,7 +358,8 @@
       "SidResid6581CurveK0=546;SidResid6581CurveK1=259;SidResid6581CurveK2=101;"
       "SidResid6581CurveK3=-179;SidResid6581CurveK4=-371;SidResid6581CurveK5=-602;"
       "SidResid6581CurveK6=-780;SidResid6581CurveK7=-798;SidResid6581CurveK8=-949;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real 6581R3 4885, the rest of the markings painted over (chip 21 of
      * the fork's test recordings, recorded by Rixa in a PAL C128),
      * 2026-12-04: fitted to the frame-exact filter test. Filter test 6.49
@@ -358,7 +381,8 @@
       "SidResid6581CurveK0=692;SidResid6581CurveK1=404;SidResid6581CurveK2=184;"
       "SidResid6581CurveK3=-102;SidResid6581CurveK4=-288;SidResid6581CurveK5=-437;"
       "SidResid6581CurveK6=-302;SidResid6581CurveK7=683;SidResid6581CurveK8=-690;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R3 4885; KOREA AH457861 HC-30 (chip 2 of the fork's test
      * recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: fitted
      * to the frame-exact filter test. Filter test 5.02 -> 1.77 dB; six tunes
@@ -379,7 +403,8 @@
       "SidResid6581CurveK5=-451;SidResid6581CurveK6=-423;"
       "SidResid6581CurveK7=-502;SidResid6581CurveK8=-696;"
       "SidResid6581DacSlope=1833;SidResid6581VthOffset=20;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R3 0686; HONG KONG HH021863 HC-30 (chip 12 of the fork's
      * test recordings, grue's chip, recorded on an Ultimate 64), 2026-12-03: the
      * 1983-85 chips' shared circuit fit with this chip's own values. Filter test
@@ -400,7 +425,8 @@
       "SidResid6581CurveK5=-417;SidResid6581CurveK6=-489;"
       "SidResid6581CurveK7=-541;SidResid6581CurveK8=1000;"
       "SidResid6581DacSlope=1553;SidResid6581VthOffset=-390;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R4AR 3488 (chip 13 of the fork's test recordings, grue's
      * chip, on an Ultimate 64), 2026-12-03: fitted to the frame-exact filter test, the
      * loud resonance test and Hard Track and Gloria recorded on that chip,
@@ -460,7 +486,8 @@
       "SidResid6581CurveK2=-220;SidResid6581CurveK3=-440;"
       "SidResid6581CurveK4=-608;SidResid6581CurveK5=-771;"
       "SidResid6581CurveK6=-831;SidResid6581CurveK7=-169;"
-      "SidResid6581CurveK8=-270;SidResid6581DacSaturation=0" },
+      "SidResid6581CurveK8=-270;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1923;SidResid6581VolumeSteps=1" },
     /* The user's own MOS 6581R4AR 3488, long dead: the user recorded it in
      * 2008 and Antti Lankila analysed the recording into a cutoff curve
      * (reSID-fp fc-curves grue/6581r4ar.txt). Fitted to that curve, VICE
@@ -485,7 +512,8 @@
       "SidResid6581VoiceRange=1608;SidResid6581SummerSpread=1209;SidResid6581CurveK0=375;"
       "SidResid6581CurveK1=-1;SidResid6581CurveK2=-677;SidResid6581CurveK3=-672;"
       "SidResid6581CurveK4=-728;SidResid6581CurveK5=-975;SidResid6581CurveK6=-905;"
-      "SidResid6581CurveK7=-406;SidResid6581CurveK8=393;SidResid6581DacSaturation=0" },
+      "SidResid6581CurveK7=-406;SidResid6581CurveK8=393;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R4AR 5286 14; HONG KONG HH482121 HC-30 (chip 24 of the
      * fork's test recordings), recorded by Trurl in a PAL C128 (board REV 9)
      * with SID TEST V11, 8 Dec 2026. Started from "6581R4AR 3488 grue"
@@ -515,7 +543,8 @@
       "SidResid6581CurveK6=426;SidResid6581CurveK7=224;"
       "SidResid6581CurveK8=95;SidResid6581DacSlope=1519;"
       "SidResid6581VthOffset=1;SidResid6581OpampLoad=300;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R4AR 4486 14 105; HONG KONG HH422105 HC-30 (chip 25 of
      * the fork's test recordings), recorded by Trurl in a PAL C128 (board
      * REV 7) with SID TEST V11, 9 Dec 2026. Started from "6581R4AR 3488 grue"
@@ -528,18 +557,19 @@
     /* 11 Dec 2026: refitted with the least-squares fitter to the test v12
      * recording (all settings at once): test error 0.264 -> 0.222, Wizball clean. No tune recordings. */
     { "6581R4AR 4486 Trurl",
-      "SidResid6581FilterCurve=0;SidResid6581FilterRange=697;"
-      "SidResid6581DacRatio=2120;SidResid6581Snake=1718;"
-      "SidResid6581OpampGain=978;SidResid6581ResonanceQ=1510;"
-      "SidResid6581WaveOffset=1340;SidResid6581VoiceRange=1313;"
-      "SidResid6581SummerSpread=2000;SidResid6581SummerShift=173;"
-      "SidResid6581MixerSpread=1791;SidResid6581CurveK0=657;"
-      "SidResid6581CurveK1=363;SidResid6581CurveK2=-28;"
-      "SidResid6581CurveK3=-333;SidResid6581CurveK4=-695;"
-      "SidResid6581CurveK5=-995;SidResid6581CurveK6=-1000;"
-      "SidResid6581CurveK7=-1000;SidResid6581CurveK8=-218;"
-      "SidResid6581DacSlope=1875;SidResid6581VthOffset=1;"
-      "SidResid6581OpampLoad=300;SidResid6581DacSaturation=0" },
+      "SidResid6581FilterCurve=0;SidResid6581FilterRange=789;"
+      "SidResid6581DacRatio=2120;SidResid6581Snake=1660;"
+      "SidResid6581OpampGain=1041;SidResid6581ResonanceQ=1440;"
+      "SidResid6581WaveOffset=469;SidResid6581VoiceRange=1306;"
+      "SidResid6581SummerSpread=1881;SidResid6581SummerShift=0;"
+      "SidResid6581MixerSpread=1990;SidResid6581CurveK0=461;"
+      "SidResid6581CurveK1=406;SidResid6581CurveK2=63;"
+      "SidResid6581CurveK3=-182;SidResid6581CurveK4=-536;"
+      "SidResid6581CurveK5=-813;SidResid6581CurveK6=-959;"
+      "SidResid6581CurveK7=-1000;SidResid6581CurveK8=557;"
+      "SidResid6581DacSlope=1712;SidResid6581VthOffset=1;"
+      "SidResid6581OpampLoad=300;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real CSG 6581R4AR 3789 14 119; HONG KONG HH342116 HC-30 (chip 26 of
      * the fork's test recordings), recorded by Trurl on a C64 (board 250425)
      * with a DualSID board, SID TEST V12, 10 Dec 2026. The darkest working
@@ -575,7 +605,8 @@
       "SidResid6581CurveK2=-298;SidResid6581CurveK3=-534;"
       "SidResid6581CurveK4=-729;SidResid6581CurveK5=-946;"
       "SidResid6581CurveK6=-1000;SidResid6581CurveK7=92;"
-      "SidResid6581CurveK8=-47;SidResid6581DacSaturation=0" },
+      "SidResid6581CurveK8=-47;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 CBM 4383, KOREA AH414554 (chip 28 of the fork's test
      * recordings) IN AN SX-64 WITH ITS ORIGINAL 2200 pF FILTER CAPS (the C64
      * has 470 pF; a known SX-64 fault for the 6581), recorded by Trurl with
@@ -600,7 +631,8 @@
       "SidResid6581CurveK2=120;SidResid6581CurveK3=-245;"
       "SidResid6581CurveK4=-407;SidResid6581CurveK5=-648;"
       "SidResid6581CurveK6=-925;SidResid6581CurveK7=-1000;"
-      "SidResid6581CurveK8=200;SidResid6581DacSaturation=0" },
+      "SidResid6581CurveK8=200;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* The same chip 28 (MOS 6581 CBM 4383, KOREA AH414554) moved by Trurl
      * into a C64 (board 250407 rev C) with the normal 470 pF filter caps
      * and recorded with SID TEST V13 again, 17 Dec 2026: the chip sounds
@@ -620,7 +652,8 @@
       "SidResid6581CurveK0=752;SidResid6581CurveK1=685;SidResid6581CurveK2=580;"
       "SidResid6581CurveK3=462;SidResid6581CurveK4=416;SidResid6581CurveK5=356;"
       "SidResid6581CurveK6=372;SidResid6581CurveK7=372;SidResid6581CurveK8=1000;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R3 4885, PHILIPPINES BH467850 HC-30 (chip 29 of the fork's
      * test recordings), recorded by Trurl in a C128D (the usual 470 pF caps)
      * with SID TEST V13, 17 Dec 2026. The brightest chip measured: the
@@ -640,7 +673,8 @@
       "SidResid6581CurveK0=244;SidResid6581CurveK1=68;SidResid6581CurveK2=-101;"
       "SidResid6581CurveK3=-273;SidResid6581CurveK4=-354;SidResid6581CurveK5=-422;"
       "SidResid6581CurveK6=-578;SidResid6581CurveK7=-748;SidResid6581CurveK8=-215;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 CBM 3384, TAIWAN GH315557 (chip 30 of the fork's test
      * recordings), recorded by Trurl in a C64 (board 250407) with SID TEST
      * V13, 17 Dec 2026. Its serial sits between chips 7 and 8 (the oscillating
@@ -662,7 +696,8 @@
       "SidResid6581CurveK0=922;SidResid6581CurveK1=698;SidResid6581CurveK2=457;"
       "SidResid6581CurveK3=214;SidResid6581CurveK4=24;SidResid6581CurveK5=-168;"
       "SidResid6581CurveK6=-183;SidResid6581CurveK7=877;SidResid6581CurveK8=-1000;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581 3084, TAIWAN GH293109 (chip 31 of the fork's test
      * recordings), recorded by Trurl in a C64 (board 250407, the C64 of chip
      * 30) with SID TEST V13, 17 Dec 2026. No revision letter: R3 die by
@@ -684,7 +719,8 @@
       "SidResid6581CurveK0=245;SidResid6581CurveK1=-71;SidResid6581CurveK2=-254;"
       "SidResid6581CurveK3=-489;SidResid6581CurveK4=-672;SidResid6581CurveK5=-900;"
       "SidResid6581CurveK6=-1000;SidResid6581CurveK7=-1000;"
-      "SidResid6581CurveK8=-216;SidResid6581DacSaturation=0" },
+      "SidResid6581CurveK8=-216;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R3 4785, PHILIPPINES IH463851 HC-30 (chip 32 of the
      * fork's test recordings), recorded by Trurl in a C64 (board 250407, the C64
      * of chips 30 and 31) with SID TEST V13, 17 Dec 2026. Dark at the bottom:
@@ -703,7 +739,8 @@
       "SidResid6581CurveK0=545;SidResid6581CurveK1=374;SidResid6581CurveK2=152;"
       "SidResid6581CurveK3=-78;SidResid6581CurveK4=-297;SidResid6581CurveK5=-472;"
       "SidResid6581CurveK6=-570;SidResid6581CurveK7=566;SidResid6581CurveK8=-932;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R3 0486 S, PHILIPPINES BH025114 HC-30 (chip 33 of the
      * fork's test recordings): Trurl's first SID, now on a C64 board (250407)
      * that is not its original; SID TEST V13, 17 Dec 2026. Almost exactly chip
@@ -723,7 +760,8 @@
       "SidResid6581CurveK0=302;SidResid6581CurveK1=293;SidResid6581CurveK2=149;"
       "SidResid6581CurveK3=-61;SidResid6581CurveK4=-172;SidResid6581CurveK5=-229;"
       "SidResid6581CurveK6=226;SidResid6581CurveK7=-373;SidResid6581CurveK8=-1000;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real MOS 6581R4AR 3586 S, HONG KONG HH342157 HC-30 (chip 42 of the
      * fork's test recordings), recorded by codise in a C64E with a SIDFX (SID
      * TEST V13, 23 Dec 2026). Dark: LP/HP crossing ~300-440 Hz up to FC 512,
@@ -745,7 +783,8 @@
       "SidResid6581CurveK3=-408;SidResid6581CurveK4=-619;"
       "SidResid6581CurveK5=-822;SidResid6581CurveK6=-932;"
       "SidResid6581CurveK7=-996;SidResid6581CurveK8=452;"
-      "SidResid6581DacSaturation=0" },
+      "SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },
     /* A real 6581R3 4785, PHILIPPINES IH463851 HC-30 (chip 44 of the fork's
      * test recordings), recorded by codise in the same C64E and SIDFX as chip
      * 42 (SID TEST V13, 23 Dec 2026). A heatsink covers its top: type and date
@@ -766,4 +805,5 @@
       "SidResid6581CurveK1=203;SidResid6581CurveK2=98;SidResid6581CurveK3=-162;"
       "SidResid6581CurveK4=-299;SidResid6581CurveK5=-474;"
       "SidResid6581CurveK6=-572;SidResid6581CurveK7=683;"
-      "SidResid6581CurveK8=-900;SidResid6581DacSaturation=0" },
+      "SidResid6581CurveK8=-900;SidResid6581DacSaturation=0;"
+      "SidResid6581SwitchDC=-1100;SidResid6581VolumeSteps=1" },

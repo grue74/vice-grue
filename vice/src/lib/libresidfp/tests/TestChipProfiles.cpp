@@ -78,7 +78,8 @@ bool allNamesKnown(const char *values, ChipModel model)
         "SidResid6581LeakEnv0", "SidResid6581Snake", "SidResid6581ResonanceQ",
         "SidResid6581WaveOffset", "SidResid6581DacSaturation", "SidResid6581VoiceRange",
         "SidResid6581VoiceDC", "SidResid6581SummerShift", "SidResid6581SummerSpread",
-        "SidResid6581MixerSpread", "SidResid6581CurveK0", "SidResid6581CurveK1",
+        "SidResid6581MixerSpread", "SidResid6581SwitchDC", "SidResid6581VolumeSteps",
+        "SidResid6581CurveK0", "SidResid6581CurveK1",
         "SidResid6581CurveK2", "SidResid6581CurveK3", "SidResid6581CurveK4",
         "SidResid6581CurveK5", "SidResid6581CurveK6", "SidResid6581CurveK7",
         "SidResid6581CurveK8", "SidResidResonanceStrength", "SidResid6581OpampGain",
@@ -147,6 +148,8 @@ TEST(TestParse)
     CHECK_EQUAL(500, stock.filterCurve);
     CHECK_EQUAL(2200, stock.dacRatio);
     CHECK_EQUAL(1, stock.dacSaturation);
+    CHECK_EQUAL(0, stock.switchDc);
+    CHECK_EQUAL(0, stock.volumeSteps);
     CHECK_EQUAL(1200, stock.volumeDiv);
     const ChipSettings6581 empty = parseChipSettings6581("");
     const ChipSettings6581 none = parseChipSettings6581(nullptr);
@@ -165,7 +168,7 @@ TEST(TestParse)
     const ChipSettings8580 a = parseChipSettings8580(findChipProfile(CSG8580, "8580R5 0689 Rixa")->values);
     CHECK_EQUAL(552, a.filterCurve);
     CHECK_EQUAL(770, a.resonance);
-    CHECK_EQUAL(-205, a.switchDc);
+    CHECK_EQUAL(-80, a.switchDc);
     CHECK_EQUAL(33, a.sampleLevel);
 }
 

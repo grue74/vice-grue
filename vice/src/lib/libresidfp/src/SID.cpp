@@ -841,6 +841,16 @@ void SID::setFilter6581MixerSpread(double strength)
     filter6581->setMixerSpread(strength);
 }
 
+void SID::setFilter6581SwitchDC(int dc)
+{
+    filter6581->setSwitchDC(dc);
+}
+
+void SID::setFilter6581VolumeSteps(bool measured)
+{
+    config6581->setVolumeSteps(measured);
+}
+
 void SID::setFilter6581VoiceRange(double scale)
 {
     config6581->setVoiceRange(scale);

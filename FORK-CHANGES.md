@@ -3647,3 +3647,31 @@ many pictures showed wrong letters, with the right colours. The real C128 doesn'
 - Not measured: when the VDC reads the first row of a smoothly scrolled picture.
 - Checked: the end scroller (as before section 91 now), 1,877 pictures of the tests of sections 91 and 92 (none changed) and 98
   VDC programs in x128sc at three moments each, without pressing keys (none changed).
+
+## 94. All emulators: levels of $D418 samples in the reSIDfp SID profiles
+
+Reported: Mahoney's 8-bit samples ("Musik Run/Stop") distorted with the fork's SID profiles. That method plays a sample by
+writing all 256 values of $D418 while voices held at a fixed level go through the filter, so it needs the right output level for
+each value. Measured with every $D418 value on two real 6581s (1185 and 6581R4AR 3488) and compared:
+
+- **The 6581's 16 volume steps are uneven**, the largest from 7 to 8. reSIDfp has even ones. The two chips agree within 0.06 of a
+  step. Real 8580s' steps are even. New setting `SidResid6581VolumeSteps` (1 = as measured, 0 = reSIDfp; option
+  `-resid6581volumesteps`).
+- **A voice sent into the filter moves the 6581 mixer's resting level.** New setting `SidResid6581SwitchDC` (-4000 to 4000,
+  0 = reSIDfp; option `-resid6581switchdc`), sliders in the SID settings and VSID's mixer. All 6581 profiles have -1100, and
+  "6581R4AR 3488 grue" -1923.
+- **The averages** had a mixer offset that put these levels off: "6581 average (22 chips)", the default, has new values for seven
+  settings, and the dark, medium and light averages a new MixerSpread. "6581R4AR 4486 Trurl" is fitted again (error 0.275 ->
+  0.230).
+- **8580 profiles:** new SwitchDC values (the average -137 -> -50); measured where there are recordings, otherwise estimated from
+  the chip's sample level.
+- Level error over all 256 values against the 1185: "6581 average (22 chips)" 25 -> 4 %, 1185 12 -> 4 %. Against the 3488:
+  "6581R4AR 3488 grue" 18 -> 5 %. Still 12 to 16 % off: "6581R4AR 4486 Trurl" and "6581R4AR 3488 grue (dead)".
+- "reSIDfp stock" has both new settings at 0 and sounds exactly as before.
+- **Settings files** (`SidResidDefaults` 3): untouched ones get the new average. Saved profiles and sliders keep their values, and
+  get the two new settings; to get a profile's other new values, choose it again. Exported profiles of older versions sound as
+  before (profile level 4).
+- **Fixed:** without a settings file, one `-resid...` option on the command line also put the other SID settings back to stock
+  reSIDfp's. And with an 8580 profile chosen in an old settings file, the 6581's settings weren't moved to the new average.
+- Checked: tune recordings of four real chips (the single chips' scores within 0.05 of before, the averages' -0.17 to +0.27 per
+  tune), stock reSIDfp bit for bit, 15 settings files of older versions, the library's tests.

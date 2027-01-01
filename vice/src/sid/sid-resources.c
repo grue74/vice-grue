@@ -109,6 +109,8 @@ static int sid_residfp_6581_dac_saturation;
 static int sid_residfp_6581_summer_shift;
 static int sid_residfp_6581_summer_spread;
 static int sid_residfp_6581_mixer_spread;
+static int sid_residfp_6581_switch_dc;
+static int sid_residfp_6581_volume_steps;
 static int sid_residfp_6581_resonance_q;
 static int sid_residfp_6581_wave_offset;
 static int sid_residfp_6581_curve_knot[RESIDFP_6581_CURVE_KNOTS];
@@ -717,6 +719,27 @@ static int set_sid_residfp_6581_mixer_spread(int val, void *param)
     return 0;
 }
 
+/* 6581 DC step per voice routed into the filter: live */
+static int set_sid_residfp_6581_switch_dc(int val, void *param)
+{
+    if (val < RESIDFP_6581_SWITCH_DC_MIN) {
+        val = RESIDFP_6581_SWITCH_DC_MIN;
+    } else if (val > RESIDFP_6581_SWITCH_DC_MAX) {
+        val = RESIDFP_6581_SWITCH_DC_MAX;
+    }
+    sid_residfp_6581_switch_dc = val;
+    residfp_set_6581_switch_dc(val);
+    return 0;
+}
+
+/* 6581 volume steps, measured or even: live */
+static int set_sid_residfp_6581_volume_steps(int val, void *param)
+{
+    sid_residfp_6581_volume_steps = val ? 1 : 0;
+    residfp_set_6581_volume_steps(sid_residfp_6581_volume_steps);
+    return 0;
+}
+
 /* 6581 snake resistor W/L scale: applied live, no SID re-init */
 static int set_sid_residfp_6581_snake(int val, void *param)
 {
@@ -1012,6 +1035,10 @@ static const resource_int_t residfp_resources_int[] = {
       &sid_residfp_6581_summer_spread, set_sid_residfp_6581_summer_spread, NULL },
     { "SidResid6581MixerSpread", RESIDFP_6581_MIXER_SPREAD_DEFAULT, RES_EVENT_NO, NULL,
       &sid_residfp_6581_mixer_spread, set_sid_residfp_6581_mixer_spread, NULL },
+    { "SidResid6581SwitchDC", RESIDFP_6581_SWITCH_DC_DEFAULT, RES_EVENT_NO, NULL,
+      &sid_residfp_6581_switch_dc, set_sid_residfp_6581_switch_dc, NULL },
+    { "SidResid6581VolumeSteps", RESIDFP_6581_VOLUME_STEPS_DEFAULT, RES_EVENT_NO, NULL,
+      &sid_residfp_6581_volume_steps, set_sid_residfp_6581_volume_steps, NULL },
     { "SidResid6581ResonanceQ", RESIDFP_6581_RESONANCE_Q_DEFAULT, RES_EVENT_NO, NULL,
       &sid_residfp_6581_resonance_q, set_sid_residfp_6581_resonance_q, NULL },
     { "SidResid6581WaveOffset", RESIDFP_6581_WAVE_OFFSET_DEFAULT, RES_EVENT_NO, NULL,
@@ -1303,31 +1330,48 @@ static int sid_chip_model_resources_init(void)
  * resource keeps stock reSIDfp's value as its profile base (residfp_stock[],
  * sid_residfp_profile_base()), so chip profiles, profile files and saved
  * settings sound as before. The fit tools set VICE_RESIDFP_STOCK_DEFAULTS=1 to
- * keep stock reSIDfp's defaults. v1 = the defaults of SidResidDefaults 1
- * (3.10-gsync-27 on: "6581 average (16 chips)" and "8580 average (5 chips)");
- * RESIDFP_V1_STOCK = stock reSIDfp's value. No chip profile holds a value
- * that is here and differs from v1 (the migration below tells a default
- * from a saved value by the value). */
-#define RESIDFP_V1_STOCK (-0x7fffffff)
+ * keep stock reSIDfp's defaults. v2 and v1 = the defaults of SidResidDefaults 2
+ * (3.10-gsync-28 to 3.11-grue-47) and 1 (3.10-gsync-27: "6581 average (16
+ * chips)" and "8580 average (5 chips)"); RESIDFP_STOCK = stock reSIDfp's
+ * value. No chip profile holds a value that is here and differs from v2 or v1
+ * (the migration below tells a default from a saved value by the value);
+ * SwitchDC and VolumeSteps are in no older file. */
+#define RESIDFP_STOCK (-0x7fffffff)
 static const struct {
     const char *name;
     int value;
+    int v2;
     int v1;
 } residfp_average[] = {
-    { "SidResid6581FilterCurve", 0, 0 }, { "SidResid6581FilterRange", 602, 670 },
-    { "SidResid6581DacRatio", 2213, 2213 }, { "SidResid6581Snake", 993, 915 },
-    { "SidResid6581OpampGain", 891, 874 }, { "SidResid6581ResonanceQ", 979, 1087 },
-    { "SidResid6581WaveOffset", 1524, 1568 }, { "SidResid6581VoiceRange", 1544, 1604 },
-    { "SidResid6581SummerSpread", 1704, 1312 }, { "SidResid6581SummerShift", -94, -100 },
-    { "SidResid6581MixerSpread", 634, RESIDFP_V1_STOCK }, { "SidResid6581CurveK0", 684, 582 },
-    { "SidResid6581CurveK1", 492, 137 }, { "SidResid6581CurveK2", 74, -62 },
-    { "SidResid6581CurveK3", -243, -348 }, { "SidResid6581CurveK4", -396, -515 },
-    { "SidResid6581CurveK5", -436, -628 }, { "SidResid6581CurveK6", -538, -554 },
-    { "SidResid6581CurveK7", -38, 69 }, { "SidResid6581CurveK8", -217, -207 },
-    { "SidResid6581DacSlope", 1828, 1839 }, { "SidResid6581VthOffset", 1, 1 },
-    { "SidResid6581DacSaturation", 0, 0 }, { "SidResid8580FilterCurve", 497, 514 },
-    { "SidResid8580Resonance", 1037, 974 }, { "SidResid8580SwitchDC", -137, -137 },
-    { "SidResid8580SampleLevel", 24, 34 },
+    { "SidResid6581FilterCurve", 0, 0, 0 },
+    { "SidResid6581FilterRange", 642, 602, 670 },
+    { "SidResid6581DacRatio", 2213, 2213, 2213 },
+    { "SidResid6581Snake", 993, 993, 915 },
+    { "SidResid6581OpampGain", 891, 891, 874 },
+    { "SidResid6581ResonanceQ", 979, 979, 1087 },
+    { "SidResid6581WaveOffset", 1524, 1524, 1568 },
+    { "SidResid6581VoiceRange", 1660, 1544, 1604 },
+    { "SidResid6581SummerSpread", 1704, 1704, 1312 },
+    { "SidResid6581SummerShift", 5, -94, -100 },
+    { "SidResid6581MixerSpread", 999, 634, RESIDFP_STOCK },
+    { "SidResid6581SwitchDC", -1100, RESIDFP_STOCK, RESIDFP_STOCK },
+    { "SidResid6581VolumeSteps", 1, RESIDFP_STOCK, RESIDFP_STOCK },
+    { "SidResid6581CurveK0", 484, 684, 582 },
+    { "SidResid6581CurveK1", 492, 492, 137 },
+    { "SidResid6581CurveK2", 68, 74, -62 },
+    { "SidResid6581CurveK3", -238, -243, -348 },
+    { "SidResid6581CurveK4", -396, -396, -515 },
+    { "SidResid6581CurveK5", -436, -436, -628 },
+    { "SidResid6581CurveK6", -538, -538, -554 },
+    { "SidResid6581CurveK7", -38, -38, 69 },
+    { "SidResid6581CurveK8", -217, -217, -207 },
+    { "SidResid6581DacSlope", 1828, 1828, 1839 },
+    { "SidResid6581VthOffset", 1, 1, 1 },
+    { "SidResid6581DacSaturation", 0, 0, 0 },
+    { "SidResid8580FilterCurve", 497, 497, 514 },
+    { "SidResid8580Resonance", 1037, 1037, 974 },
+    { "SidResid8580SwitchDC", -50, -137, -137 },
+    { "SidResid8580SampleLevel", 24, 24, 34 },
 };
 
 /* stock reSIDfp's values of the resources above (their registered factory values) */
@@ -1373,7 +1417,8 @@ int sid_residfp_profile_base(const char *name, int *value)
 
 /* SidResidDefaults: which reSIDfp defaults the settings file was saved with
    (0 = before 3.10-gsync-27, stock reSIDfp's; 1 = the 16/5-chip averages;
-   2 = the averages of every recorded chip, 18 Dec 2026) */
+   2 = the averages of every recorded chip, 18 Dec 2026; 3 = the same with the
+   levels of $D418 samples measured on real chips, 1 Jan 2027) */
 static int residfp_defaults_version = 0;
 
 static int set_residfp_defaults_version(int val, void *param)
@@ -1415,12 +1460,18 @@ static int residfp_is_average_name(const char *name)
  * profile or moved its sliders lacks the settings that were at that
  * version's default: those now load as the current average chip. For each
  * chip model whose settings show such a choice (a value that isn't the
- * current average's, or a 6581 profile name other than an average), every
+ * current average's, or the name of a profile other than an average), every
  * setting at the current average's value goes back to the file's own
- * default: stock reSIDfp's (SidResidDefaults 0, before 3.10-gsync-27) or
- * the 16/5-chip averages (1). Untouched files get the current average chips
- * (and an old average's name the new one). Then SidResidDefaults = 2 (saved
- * with the file). */
+ * default: stock reSIDfp's (SidResidDefaults 0, before 3.10-gsync-27), the
+ * 16/5-chip averages (1) or the 22/10-chip ones up to 3.11-grue-47 (2).
+ * Untouched files get the current average chips (and an old average's name
+ * the new one). The 6581's SwitchDC and VolumeSteps stay at the new default in
+ * any case, except for the "reSIDfp stock" profile: they correct the levels of
+ * $D418 samples and hardly touch the music. Then SidResidDefaults = 3 (saved
+ * with the file). Without a settings file there is nothing to move: a fresh
+ * start with a -resid... option keeps the current defaults. */
+#define RESIDFP_DEFAULTS_VERSION 3
+
 void sid_residfp_migrate_defaults(void)
 {
     static int done = 0;
@@ -1429,6 +1480,7 @@ void sid_residfp_migrate_defaults(void)
     const char *groups[2] = { "SidResid6581", "SidResid8580" };
     char *name = NULL;
     int group_chosen[2] = { 0, 0 };
+    int stock;
     size_t i;
     int g;
 
@@ -1436,17 +1488,24 @@ void sid_residfp_migrate_defaults(void)
         return;
     }
     done = 1;
-    if (residfp_defaults_version >= 2 || !residfp_stock_valid
+    if (!resources_loaded_from_file()) {
+        resources_set_int("SidResidDefaults", RESIDFP_DEFAULTS_VERSION);
+        return;
+    }
+    if (residfp_defaults_version >= RESIDFP_DEFAULTS_VERSION || !residfp_stock_valid
             || (env != NULL && *env != '\0' && strcmp(env, "0") != 0)) {
         return;
     }
     resources_get_string("SidProfile", &profile);
     name = lib_strdup(profile != NULL ? profile : "");
+    stock = strcmp(name, "reSIDfp default") == 0 || strcmp(name, "reSIDfp stock") == 0;
     for (g = 0; g < 2; g++) {
         int chosen = 0;
         int moved = 0;
 
-        if (g == 0 && *name != '\0' && !residfp_is_average_name(name)) {
+        /* a chip profile by name: an "8580..." is the 8580's choice only */
+        if (*name != '\0' && !residfp_is_average_name(name)
+                && g == (strncmp(name, "8580", 4) == 0 ? 1 : 0)) {
             chosen = 1;
         }
         for (i = 0; i < sizeof residfp_average / sizeof residfp_average[0]; i++) {
@@ -1466,8 +1525,14 @@ void sid_residfp_migrate_defaults(void)
             int v;
             int back = residfp_stock[i];
 
-            if (residfp_defaults_version == 1 && residfp_average[i].v1 != RESIDFP_V1_STOCK) {
+            if (residfp_defaults_version == 1 && residfp_average[i].v1 != RESIDFP_STOCK) {
                 back = residfp_average[i].v1;
+            } else if (residfp_defaults_version == 2 && residfp_average[i].v2 != RESIDFP_STOCK) {
+                back = residfp_average[i].v2;
+            }
+            if (!stock && (strcmp(residfp_average[i].name, "SidResid6581SwitchDC") == 0
+                           || strcmp(residfp_average[i].name, "SidResid6581VolumeSteps") == 0)) {
+                continue;
             }
             if (strncmp(residfp_average[i].name, groups[g], strlen(groups[g])) == 0
                     && resources_get_int(residfp_average[i].name, &v) == 0
@@ -1490,7 +1555,7 @@ void sid_residfp_migrate_defaults(void)
         }
     }
     lib_free(name);
-    resources_set_int("SidResidDefaults", 2);
+    resources_set_int("SidResidDefaults", RESIDFP_DEFAULTS_VERSION);
 }
 #else
 void sid_residfp_migrate_defaults(void)

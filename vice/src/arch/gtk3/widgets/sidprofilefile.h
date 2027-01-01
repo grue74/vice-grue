@@ -47,13 +47,16 @@
  * Level 3: vice-gsync 3.10-gsync-28 (+ SidResid6581OldCaps, the 2200 pF
  * filter caps of the SX-64, 16 Dec 2026; a lower level file sets it to 0 =
  * the C64's 470 pF, the old sound).
+ * Level 4: vice-grue 3.11-grue-48 (+ SidResid6581SwitchDC and
+ * SidResid6581VolumeSteps, the levels of $D418 samples, 1 Jan 2027; a lower
+ * level file sets both to 0 = the old sound).
  */
-#define SID_PROFILE_LEVEL 3
+#define SID_PROFILE_LEVEL 4
 
 /** \brief  First vice-grue release with this level (written into exported
  *          files, shown by older builds that refuse them): keep in step with
  *          SID_PROFILE_LEVEL */
-#define SID_PROFILE_RELEASE "3.10-gsync-28"
+#define SID_PROFILE_RELEASE "3.11-grue-48"
 
 /** \brief  Largest profile file read (bytes) */
 #define SID_PROFILE_MAX_FILE    65536

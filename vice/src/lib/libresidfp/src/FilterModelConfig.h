@@ -217,7 +217,7 @@ protected:
      * it follows that gain ~ vol/12 (6581) or vol/16 (8580)
      * (assuming ideal op-amps and ideal "resistors").
      */
-    inline void buildVolumeTable(const OpAmp& opampModel, double nDivisor)
+    inline void buildVolumeTable(const OpAmp& opampModel, double nDivisor, const double* steps = nullptr)
     {
         const double r_N16 = 1. / N16;
 
@@ -225,7 +225,7 @@ protected:
         for (int n8 = 0; n8 < 16; n8++)
         {
             constexpr int size = 1 << 16;
-            const double n = n8 / nDivisor;
+            const double n = (steps != nullptr ? steps[n8] : n8) / nDivisor;
             opampModel.reset();
 
             for (int vi = 0; vi < size; vi++)

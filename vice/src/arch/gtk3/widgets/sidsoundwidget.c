@@ -58,6 +58,7 @@
  * $VICERES SidResid6581VoiceRange      all
  * $VICERES SidResid6581SummerSpread    all
  * $VICERES SidResid6581MixerSpread     all
+ * $VICERES SidResid6581SwitchDC        all
  * $VICERES SidResidResonanceStrength   all
  * $VICERES SidResidOutputNoise         all
  *
@@ -230,6 +231,9 @@ static const slider_t fp_sliders_6581[] = {
       (double)RESIDFP_6581_MIXER_SPREAD_MIN / RESIDFP_6581_MIXER_SPREAD_ONE,
       (double)RESIDFP_6581_MIXER_SPREAD_MAX / RESIDFP_6581_MIXER_SPREAD_ONE,
       RESIDFP_6581_MIXER_SPREAD_MIN, RESIDFP_6581_MIXER_SPREAD_MAX, 0.01f },
+    { "6581 filter switch DC", "SidResid6581SwitchDC",       "%1.0f",
+      (double)RESIDFP_6581_SWITCH_DC_MIN, (double)RESIDFP_6581_SWITCH_DC_MAX,
+      RESIDFP_6581_SWITCH_DC_MIN, RESIDFP_6581_SWITCH_DC_MAX, 10.0f },
     { NULL,            NULL,                     NULL,          0,    0, 0,    0, 0 }
 };
 

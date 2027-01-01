@@ -63,6 +63,7 @@ static const char *preset_resources[] = {
     "SidResid6581Snake", "SidResidResonanceStrength", "SidResid6581OpampGain",
     "SidResid6581ResonanceQ", "SidResid6581WaveOffset", "SidResid6581VoiceRange",
     "SidResid6581SummerSpread", "SidResid6581MixerSpread",
+    "SidResid6581SwitchDC", "SidResid6581VolumeSteps",
     "SidResid6581CurveK0", "SidResid6581CurveK1", "SidResid6581CurveK2",
     "SidResid6581CurveK3", "SidResid6581CurveK4", "SidResid6581CurveK5",
     "SidResid6581CurveK6", "SidResid6581CurveK7", "SidResid6581CurveK8",
@@ -518,6 +519,7 @@ static const char * const profile_resources[] = {
     "SidResid6581VoiceDC", "SidResid6581SummerShift", "SidResid6581DacSaturation",
     "SidResid6581LeakLevel", "SidResid6581LeakEnv0",
     "SidResid6581OldCaps",  /* level 3: the SX-64's 2200 pF caps */
+    "SidResid6581SwitchDC", "SidResid6581VolumeSteps",  /* level 4: $D418 sample levels */
     NULL
 };
 

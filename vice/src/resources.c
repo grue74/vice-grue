@@ -1422,6 +1422,8 @@ static char *default_resource_file_name(void)
     return archdep_default_resource_file_name();
 }
 
+static int loaded_from_file = 0;
+
 /* Load the resources from file `fname'.  If `fname' is NULL, load them from
    the default resource file.  */
 int resources_load(const char *fname)
@@ -1456,8 +1458,18 @@ int resources_load(const char *fname)
         check_resource_file_version(fname);
     }
     res = load_resource_file(fname);
+    if (res == 0 || res == RESERR_FILE_INVALID) {
+        loaded_from_file = 1;
+    }
     lib_free(default_name);
     return res;
+}
+
+/* 1 = this emulator's settings were read from a file since the start, 0 = no
+   file, or none of its own in it (vice-grue) */
+int resources_loaded_from_file(void)
+{
+    return loaded_from_file;
 }
 
 /* Reset resources to defaults, then load the resources from file `fname'.

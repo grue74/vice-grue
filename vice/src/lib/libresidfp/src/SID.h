@@ -584,6 +584,19 @@ public:
     void setFilter6581MixerSpread(double strength);
 
     /**
+     * 6581: DC step at the mixer per voice routed into the filter (mixer units, 0 = none,
+     * reSIDfp; real chips about -1100). It sets the levels of $D418 samples played while
+     * voices go through the filter (Mahoney's 8-bit samples); the filter isn't touched.
+     */
+    void setFilter6581SwitchDC(int dc);
+
+    /**
+     * 6581: the volume's steps as measured on real chips (uneven, the largest from 7 to 8)
+     * or even (false, reSIDfp).
+     */
+    void setFilter6581VolumeSteps(bool measured);
+
+    /**
      * Set strong P+S for 6581 model.
      */
     void enableStrongPS(bool enable);

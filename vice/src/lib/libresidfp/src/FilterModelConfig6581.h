@@ -96,6 +96,9 @@ private:
     /// source follower's k*Rext (uCox * W/L * Rext, 1/V; 0 = no follower)
     /// and its body effect gamma (V^0.5).
     double volumeDiv;
+
+    /// the measured, uneven volume steps (setVolumeSteps); off = 0..15
+    bool measuredVolume = false;
     double followerKR;
     double followerGamma;
 
@@ -224,6 +227,12 @@ public:
      * output quieter). Rebuilds the volume tables: call only on a change.
      */
     void setOutputStage(double volumeDiv, double kR, double gamma);
+
+    /**
+     * The volume's 16 steps: as measured on real 6581s (on) or even, 0..15
+     * (off, reSIDfp). 15 is the same in both.
+     */
+    void setVolumeSteps(bool measured);
 
     /// [2 i] = 1/(Vddt - vo), [2 i + 1] = open-loop gain magnitude
     const float* getLoadTable() const { return loadTable.data(); }
