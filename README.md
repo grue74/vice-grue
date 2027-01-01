@@ -11,6 +11,7 @@
 > |---|---|---|
 > | **Commodore REU** 1700, 1764 or 1750, best on a C64 (PAL or NTSC) | [REU test](https://voidhole.com/~grue/x128sc/#reu) | 5 minutes |
 > | **PAL C128DCR** (metal case) | [C128 test](https://voidhole.com/~grue/x128sc/#c128) | 15 minutes |
+> | **C128 with a CMD SuperCPU 128**, PAL or NTSC | [SuperCPU 128 test](https://voidhole.com/~grue/x128sc/supercpu128.html) | 2 minutes |
 > | **6581 SID chip** and a way to record sound | [SID chip test](https://voidhole.com/~grue/sidtest/) | 13 minutes |
 >
 > ### ➡️ [Get the C64 and C128 test disks](https://voidhole.com/~grue/x128sc/)
@@ -78,6 +79,8 @@ still missing. If you have one of these, please run a small test on it:
 - a real Commodore **REU** (1700, 1764 or 1750), best on a C64, PAL or NTSC, or
   on a PAL C128
 - a **PAL C128DCR** (metal case)
+- a C128 with a **CMD SuperCPU 128**, PAL or NTSC: its emulation is in the
+  works, not released yet, and no real one has been measured
 
 The disks, the instructions and an upload form are on the
 **[C64 and C128 test page](https://voidhole.com/~grue/x128sc/)**. The tests run
