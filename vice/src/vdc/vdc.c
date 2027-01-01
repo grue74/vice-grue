@@ -826,12 +826,18 @@ static void fetch_all(int which, int count)
     vdc_fetch_ends(which, vdc.skip_after_line ? vdc.skip_after_line - 1 : 0);
 }
 
-/* The fetches of the row below the picture, all at once */
-static void fetch_first_row(void)
+/* The fetches of the row below the picture, all at once.
+   `scrolled': the last row goes on below this line, because of smooth scrolling */
+static void fetch_first_row(int scrolled)
 {
     /* what the last row of the picture didn't get is dropped, but the counter isn't reset: so much less is fetched here */
     int count = vdc_slots_cancel_fetches();
 
+    if (scrolled) {
+        /* not so here: a fetch that has just begun isn't one that didn't fit. (The end scroller of "Risen from Oblivion"
+           shows all its characters on a real C128) */
+        count = vdc.skip_after_line ? -1 : 0;
+    }
     if (!(vdc.regs[25] & 0x80)) {
         fetch_all(0, count);
         count = vdc.skip_after_line ? -1 : 0;
@@ -1073,7 +1079,7 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
                 } else if (!vdc.draw_finished) {
                     next_fetch.at_start[0] = next_fetch.at_start[1] = 1;
                     if (!vdc_last_row_is_special()) {
-                        fetch_first_row();
+                        fetch_first_row(0);
                     } /* else there is no time for it: the first row shows what follows the last one */
                 }
                 if (!vdc.draw_finished) {
@@ -1214,7 +1220,7 @@ static void vdc_raster_draw_alarm_handler(CLOCK offset, void *data)
         next_fetch.at_start[0] = next_fetch.at_start[1] = 1;
         if (vdc.prime_draw || !vdc.draw_active || !vdc.draw_counter_latch) {
             /* with smooth scrolling the rows begin elsewhere. FIXME: not measured when it is fetched then */
-            fetch_first_row();
+            fetch_first_row(!vdc.prime_draw && vdc.draw_active);
         }
     }
 

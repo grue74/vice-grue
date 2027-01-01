@@ -3632,3 +3632,18 @@ characters the rows of the picture came from wrong addresses.
 - Checked: the other 1,660 pictures of section 91's tests (none changed), the tests of sections 75 and 86 to 89, the 36
   memory timing tests of section 55 and the VDC test disk (as before), and 98 VDC programs in x128sc and x128 at three
   moments each, without pressing keys: the same pictures as before.
+
+## 93. x128, x128sc: garbled letters in smoothly scrolled VDC pictures
+
+A mistake of section 92, released in v3.11-grue-46: in the end scroller of "Risen from Oblivion" (the VDC version, 16 or 64 KB)
+many pictures showed wrong letters, with the right colours. The real C128 doesn't.
+
+- With smooth scrolling (R24) the rows of a picture begin at other lines, and the last one can begin just before the row below
+  the picture. x128sc then took its fetch for one that didn't fit, and read fewer characters for the first row of the next
+  picture, so that all its rows began too early. The rule of section 92 was measured without smooth scrolling only, and is no
+  longer used with it.
+- Found by comparing the whole demo with a recording from a real PAL C128 (8563, 64 KB). The 98 programs of the earlier
+  checks didn't show it, as the demo waits for a key at its start.
+- Not measured: when the VDC reads the first row of a smoothly scrolled picture.
+- Checked: the end scroller (as before section 91 now), 1,877 pictures of the tests of sections 91 and 92 (none changed) and 98
+  VDC programs in x128sc at three moments each, without pressing keys (none changed).
