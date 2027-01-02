@@ -276,7 +276,8 @@ struct vdc_s {
     unsigned int scrnbufdraw;
     uint8_t attrbuf[0x200];
     unsigned int attrbufdraw;   /* (always the same as scrnbufdraw) */
-    unsigned int buffer_shift;  /* this line shows the buffers from here on */
+    unsigned int buffer_shift;  /* this line shows the characters in the buffer from here on */
+    unsigned int attr_shift;    /* and the attributes from here on */
 
     /* The rest of the row is empty (R23) */
     int row_dark;
@@ -305,6 +306,7 @@ int vdc_slots_cancel_fetches(void);
 int vdc_slots_black(int *from, int *to, int width);
 void vdc_fetch_begins(int which, unsigned int place);
 void vdc_fetch_one(int which);
+void vdc_fetch_too_late(int count);
 void vdc_fetch_other_buffer(int which);
 extern void vdc_bitmap_skip_changes(int slots);
 void vdc_fetch_ends(int which, unsigned int skip);

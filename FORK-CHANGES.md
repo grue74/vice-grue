@@ -3675,3 +3675,29 @@ each value. Measured with every $D418 value on two real 6581s (1185 and 6581R4AR
   reSIDfp's. And with an 8580 profile chosen in an old settings file, the 6581's settings weren't moved to the new average.
 - Checked: tune recordings of four real chips (the single chips' scores within 0.05 of before, the averages' -0.17 to +0.27 per
   tune), stock reSIDfp bit for bit, 15 settings files of older versions, the library's tests.
+
+## 95. x128, x128sc: VDC rows that just fit, and the first slot of fills
+
+Measured on a real PAL C128 (8563, 64 KB), following numbers other C128 owners had published for VDC fills and for the
+"VDC-FLI" colour modes (a bitmap with new colours in every line).
+
+- **A byte the VDC fetches needs two more slots until it is in its row buffer.** When the buffers change places at the start of
+  a row, bytes still on their way are lost (the buffer keeps what it had), and the line shows that buffer one or two cells
+  further on. This holds for characters and attributes separately. So a row needs two spare slots for a right picture, and a
+  VDC-FLI picture breaks at 62 characters (R0 = 126) or 61 (R0 = 125) as on the C128; x128sc showed one character more.
+- **Rows whose fetches don't fit** (sections 91 and 92) now have the right colours too. The earlier comparison looked at the
+  letters only. Wrong colours in the rows of 2 and 3 lines: mostly 20 to 50 % before, 3 to 9 % now, which is what the capture
+  itself makes wrong. Left: R1 = 90 and 100 with rows of 2 lines and R27 = 3, and R1 = 100 with rows of 3 lines (letters).
+- **Fills:** the first free slot of a row goes to a fill or copy that is already running, but not to one that was only asked
+  for. Fills of 1 and 2 bytes that begin in the first line of a row took too little time (68 cycles instead of 152 in text
+  mode, 68 instead of 278 with attributes).
+- **Fetches below the picture** and behind the second refresh of a line begin in the slots the real chip uses, and R27 costs its
+  slot also between the characters and the attributes (from recordings of the real VDC's memory bus).
+- **R1 changed in every line:** a new value counts for a running fetch at once. Until now it came one slot late, which only made
+  up for the missing slot before a line's second refresh.
+- Checked: the 180 older settings of register changes (three better, none worse), the 252 of section 86 (wrong cells 10.6 -> 10.1 %
+  and 7.5 -> 7.3 %), the 127 R27 settings (as before), memory timing, and the pictures of "VDC Maniac" (interlaced colour, mono and
+  Spectrum pictures), which look the same as on the C128.
+- 98 VDC programs in x128sc at three moments each, without pressing keys: 86 as before. 11 interlaced picture disks draw the same
+  pictures a few lines earlier or later (checked on three of them), and a speed meter shows slightly other numbers.
+- Not exact: fills in rows of 60 characters that cross the beginning of a row are 1 or 2 slots too fast at some places.

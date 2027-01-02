@@ -680,6 +680,10 @@ static struct {
     int at_start[2];            /* the start address is still to be taken */
     unsigned int origin[2][2];  /* where buffer 0 and 1 have their characters and attributes from */
     unsigned int place[2];      /* where the next one goes in the buffer */
+    struct {
+        uint8_t *byte;
+        uint8_t value;
+    } before[2];                /* what the last two (the newest first) replaced there */
 } next_fetch;
 
 /* A buffer has so many places. After the last one it goes on in the middle */
@@ -802,11 +806,26 @@ void vdc_fetch_one(int which)
     uint8_t *buffer = (which ? vdc.attrbuf : vdc.scrnbuf) + (vdc.attrbufdraw ^ 0x100);
     unsigned int from = (which ? vdc.attribute_adr : vdc.screen_adr) + next_fetch.address[which];
 
+    next_fetch.before[1] = next_fetch.before[0];
+    next_fetch.before[0].byte = buffer + next_fetch.place[which];
+    next_fetch.before[0].value = buffer[next_fetch.place[which]];
     buffer[next_fetch.place[which]++] = vdc_ram_read((uint16_t)from);
     if (next_fetch.place[which] == BUFFER_PLACES) {
         next_fetch.place[which] = BUFFER_MIDDLE;
     }
     next_fetch.address[which] = (next_fetch.address[which] + 1) & vdc.vdc_address_mask;
+}
+
+/* The last `count' (1 or 2) bytes came too late for the buffer: take them out again */
+void vdc_fetch_too_late(int count)
+{
+    int i;
+
+    for (i = 0; i < count; i++) {
+        if (next_fetch.before[i].byte != NULL) {
+            *next_fetch.before[i].byte = next_fetch.before[i].value;
+        }
+    }
 }
 
 /* It got all of them */
